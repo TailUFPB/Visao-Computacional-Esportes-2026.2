@@ -36,6 +36,21 @@ O CSV com os 126 cortes está em `cortes_internos_bola_em_jogo.csv`, no
 formato que o `remover_trechos.py` do repositório antigo consome:
 `video,inicio,fim,motivo`.
 
+## Onde estão os vídeos
+
+Pasta do Drive da dupla, dentro da pasta oficial que o README deste
+repositório aponta:
+
+**Limpos - Dupla 3 (bola em jogo)**
+<https://drive.google.com/drive/folders/10sN4G54khnZ_CbYy5nEKczX3yZH9yPdL>
+
+Criamos uma subpasta em vez de jogar na raiz porque **a pasta oficial já tem
+arquivos com estes mesmos nomes**, da rodada anterior e com o critério
+conservador. O Drive aceita nomes repetidos sem avisar, e aí ninguém
+distingue as duas versões. Sugerimos que as outras duplas façam o mesmo.
+
+Dentro da subpasta há um `LEIA-ME` com as durações por jogo e o critério.
+
 Os vídeos limpos **não** estão versionados. Vão para a pasta do Drive
 linkada no README deste repositório, conforme o passo 4 da issue. Três dos
 seis arquivos passam do limite de 100 MiB do GitHub, então commitá-los não
