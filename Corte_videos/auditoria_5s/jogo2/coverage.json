@@ -1,0 +1,154 @@
+{
+  "source": "Jogo2_GBA_KINGS_vs_GUARANI.mp4",
+  "duration_seconds": 889.005011,
+  "systematic_coverage": {
+    "cadence_fps": 1,
+    "range_seconds": [
+      0,
+      888
+    ],
+    "frames_viewed": 889,
+    "boards_viewed": [
+      "boards_1fps/board_001.jpg",
+      "boards_1fps/board_002.jpg",
+      "boards_1fps/board_003.jpg",
+      "boards_1fps/board_004.jpg",
+      "boards_1fps/board_005.jpg",
+      "boards_1fps/board_006.jpg",
+      "boards_1fps/board_007.jpg",
+      "boards_1fps/board_008.jpg",
+      "boards_1fps/board_009.jpg",
+      "boards_1fps/board_010.jpg",
+      "boards_1fps/board_011.jpg",
+      "boards_1fps/board_012.jpg",
+      "boards_1fps/board_013.jpg",
+      "boards_1fps/board_014.jpg",
+      "boards_1fps/board_015.jpg",
+      "boards_1fps/board_016.jpg",
+      "boards_1fps/board_017.jpg",
+      "boards_1fps/board_018.jpg",
+      "boards_1fps/board_019.jpg",
+      "boards_1fps/board_020.jpg",
+      "boards_1fps/board_021.jpg",
+      "boards_1fps/board_022.jpg",
+      "boards_1fps/board_023.jpg",
+      "boards_1fps/board_024.jpg",
+      "boards_1fps/board_025.jpg",
+      "boards_1fps/board_026.jpg",
+      "boards_1fps/board_027.jpg",
+      "boards_1fps/board_028.jpg",
+      "boards_1fps/board_029.jpg",
+      "boards_1fps/board_030.jpg",
+      "boards_1fps/board_031.jpg",
+      "boards_1fps/board_032.jpg",
+      "boards_1fps/board_033.jpg",
+      "boards_1fps/board_034.jpg",
+      "boards_1fps/board_035.jpg",
+      "boards_1fps/board_036.jpg"
+    ]
+  },
+  "refinements": [
+    {
+      "range_seconds": [
+        265,
+        310
+      ],
+      "cadence_fps": 5,
+      "boards_viewed": [
+        "ref_265/boards/board_001.jpg"
+      ]
+    },
+    {
+      "range_seconds": [
+        440,
+        495
+      ],
+      "cadence_fps": 5,
+      "boards_viewed": [
+        "ref_440/boards/board_004.jpg",
+        "ref_440/boards/board_005.jpg",
+        "ref_440/boards/board_006.jpg",
+        "ref_440/boards/board_007.jpg",
+        "ref_440/boards/board_010.jpg",
+        "ref_440/boards/board_011.jpg"
+      ]
+    },
+    {
+      "range_seconds": [
+        495,
+        530
+      ],
+      "cadence_fps": 5,
+      "boards_viewed": [
+        "ref_495/boards/board_001.jpg",
+        "ref_495/boards/board_002.jpg",
+        "ref_495/boards/board_003.jpg",
+        "ref_495/boards/board_004.jpg"
+      ]
+    },
+    {
+      "range_seconds": [
+        660,
+        740
+      ],
+      "cadence_fps": 5,
+      "boards_viewed": [
+        "ref_660/boards/board_005.jpg",
+        "ref_660/boards/board_006.jpg",
+        "ref_660/boards/board_007.jpg",
+        "ref_660/boards/board_008.jpg"
+      ]
+    },
+    {
+      "range_seconds": [
+        735,
+        785
+      ],
+      "cadence_fps": 5,
+      "boards_viewed": [
+        "ref_735/boards/board_002.jpg",
+        "ref_735/boards/board_007.jpg",
+        "ref_735/boards/board_008.jpg",
+        "ref_735/boards/board_009.jpg"
+      ]
+    },
+    {
+      "range_seconds": [
+        740,
+        749
+      ],
+      "cadence_fps": 5,
+      "boards_viewed": [
+        "full_5fps/boards/board_149.jpg",
+        "full_5fps/boards/board_150.jpg"
+      ]
+    },
+    {
+      "range_seconds": [
+        795,
+        808
+      ],
+      "cadence_fps": 5,
+      "boards_viewed": [
+        "full_5fps/boards/board_160.jpg",
+        "full_5fps/boards/board_161.jpg",
+        "full_5fps/boards/board_162.jpg"
+      ]
+    },
+    {
+      "range_seconds": [
+        855,
+        879
+      ],
+      "cadence_fps": 5,
+      "boards_viewed": [
+        "full_5fps/boards/board_172.jpg",
+        "full_5fps/boards/board_173.jpg",
+        "full_5fps/boards/board_174.jpg",
+        "full_5fps/boards/board_175.jpg",
+        "full_5fps/boards/board_176.jpg"
+      ]
+    }
+  ],
+  "limitation": "Os três candidatos reincluídos na tentativa 2 foram revisados em 5 fps. A sequência refinada não permitiu determinar com segurança a bola morta e o instante de retomada, então eles não constam da lista de cortes desta tentativa."
+}

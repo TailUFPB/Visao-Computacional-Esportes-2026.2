@@ -1,0 +1,128 @@
+{
+  "task_id": "T010",
+  "attempt": 1,
+  "jogo": 2,
+  "source": "Jogo2_GBA_KINGS_vs_GUARANI.mp4",
+  "source_sha256": "955e5256f74beef351e95c9aac1f8010d958b18a602b5e25ac0d9c042dcc91fd",
+  "source_duration_seconds": 889.005011,
+  "metodo": "Frames extraidos da fonte em resolucao integral 1280x720, 10 fps em [inicio-3, inicio+2] e [fim-2, fim+3] de cada corte, montados em pranchas 2x3 rotuladas com o tempo absoluto; recorte do placar a 1 fps em todo o trecho removido. Varreduras intermediarias a 2 fps quando foi preciso localizar a retomada. Todas as pranchas foram abertas e inspecionadas visualmente.",
+  "regras_aplicadas": {
+    "novo_inicio": "primeiro frame claramente sem bola viva + 0,5 s",
+    "novo_fim": "ultimo frame antes da retomada - 0,5 s",
+    "minimo": "corte resultante <= 5 s e removido",
+    "duvida": "preservar video"
+  },
+  "cortes": [
+    {
+      "id": "j2-c1",
+      "veredito": "ajustado",
+      "inicio_antigo": "00:04:26",
+      "fim_antigo": "00:05:00",
+      "inicio_antigo_s": 266,
+      "fim_antigo_s": 300,
+      "inicio_novo": "00:04:26",
+      "fim_novo": "00:04:58",
+      "inicio_novo_s": 266,
+      "fim_novo_s": 298,
+      "placar_inicio": "GBA KINGS 5 x 7 GUARANI",
+      "placar_fim": "GBA KINGS 5 x 7 GUARANI",
+      "placar_dentro": [],
+      "ultima_bola_viva_antes_s": 265.3,
+      "primeira_acao_apos_s": 299.2,
+      "evidencia": [
+        "j2_c1_ini_b01..b09 (263,0-267,9 s): infiltracao e bandeja em 264,5, bola batendo no aro em 264,8-265,1 e saindo de quadra ate 265,3; a partir de 265,4 jogadores andando e nenhuma bola em quadra",
+        "j2_c1_nb_b01..b04 (296,0-297,9 s): arbitro segurando a bola, jogadores parados; a acao visivel ao fundo a esquerda pertence a outra quadra",
+        "j2_c1_fim_b01..b09 (298,0-302,9 s): arbitro solta a bola em 299,2, quica ate um jogador do GBA KINGS que a recebe em 299,8 e dribla a partir de 300,4",
+        "j2_c1_sc_s01..s04 (1 fps, 266-300 s): placar 5-7 constante em todos os 35 instantes"
+      ],
+      "motivo": "Bola morta desde 265,4 s, mas a reposicao efetiva ocorre em 299,2 s, dentro do limite anterior de 300 s. Fim recuado para 298 s. Corte resultante de 32 s.",
+      "previous_bounds": {"inicio": "00:04:26", "fim": "00:05:00"}
+    },
+    {
+      "id": "j2-c2",
+      "veredito": "ajustado",
+      "inicio_antigo": "00:07:35",
+      "fim_antigo": "00:07:54",
+      "inicio_antigo_s": 455,
+      "fim_antigo_s": 474,
+      "inicio_novo": "00:07:35",
+      "fim_novo": "00:07:48",
+      "inicio_novo_s": 455,
+      "fim_novo_s": 468,
+      "placar_inicio": "GBA KINGS 11 x 12 GUARANI",
+      "placar_fim": "GBA KINGS 11 x 12 GUARANI",
+      "placar_dentro": [],
+      "ultima_bola_viva_antes_s": null,
+      "primeira_acao_apos_s": 469.1,
+      "evidencia": [
+        "j2_c2_ini_b01..b09 (452,0-456,9 s): nenhuma bola em jogo, substituicao em andamento na lateral, arbitro recolhe a bola em 456,0",
+        "j2_c2_nb_b01..b04 (466,0-467,9 s): jogadores parados, sem bola em quadra",
+        "j2_c2_pre_b01..b07 (468,0-471,9 s): arbitro segura a bola ate 469,0 e a lanca em 469,1; bola visivel em voo em 469,2 e quicando pela quadra ate a direita",
+        "j2_c2_fim_b01..b09 (472,0-476,9 s): jogador do GUARANI recolhe a bola em 472,2, faz o check por volta de 473,4 e o jogo corre a partir de 473,8",
+        "j2_c2_sc_s01/s02 (1 fps, 455-474 s): placar 11-12 constante em todos os 20 instantes"
+      ],
+      "motivo": "A reposicao pelo arbitro ocorre em 469,1 s, quase 5 s antes do limite anterior de 474 s, que removia toda a volta da bola ao jogo e o check. Fim recuado para 468 s. Corte resultante de 13 s.",
+      "previous_bounds": {"inicio": "00:07:35", "fim": "00:07:54"}
+    },
+    {
+      "id": "j2-c3",
+      "veredito": "ajustado",
+      "inicio_antigo": "00:08:06",
+      "fim_antigo": "00:08:14",
+      "inicio_antigo_s": 486,
+      "fim_antigo_s": 494,
+      "inicio_novo": "00:08:06",
+      "fim_novo": "00:08:12",
+      "inicio_novo_s": 486,
+      "fim_novo_s": 492,
+      "placar_inicio": "GBA KINGS 11 x 13 GUARANI",
+      "placar_fim": "GBA KINGS 11 x 13 GUARANI",
+      "placar_dentro": [],
+      "ultima_bola_viva_antes_s": 484.5,
+      "primeira_acao_apos_s": 492.8,
+      "evidencia": [
+        "j2_c3_ini_b01..b09 (483,0-487,9 s): jogador do GBA KINGS ainda com a bola ate 484,5; placar sobe de 11-12 para 11-13 em 483,7, antes do corte; a partir de 485,0 nenhuma bola em quadra e jogadores andando",
+        "j2_c3_nb_b01..b04 (490,0-491,9 s): jogadores parados e alongando, arbitro na lateral, sem bola em quadra",
+        "j2_c3_fim_b01..b09 (492,0-496,9 s): bola reaparece pela direita a partir de 492,8, chega ao jogador do GUARANI em 494,4 e ele passa a domina-la",
+        "j2_c3_sc_s01 (1 fps, 486-494 s): placar 11-13 constante em todos os 9 instantes"
+      ],
+      "motivo": "Bola morta confirmada no inicio. A bola volta a circular a partir de 492,8 s, dentro do limite anterior de 494 s. Fim recuado para 492 s, escolha conservadora que preserva toda a reposicao. Corte resultante de 6 s.",
+      "previous_bounds": {"inicio": "00:08:06", "fim": "00:08:14"}
+    },
+    {
+      "id": "j2-c4",
+      "veredito": "ajustado",
+      "inicio_antigo": "00:11:20",
+      "fim_antigo": "00:11:39",
+      "inicio_antigo_s": 680,
+      "fim_antigo_s": 699,
+      "inicio_novo": "00:11:20",
+      "fim_novo": "00:11:30",
+      "inicio_novo_s": 680,
+      "fim_novo_s": 690,
+      "placar_inicio": "GBA KINGS 13 x 14 GUARANI",
+      "placar_fim": "GBA KINGS 13 x 14 GUARANI",
+      "placar_dentro": [],
+      "ultima_bola_viva_antes_s": null,
+      "primeira_acao_apos_s": 691.2,
+      "evidencia": [
+        "j2_c4_ini_b01..b09 (677,0-681,9 s): arbitro conversa com jogador do GUARANI e segura a bola; nenhuma acao em quadra",
+        "j2_c4_mid_b01..b05 (2 fps, 682,0-696,5 s): espera continua ate 690,5; bola entregue por volta de 691, jogador do GUARANI dribla a partir de 693 e ha arremesso por volta de 696,5",
+        "j2_c4_nb_b01..b09 (688,0-692,9 s): sem bola em quadra ate 691,1; bola nas maos do auxiliar em 691,2, lancada em 691,7 e dominada pelo jogador do GUARANI em 692,4",
+        "j2_c4_fim_b01..b09 (697,0-701,9 s): jogo corrido, arremesso em 697,0, rebote e transicao; placar sobe para 13-15 em 701,8, ja fora do corte",
+        "j2_c4_sc_s01/s02 (1 fps, 680-699 s): placar 13-14 constante em todos os 20 instantes"
+      ],
+      "motivo": "O limite anterior de 699 s removia cerca de 8 s de jogo corrido: a bola volta a quadra em 691,2 s e ha drible e arremesso antes de 697. Fim recuado para 690 s. Corte resultante de 10 s.",
+      "previous_bounds": {"inicio": "00:11:20", "fim": "00:11:39"}
+    }
+  ],
+  "resumo": {
+    "confirmados": 0,
+    "ajustados": 4,
+    "removidos": 0,
+    "total_cortado_antes_s": 80,
+    "total_cortado_depois_s": 61,
+    "cuts_csv_alterado": true,
+    "requer_novo_render": true
+  }
+}

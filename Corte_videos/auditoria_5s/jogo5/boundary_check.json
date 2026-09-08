@@ -1,0 +1,18 @@
+{
+  "task_id": "T012",
+  "attempt": 1,
+  "jogo": 5,
+  "source": {
+    "filename": "Jogo5_GUARANI_vs_BOTAFOGO.mp4",
+    "sha256": "0f7cd1e135753e278dae3a012ef58d9bf69f53fce3369d1fd81d0c0810d5b9fa",
+    "duration_seconds": 838.01
+  },
+  "cuts_csv": "Corte_videos/auditoria_5s/jogo5/cuts.csv",
+  "veredito_jogo": "sem cortes",
+  "cuts": [],
+  "metodo": "Nao ha corte integrado para o jogo 5: cuts.csv contem apenas o cabecalho (video,inicio,fim,motivo) e audit.json registra \"cuts\": []. Sem limite a conferir, nenhuma extracao de frames foi necessaria. Verificacao restrita a leitura dos artefatos integrados em fe9a116.",
+  "cuts_csv_alterado": false,
+  "audit_json_alterado": false,
+  "requer_novo_render": false,
+  "observacao": "A auditoria original ja havia preservado por incerteza a vinheta LPB de 00:10:10-00:10:45 e as pausas ordinarias sem confirmacao visual de bola morta acima de 5 s. Nada a confirmar, encurtar, dividir ou remover. O render aprovado do jogo 5 permanece valido."
+}

@@ -1,0 +1,198 @@
+{
+  "task_id": "I003",
+  "parent_task_id": "LPB-5S",
+  "objetivo": "Copiar as seis saídas aprovadas (T013 jogos 1-2; T005 jogos 3-4; T006 jogos 5-6) para o destino local canônico Corte_videos/partidas_limpas/LPB_5s/ do repositório principal e registrar o manifesto consolidado desta entrega.",
+  "data_hora": "2026-09-07T22:40:00-03:00",
+  "destino_canonico": "Corte_videos/partidas_limpas/LPB_5s/",
+  "jogos": [
+    {
+      "jogo": 1,
+      "fonte": {
+        "path": "Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo1_GUARANI_vs_MANIACAS.mp4",
+        "sha256": "478e7c675fd0b0a32b546c0edc6d46ac902906e3d702e408dbce677b05106c9b",
+        "duracao_s": 856.009002
+      },
+      "saida": {
+        "path": "Corte_videos/partidas_limpas/LPB_5s/Jogo1_GUARANI_vs_MANIACAS.mp4",
+        "nome": "Jogo1_GUARANI_vs_MANIACAS.mp4",
+        "sha256": "1411d06e5f99b14df2f35e497c77faf33278ea5d020ab761f0a4da3cc5512adc",
+        "bytes": 220444831,
+        "duracao_s": 790.00898,
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "vcodec": "h264",
+        "acodec": "aac"
+      },
+      "cortes_aplicados": [
+        {"inicio": "00:08:26", "fim": "00:08:32", "duracao_s": 6, "motivo": "jogo_interrompido"},
+        {"inicio": "00:11:21", "fim": "00:12:21", "duracao_s": 60, "motivo": "jogador_caido"}
+      ],
+      "segundos_removidos": 66.0,
+      "tarefa_render_origem": "T013",
+      "commit_manifesto_origem": "d15eec39206b2727fe1e6116906f4f8c753a430a",
+      "manifesto_origem_path": "Corte_videos/auditoria_5s/jogo1/render_manifest.json",
+      "nota": "Substitui a saída obsoleta de T004 (render-12/), reprovada por T010; usada somente a saída de T013 em render-12b/."
+    },
+    {
+      "jogo": 2,
+      "fonte": {
+        "path": "Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo2_GBA_KINGS_vs_GUARANI.mp4",
+        "sha256": "955e5256f74beef351e95c9aac1f8010d958b18a602b5e25ac0d9c042dcc91fd",
+        "duracao_s": 889.005011
+      },
+      "saida": {
+        "path": "Corte_videos/partidas_limpas/LPB_5s/Jogo2_GBA_KINGS_vs_GUARANI.mp4",
+        "nome": "Jogo2_GBA_KINGS_vs_GUARANI.mp4",
+        "sha256": "dfe4bd22942f0c456600424e276e4616fc35b5ec121fb20e83bcbb828b28a4c4",
+        "bytes": 242200616,
+        "duracao_s": 828.004172,
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "vcodec": "h264",
+        "acodec": "aac"
+      },
+      "cortes_aplicados": [
+        {"inicio": "00:04:26", "fim": "00:04:58", "duracao_s": 32, "motivo": "jogo_interrompido"},
+        {"inicio": "00:07:35", "fim": "00:07:48", "duracao_s": 13, "motivo": "jogo_interrompido"},
+        {"inicio": "00:08:06", "fim": "00:08:12", "duracao_s": 6, "motivo": "jogo_interrompido"},
+        {"inicio": "00:11:20", "fim": "00:11:30", "duracao_s": 10, "motivo": "jogo_interrompido"}
+      ],
+      "segundos_removidos": 61.0,
+      "tarefa_render_origem": "T013",
+      "commit_manifesto_origem": "d15eec39206b2727fe1e6116906f4f8c753a430a",
+      "manifesto_origem_path": "Corte_videos/auditoria_5s/jogo2/render_manifest.json",
+      "nota": "Substitui a saída obsoleta de T004 (render-12/), reprovada por T010; usada somente a saída de T013 em render-12b/."
+    },
+    {
+      "jogo": 3,
+      "fonte": {
+        "path": "Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo3_BOTAFOGO_vs_BOTAFOGO_B.mp4",
+        "sha256": "bdb0e445abb967fda1a7d98886ac6e93f32323fca45615972fa6398a9f711166",
+        "duracao_s": 926.019002
+      },
+      "saida": {
+        "path": "Corte_videos/partidas_limpas/LPB_5s/Jogo3_BOTAFOGO_vs_BOTAFOGO_B.mp4",
+        "nome": "Jogo3_BOTAFOGO_vs_BOTAFOGO_B.mp4",
+        "sha256": "60e53b3d18fc623389843a5f6d0d8b3cc5c991753cd19356c3e6d3de00c3808e",
+        "bytes": 238575488,
+        "duracao_s": 800.018866,
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "vcodec": "h264",
+        "acodec": "aac"
+      },
+      "cortes_aplicados": [
+        {"inicio": "00:00:42", "fim": "00:01:56", "duracao_s": 74, "motivo": "jogo_interrompido"},
+        {"inicio": "00:09:20", "fim": "00:10:12", "duracao_s": 52, "motivo": "jogo_interrompido"}
+      ],
+      "segundos_removidos": 126.0,
+      "tarefa_render_origem": "T005",
+      "commit_manifesto_origem": "30c54e812c8632f66ab7af5024de4e0413d0cb75",
+      "manifesto_origem_path": "Corte_videos/auditoria_5s/jogo3/render_manifest.json"
+    },
+    {
+      "jogo": 4,
+      "fonte": {
+        "path": "Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo4_DYNAMITE_vs_GUARANI.mp4",
+        "sha256": "af16ad09925a755f667015c8f5d36fe494f029c960ff68d96bd3baabe63ae383",
+        "duracao_s": 897.000998
+      },
+      "saida": {
+        "path": "Corte_videos/partidas_limpas/LPB_5s/Jogo4_DYNAMITE_vs_GUARANI.mp4",
+        "nome": "Jogo4_DYNAMITE_vs_GUARANI.mp4",
+        "sha256": "652a7a182c4897f7e9393d61cedf19765d0833327f5c55d9b05099900984ec47",
+        "bytes": 238806363,
+        "duracao_s": 835.000998,
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "vcodec": "h264",
+        "acodec": "aac"
+      },
+      "cortes_aplicados": [
+        {"inicio": "00:09:18", "fim": "00:10:20", "duracao_s": 62, "motivo": "jogo_interrompido"}
+      ],
+      "segundos_removidos": 62.0,
+      "tarefa_render_origem": "T005",
+      "commit_manifesto_origem": "30c54e812c8632f66ab7af5024de4e0413d0cb75",
+      "manifesto_origem_path": "Corte_videos/auditoria_5s/jogo4/render_manifest.json"
+    },
+    {
+      "jogo": 5,
+      "fonte": {
+        "path": "Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo5_GUARANI_vs_BOTAFOGO.mp4",
+        "sha256": "0f7cd1e135753e278dae3a012ef58d9bf69f53fce3369d1fd81d0c0810d5b9fa",
+        "duracao_s": 838.01
+      },
+      "saida": {
+        "path": "Corte_videos/partidas_limpas/LPB_5s/Jogo5_GUARANI_vs_BOTAFOGO.mp4",
+        "nome": "Jogo5_GUARANI_vs_BOTAFOGO.mp4",
+        "sha256": "0f7cd1e135753e278dae3a012ef58d9bf69f53fce3369d1fd81d0c0810d5b9fa",
+        "bytes": 117510331,
+        "duracao_s": 838.01,
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "vcodec": "av1",
+        "acodec": "aac"
+      },
+      "cortes_aplicados": [],
+      "segundos_removidos": 0.0,
+      "tarefa_render_origem": "T006",
+      "commit_manifesto_origem": "45f6766e000dfa44fa3462c7e185b4b1842e4259",
+      "manifesto_origem_path": "Corte_videos/auditoria_5s/jogo5/render_manifest.json",
+      "nota": "cuts.csv sem entradas; saída idêntica à fonte (copy_identical_sha256), sem re-encode."
+    },
+    {
+      "jogo": 6,
+      "fonte": {
+        "path": "Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo6_GUARANI_vs_BOTAFOGO.mp4",
+        "sha256": "67041e39d1a77b5fbd4e51bf950bc8193a4910896466d585ee0c98f3ff60eb87",
+        "duracao_s": 936.020998
+      },
+      "saida": {
+        "path": "Corte_videos/partidas_limpas/LPB_5s/Jogo6_GUARANI_vs_DYNAMITE.mp4",
+        "nome": "Jogo6_GUARANI_vs_DYNAMITE.mp4",
+        "sha256": "0ccfd47bbd8a89e48c1cbe62310fa48a11a1991e721daea03f6bae6a0928c9df",
+        "bytes": 213787565,
+        "duracao_s": 869.020952,
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "vcodec": "h264",
+        "acodec": "aac"
+      },
+      "cortes_aplicados": [
+        {"inicio": "00:03:34", "fim": "00:04:41", "duracao_s": 67, "motivo": "jogo_interrompido"}
+      ],
+      "segundos_removidos": 67.0,
+      "tarefa_render_origem": "T006",
+      "commit_manifesto_origem": "45f6766e000dfa44fa3462c7e185b4b1842e4259",
+      "manifesto_origem_path": "Corte_videos/auditoria_5s/jogo6/render_manifest.json",
+      "mapeamento_fonte_saida": {
+        "fonte_nome": "Jogo6_GUARANI_vs_BOTAFOGO.mp4",
+        "saida_nome": "Jogo6_GUARANI_vs_DYNAMITE.mp4",
+        "motivo": "Renomeação comprovada visualmente pelo overlay do placar no vídeo (fonte rotulada BOTAFOGO no nome do arquivo, mas o jogo é GUARANI x DYNAMITE); ver Corte_videos/auditoria_5s/jogo6/render_manifest.json campo output.name_mapping_note."
+      }
+    }
+  ],
+  "resumo": {
+    "total_jogos": 6,
+    "total_segundos_removidos_por_jogo": {
+      "jogo1": 66.0,
+      "jogo2": 61.0,
+      "jogo3": 126.0,
+      "jogo4": 62.0,
+      "jogo5": 0.0,
+      "jogo6": 67.0
+    },
+    "total_segundos_removidos_geral": 382.0,
+    "mapeamento_jogo6_fonte_botafogo_para_saida_dynamite": "Confirmado: fonte Jogo6_GUARANI_vs_BOTAFOGO.mp4 gera a saída Jogo6_GUARANI_vs_DYNAMITE.mp4 (nome do arquivo fonte estava incorreto; overlay do placar no vídeo mostra GUARANI x DYNAMITE).",
+    "fontes_verificadas_intactas": true,
+    "fontes_verificadas_contra": ".agents/workflow/source-inventory.json",
+    "data_hora_entrega": "2026-09-07T22:40:00-03:00"
+  }
+}
