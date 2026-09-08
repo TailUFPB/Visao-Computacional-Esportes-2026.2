@@ -1,0 +1,17 @@
+# Ambiente
+.venv/
+__pycache__/
+*.pyc
+
+# Pesos de modelo (baixados do Drive, ver README)
+models/
+fashionclip_trained/
+
+# Vídeos (baixados do Drive, ver README)
+videos/
+
+# Saídas de execução
+outputs/
+
+# Sistema
+.DS_Store
