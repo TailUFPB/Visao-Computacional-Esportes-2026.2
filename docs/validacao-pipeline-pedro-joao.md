@@ -30,22 +30,28 @@ $env:PYTHONPATH = "."
 uv run python scripts/test_stats.py --video videos/Jogo1_ICP_vs_JICS.mp4 --max-frames 300 --no-display --detector-weights models/detector/rfdetr-m-basketball.pth --court-weights models/court_keypoint/yolo26l-court-v1a-teste.pt
 ```
 
-```
-  Frames processed      : 300
-  Total time            : 599.67s  (0.5 fps avg)
-  Homography OK         : 0  (0.0%)
-  Homography NONE       : 300  (100.0%)
-  Total detections      : 4362
-  [AVISO] Nenhuma estatística foi registrada.
-```
+Os dois jogos deram o mesmo resultado (300 frames = 10 s de vídeo cada):
+
+| métrica | Jogo1 (fácil) | Jogo3 (difícil) |
+|---|---|---|
+| Frames processados | 300 | 300 |
+| Tempo total | 599,67 s | 634,41 s |
+| Velocidade | 0,5 fps | 0,5 fps |
+| Homografia OK | **0 (0,0%)** | **0 (0,0%)** |
+| Homografia NONE | 300 (100%) | 300 (100%) |
+| Detecções totais | 4362 (14,5/frame) | 5152 (17,2/frame) |
+| Estatísticas registradas | nenhuma | nenhuma |
+
+A falha é idêntica nos dois, então não é característica de um vídeo — é o
+modelo de quadra não servir para o 3x3.
 
 ### O que funcionou
 
-- **Detecção de jogadores (RF-DETR).** 4362 detecções em 300 frames, média de
-  **14,5 por frame**. O modelo 5x5 generaliza para o 3x3 mesmo a 640x360.
-  Uma média de 14,5 é alta para 6 jogadores em quadra — inclui árbitro, banco
-  e provavelmente pessoas da outra metade da quadra, que entra no
-  enquadramento. Vale medir precisão depois.
+- **Detecção de jogadores (RF-DETR).** 4362 e 5152 detecções em 300 frames,
+  médias de **14,5** e **17,2 por frame**. O modelo 5x5 generaliza para o 3x3
+  mesmo a 640x360. Ambas as médias são altas para 6 jogadores em quadra —
+  incluem árbitro, banco e provavelmente pessoas da outra metade da quadra,
+  que entra no enquadramento. Vale medir precisão depois.
 - **Tracking (BoT-SORT).** Roda sem erro e mantém IDs ao longo dos frames.
 - **Carregamento dos modelos.** Detector e keypoints da quadra carregam
   normalmente com os pesos do Drive.
@@ -112,9 +118,11 @@ argparse do `test_stats.py` mas **nunca são lidos** no resto do script. Passar
 `--court-length 15` não muda o comportamento — é preciso corrigir o item 3 no
 código.
 
-**5. Desempenho inviável em CPU.** 0,5 fps — **60x mais lento que tempo real**.
-Os 300 frames (10 segundos de vídeo) levaram 10 minutos. Um jogo limpo de 8
-minutos levaria cerca de 8 horas. Sem GPU o pipeline não escala para o dataset.
+**5. Desempenho inviável em CPU.** 0,5 fps nos dois jogos — **60x mais lento
+que tempo real**. Os 300 frames (10 segundos de vídeo) levaram 10 minutos. Um
+jogo limpo de 8 minutos levaria cerca de 8 horas, e os quatro jogos da dupla
+(36 min de vídeo) passariam de 36 horas. Sem GPU o pipeline não escala para o
+dataset.
 
 **6. Estouro de memória no `optimize_for_inference()`.** Com o disco cheio (o
 arquivo de paginação não podia crescer), o JIT trace do RF-DETR abortou com
@@ -137,6 +145,21 @@ nossos vídeos, no limiar padrão nenhum frame chega a calibrar, então o efeito
 não aparece; mas quando o detector de quadra for corrigido, esse mascaramento
 vai esconder falhas reais. Vale reportar `H=OK` só quando o frame corrente
 tiver calculado uma homografia própria.
+
+**8. Possível divergência no número de classes do detector (a confirmar).** Ao
+carregar os pesos, o RF-DETR avisa:
+
+```
+[WARNING] rf-detr - Reinitializing detection head with 10 classes based on
+pretrained weights, configured for 90.
+```
+
+O `src/detectors/players/classes.py` define **11** classes (ids 0 a 10, de
+`BALL` a `RIM`), enquanto os pesos trazem uma cabeça de **10**. Pode ser
+apenas a convenção do RF-DETR de reservar um índice para fundo, mas se não
+for, os `class_id` das detecções estão deslocados em relação ao `CLASS_NAMES`
+— o que afetaria `PLAYER_CLASS_IDS` e `SHOOTING_CLASS_IDS`. Vale conferir
+imprimindo o histograma de classes detectadas e comparando com o esperado.
 
 ### O que não deu para avaliar
 
