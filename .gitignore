@@ -1,0 +1,22 @@
+# Ambiente
+.venv/
+__pycache__/
+*.py[cod]
+
+# Pesos de modelo — baixar do Drive (ver README)
+models/
+fashionclip_trained/
+*.pt
+*.pth
+
+# Vídeos e frames
+videos/
+*.mp4
+*.avi
+*.mov
+
+# Saídas do pipeline
+outputs/
+
+# Credenciais
+.env
