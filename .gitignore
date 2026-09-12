@@ -1,0 +1,13 @@
+# Ambientes e arquivos temporarios do Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Pesos de modelos e artefatos gerados durante inferencia/validacao
+models/
+outputs/
+*.inprogress.*
+
+# Videos-fonte ficam locais. Versionar somente os clipes reprodutiveis de 30 s.
+videos/*
+!videos/*_30s.mp4
