@@ -6,6 +6,11 @@ from PIL import Image, ImageTk
 import cv2
 import numpy as np
 
+def read_image(path):
+    """cv2.imread falha com caminhos com acento no Windows; lê via NumPy."""
+    data = np.fromfile(path, dtype=np.uint8)
+    return cv2.imdecode(data, cv2.IMREAD_COLOR)
+
 
 # =========================================================
 # Canvas com zoom, scroll e suporte a desenho de pontos
@@ -395,7 +400,7 @@ class HomographyApp(tk.Tk):
         if not path:
             return
 
-        img = cv2.imread(path)
+        img = read_image(path)
         if img is None:
             messagebox.showerror("Erro", "Não foi possível carregar a imagem original.")
             return
@@ -416,7 +421,7 @@ class HomographyApp(tk.Tk):
         if not path:
             return
 
-        img = cv2.imread(path)
+        img = read_image(path)
         if img is None:
             messagebox.showerror("Erro", "Não foi possível carregar a imagem target.")
             return
