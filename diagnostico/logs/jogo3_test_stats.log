@@ -1,0 +1,55 @@
+[2026-09-09 09:26:54] [WARNING] rf-detr - Using a different number of positional encodings than DINOv2, which means we're not loading DINOv2 backbone weights. This is not a problem if finetuning a pretrained RF-DETR model.
+[2026-09-09 09:26:54] [WARNING] rf-detr - Using patch size 16 instead of 14, which means we're not loading DINOv2 backbone weights. This is not a problem if finetuning a pretrained RF-DETR model.
+[*] Importing pipeline modules …
+[*] Video  : videos/Jogo3_FÚRIA_vs_ABPB.mp4
+[*] FPS    : 30.00  |  Total frames: 18601  |  Will process: 300
+[*] Loading detector …
+[2026-09-09 09:26:55] [INFO] rf-detr - Loading pretrain weights
+[2026-09-09 09:26:56] [WARNING] rf-detr - Reinitializing detection head with 10 classes based on pretrained weights, configured for 90.
+`loss_type=None` was set in the config but it is unrecognized. Using the default loss: `ForCausalLMLoss`.
+[*] Loading court-keypoint detector …
+[*] Carregando YOLOCourtDetector (models/court_keypoint/yolo26l-court-v1a-teste.pt)...
+[*] Building HomographyStep …
+[*] Building PlayerHeatmapTracker …
+[PlayerHeatmapTracker] Auto-detected court bounds: 300.0 x 161.0 (template units)
+
+[*] Starting processing loop …  (press Q to quit)
+
+[StatsStep] Calibrated scale: 10.71 pixels/meter (using length=28.0m)
+  [DIAG] keypoints=0    matched_pairs=0    need>=4  H=NONE
+  frame     0 / 300  |  tracked players=0  |  proc 0.0 fps
+  [DIAG] keypoints=0    matched_pairs=0    need>=4  H=NONE
+  frame    30 / 300  |  tracked players=0  |  proc 0.3 fps
+  [DIAG] keypoints=0    matched_pairs=0    need>=4  H=NONE
+  frame    60 / 300  |  tracked players=0  |  proc 0.4 fps
+  [DIAG] keypoints=0    matched_pairs=0    need>=4  H=NONE
+  frame    90 / 300  |  tracked players=0  |  proc 0.4 fps
+  [DIAG] keypoints=0    matched_pairs=0    need>=4  H=NONE
+  frame   120 / 300  |  tracked players=0  |  proc 0.4 fps
+  [DIAG] keypoints=0    matched_pairs=0    need>=4  H=NONE
+  frame   150 / 300  |  tracked players=0  |  proc 0.4 fps
+  [DIAG] keypoints=0    matched_pairs=0    need>=4  H=NONE
+  frame   180 / 300  |  tracked players=0  |  proc 0.4 fps
+  [DIAG] keypoints=0    matched_pairs=0    need>=4  H=NONE
+  frame   210 / 300  |  tracked players=0  |  proc 0.4 fps
+  [DIAG] keypoints=0    matched_pairs=0    need>=4  H=NONE
+  frame   240 / 300  |  tracked players=0  |  proc 0.5 fps
+  [DIAG] keypoints=0    matched_pairs=0    need>=4  H=NONE
+  frame   270 / 300  |  tracked players=0  |  proc 0.5 fps
+
+============================================================
+  PIPELINE TEST REPORT
+============================================================
+  Frames processed      : 300
+  Total time            : 634.41s  (0.5 fps avg)
+  Homography OK         : 0  (0.0%)
+  Homography NONE       : 300  (100.0%)
+  Total detections      : 5152
+
+============================================================
+  RELATÓRIO DE ESTATÍSTICAS DOS JOGADORES
+============================================================
+  [AVISO] Nenhuma estatística foi registrada.
+============================================================
+
+[exited with code 0]
