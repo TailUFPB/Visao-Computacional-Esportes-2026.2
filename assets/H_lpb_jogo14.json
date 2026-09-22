@@ -1,0 +1,28 @@
+{
+  "H": [
+    [
+      1.0360072428701632,
+      -7.805676671163394,
+      801.0890071112074
+    ],
+    [
+      1.2181261421656582,
+      0.8742769627160747,
+      -983.708333363358
+    ],
+    [
+      7.254683114535119e-05,
+      -0.015001100405756109,
+      1.0
+    ]
+  ],
+  "imagem": "videos/Jogo14_mediana.png",
+  "template": "assets/court_3x3_template.png",
+  "template_points": "assets/dst_homo_3x3.json",
+  "pixels_per_meter": 30.0,
+  "margin_px": 20.0,
+  "resolucao_origem": [
+    640,
+    360
+  ]
+}
