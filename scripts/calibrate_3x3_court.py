@@ -27,8 +27,8 @@ Teclas:
     Esc        sai sem salvar
 
 Uso:
-    python scripts/calibrate_3x3_court.py --video videos/jogo.mp4
-    python scripts/calibrate_3x3_court.py --video videos/jogo.mp4 --frame 300
+    python scripts/calibrate_3x3_court.py --video videos/jogo.mp4             (quadra sem jogadores)
+    python scripts/calibrate_3x3_court.py --video videos/jogo.mp4 --frame 300 (um frame específico)
     python scripts/calibrate_3x3_court.py --video videos/jogo.mp4 --load assets/calibration/jogo.json
 """
 
@@ -70,6 +70,28 @@ def read_frame(video_path: str, frame_idx: int) -> np.ndarray:
     if not ok:
         raise SystemExit(f"Não foi possível ler o frame {frame_idx} de {video_path}")
     return frame
+
+
+def read_clean_court(video_path: str, n_samples: int = 31) -> np.ndarray:
+    """Imagem da quadra sem jogadores: mediana de frames espalhados pelo vídeo.
+
+    Com a câmera fixa, a quadra fica parada e os jogadores (que se movem)
+    somem na mediana, deixando as linhas pintadas inteiras visíveis.
+    """
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        raise SystemExit(f"Não foi possível abrir o vídeo: {video_path}")
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    frames = []
+    for idx in np.linspace(total * 0.05, total * 0.95, n_samples).astype(int):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(idx))
+        ok, frame = cap.read()
+        if ok:
+            frames.append(frame)
+    cap.release()
+    if not frames:
+        raise SystemExit(f"Não foi possível ler frames de {video_path}")
+    return np.median(np.stack(frames), axis=0).astype(np.uint8)
 
 
 def draw_court_on_image(image: np.ndarray, H: np.ndarray, court: HalfCourtModel) -> np.ndarray:
@@ -258,7 +280,8 @@ class Calibrator:
         top_y = int(self._m_to_mini([(0, 0)])[0, 1])
         bottom_y = int(self._m_to_mini([(0, self.court.length_m)])[0, 1])
         cv2.putText(mini, "LINHA DE FUNDO (cesta)", (10, top_y - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
-        cv2.putText(mini, "LINHA CENTRAL", (10, bottom_y + 34), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
+        far_line = "LINHA CENTRAL" if "linha central" in self.court.lines_m else "LINHA DE CIMA"
+        cv2.putText(mini, far_line, (10, bottom_y + 34), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
 
         content = np.hstack([view, mini])
         canvas = np.zeros((TOP_BAR + content.shape[0] + BOTTOM_BAR, content.shape[1], 3), dtype=np.uint8)
@@ -292,15 +315,22 @@ class Calibrator:
 def main():
     parser = argparse.ArgumentParser(description="Calibração manual da homografia (3x3, câmera fixa)")
     parser.add_argument("--video", required=True, help="Vídeo do jogo")
-    parser.add_argument("--frame", type=int, default=0, help="Índice do frame usado na calibração")
-    parser.add_argument("--court", default="assets/court_3x3_half.json", help="Modelo da meia quadra")
+    parser.add_argument("--frame", type=int, default=None,
+                        help="Calibra sobre este frame. Sem ele, usa a quadra sem jogadores (mediana do vídeo)")
+    parser.add_argument("--court", default="assets/court_3x3_half.json",
+                        help="Modelo da quadra: court_3x3_half.json (meia quadra de 5x5) ou "
+                             "court_3x3_fiba.json (quadra oficial 3x3, 15 x 11 m)")
     parser.add_argument("--out", default=None, help="JSON de saída (padrão: assets/calibration/<video>.json)")
     parser.add_argument("--load", default=None, help="Calibração existente para continuar editando")
     args = parser.parse_args()
 
     out_path = Path(args.out) if args.out else Path("assets/calibration") / f"{Path(args.video).stem}.json"
     court = HalfCourtModel(args.court)
-    frame = read_frame(args.video, args.frame)
+    if args.frame is None:
+        print("Montando a imagem da quadra sem jogadores (mediana de 31 frames)...")
+        frame = read_clean_court(args.video)
+    else:
+        frame = read_frame(args.video, args.frame)
     calib = Calibrator(frame, court)
 
     if args.load:
@@ -336,7 +366,7 @@ def main():
     out_path.parent.mkdir(parents=True, exist_ok=True)
     data = {
         "video": str(args.video),
-        "frame": args.frame,
+        "frame": args.frame if args.frame is not None else "mediana",
         "court_template": args.court,
         "image_size": [int(frame.shape[1]), int(frame.shape[0])],
         "reprojection_error_m": round(result.rms_m, 4),
