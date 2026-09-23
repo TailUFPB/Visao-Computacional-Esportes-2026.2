@@ -44,11 +44,18 @@ def silence_library_noise() -> None:
 
 
 @contextmanager
-def step(message: str):
-    """Spinner enquanto a etapa roda; ao terminar, imprime ✔ com o tempo gasto."""
+def step(message: str, spinner: bool = True):
+    """Spinner enquanto a etapa roda; ao terminar, imprime ✔ com o tempo gasto.
+
+    Use spinner=False quando a etapa já mostra a própria barra de progresso:
+    duas animações ao mesmo tempo se atropelam no terminal.
+    """
     start = time.perf_counter()
     try:
-        with console.status(f"[cyan]{message}…[/]", spinner="dots"):
+        if spinner:
+            with console.status(f"[cyan]{message}…[/]", spinner="dots"):
+                yield
+        else:
             yield
     except Exception:
         console.print(f"[bold red]✘[/] {message}")
