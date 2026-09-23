@@ -21,6 +21,7 @@ class DrawStep(PipelineStep):
         draw_frame_keypoints: bool = True,
         template_path: str = "assets/dst_homo.json",
         minimap_image_path: Optional[str] = None,
+        court_image: Optional[np.ndarray] = None,
         draw_poses: bool = False,
         highlight_shooting: bool = True,
     ):
@@ -38,7 +39,10 @@ class DrawStep(PipelineStep):
         self.draw_segmentation = draw_segmentation
         self.segmentation_alpha = float(np.clip(segmentation_alpha, 0.0, 1.0))
         
-        if minimap_image_path and os.path.exists(minimap_image_path):
+        if court_image is not None:
+            self.court_template = court_image.copy()
+            self.minimap_size = self.court_template.shape[:2]
+        elif minimap_image_path and os.path.exists(minimap_image_path):
             self.court_template = cv2.imread(minimap_image_path)
             self.minimap_size = self.court_template.shape[:2] 
         else:
@@ -197,8 +201,9 @@ class DrawStep(PipelineStep):
                             cv2.putText(minimap, kp_id, (xi + 4, yi - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.3, (255, 255, 255), 1)
 
         # Desenha os keypoints do template (vermelho) no minimapa
-        if self.draw_template_keypoints and hasattr(self, 'template_points') and self.template_points:
-            for kp_id, (x, y) in self.template_points.items():
+        template_points = self.template_points or getattr(data, 'template_points', None)
+        if self.draw_template_keypoints and template_points:
+            for kp_id, (x, y) in template_points.items():
                 xi, yi = int(x), int(y)
                 if 0 <= xi <= self.minimap_size[1] and 0 <= yi <= self.minimap_size[0]:
                     cv2.circle(minimap, (xi, yi), 4, (0, 0, 255), -1) # Ponto vermelho
