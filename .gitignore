@@ -1,0 +1,19 @@
+# Ambiente
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# Modelos e dados (baixados do Drive, grandes demais para o git)
+models/
+fashionclip_trained/
+videos/
+outputs/
+teste/
+*.pt
+*.pth
+*.zip
+*.mp4
+
+# Calibração: o JSON é pequeno e versionado; a imagem de conferência não
+assets/calibration/*.png
