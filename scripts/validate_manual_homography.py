@@ -11,17 +11,25 @@ from src.detectors.players.classes import PLAYER_CLASS_IDS
 from src.detectors.players.rfdetr_detector import RFDETRDetector
 
 
-def load_homography(points_path: str) -> np.ndarray:
+def load_homography(points_path: str, ransac_thresh: float = 5.0) -> np.ndarray:
     with open(points_path, encoding="utf-8") as f:
         data = json.load(f)
     src = np.float32([[p["x"], p["y"]] for p in data["pontos_original"]])
     dst = np.float32([[p["x"], p["y"]] for p in data["pontos_target"]])
-    H, mask = cv2.findHomography(src, dst, cv2.RANSAC, 5.0)
+    H, mask = cv2.findHomography(src, dst, cv2.RANSAC, ransac_thresh)
     projected = cv2.perspectiveTransform(src[:, None], H)[:, 0]
     error = np.linalg.norm(projected - dst, axis=1)
     print(f"Inliers: {int(mask.sum())}/{len(src)} | erro medio: {error.mean():.2f}px | pior: {error.max():.2f}px")
     for point_id, (err, inlier) in enumerate(zip(error, mask.ravel()), start=1):
         print(f"  ponto {point_id:2d}: erro {err:6.2f}px{'' if inlier else '  <-- descartado pelo RANSAC'}")
+
+    # Determinante negativo = reflexão: os lados da quadra foram trocados na marcação
+    determinant = float(np.linalg.det(H[:2, :2]))
+    if determinant < 0:
+        print(f"[AVISO] Homografia ESPELHADA (det={determinant:.3f}). Esquerda e direita da quadra"
+              " estao trocadas — confira se a ordem dos pontos no template bate com a do video.")
+    else:
+        print(f"Determinante da parte afim: {determinant:.3f} (positivo, sem espelhamento)")
     return H
 
 
@@ -29,16 +37,24 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--video", required=True)
     p.add_argument("--points", required=True)
-    p.add_argument("--court", default="assets/Background_2_meia_quadra.png")
+    p.add_argument("--court", default="assets/court_3x3_template.png")
     p.add_argument("--weights", default="models/detector/rfdetr-m-basketball.pth")
     p.add_argument("--max-frames", type=int, default=60)
+    p.add_argument("--ransac-thresh", type=float, default=5.0,
+                   help="Limiar do RANSAC em px do template (30px = 1m). Videos 640x360 pedem mais folga.")
     p.add_argument("--output", default="outputs/homografia/validacao.mp4")
     args = p.parse_args()
 
-    H = load_homography(args.points)
+    H = load_homography(args.points, args.ransac_thresh)
     court = cv2.imread(args.court)
     cap = cv2.VideoCapture(args.video)
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    if not cap.isOpened():
+        raise SystemExit(f"[ERRO] Nao foi possivel abrir o video: {args.video}\n"
+                         "       --video espera o video (.mp4), nao o frame de referencia (.png).")
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    if not fps or not np.isfinite(fps) or fps <= 0:
+        print(f"[AVISO] FPS invalido lido do video ({fps}); usando 30.")
+        fps = 30.0
     detector = RFDETRDetector(weights_path=args.weights, confidence=0.4, frame_rate=int(fps))
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     writer = None
