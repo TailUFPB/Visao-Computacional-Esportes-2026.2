@@ -12,6 +12,7 @@ Uso:
 """
 
 import argparse
+import json
 import logging
 import time
 from pathlib import Path
@@ -34,9 +35,10 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Pipeline de visão computacional para basquete 3x3")
     parser.add_argument("--video", required=True, help="Vídeo de entrada")
     parser.add_argument("--calibration", required=True, help="JSON gerado por scripts/calibrate_3x3_court.py")
-    parser.add_argument("--output", default=None, help="Vídeo anotado (padrão: outputs/<video>_3x3.mp4)")
-    parser.add_argument("--stats-dir", default="outputs/stats/", help="Pasta do CSV e dos heatmaps")
-    parser.add_argument("--court", default="assets/court_3x3_half.json", help="Modelo da meia quadra")
+    parser.add_argument("--output", default=None, help="Vídeo anotado (padrão: outputs/<video>/<video>_3x3.mp4)")
+    parser.add_argument("--stats-dir", default=None, help="Pasta do CSV e dos heatmaps (padrão: outputs/<video>/stats)")
+    parser.add_argument("--court", default=None,
+                        help="Modelo da quadra (padrão: o mesmo usado na calibração)")
     parser.add_argument("--court-margin", type=float, default=0.5, help="Margem (m) em volta da quadra no filtro")
     parser.add_argument("--play-depth", type=float, default=11.0,
                         help="Profundidade (m) da área de jogo a partir da linha de fundo (quadra 3x3 oficial = 11)")
@@ -78,10 +80,32 @@ def print_header(args, team_names):
     grid.add_row("Vídeo", f"[bold]{Path(args.video).name}[/]  [dim]{width}x{height} · {fps:.0f} fps[/]")
     grid.add_row("Trecho", trecho)
     grid.add_row("Partida", f"[bold green]{team_names[0]}[/]  ×  [bold dark_orange]{team_names[1]}[/]")
-    grid.add_row("Quadra", f"meia quadra · área de jogo até {args.play_depth:g} m da linha de fundo")
+    grid.add_row("Quadra", f"{Path(args.court).stem} · área de jogo até {args.play_depth:g} m da linha de fundo")
     console.print()
     console.print(Panel(grid, title="[bold]LPB Vision 3x3[/] · análise de partida", title_align="left",
                         border_style="bright_blue", padding=(1, 2)))
+
+
+def warn_if_calibration_mismatch(calibration_path: str, video_path: str) -> None:
+    """Avisa se a calibração foi feita em outro vídeo ou outra resolução.
+
+    Cada ângulo de câmera precisa da própria calibração; usar a de outro jogo
+    gera posições e estatísticas erradas sem nenhum erro aparente.
+    """
+    with open(calibration_path, "r", encoding="utf-8") as f:
+        calib = json.load(f)
+    cap = cv2.VideoCapture(video_path)
+    size = [int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))]
+    cap.release()
+
+    calib_video = Path(calib.get("video", "")).stem
+    if calib_video and calib_video != Path(video_path).stem:
+        console.print(f"   [bold yellow]! Atenção:[/] a calibração foi feita no vídeo [bold]{calib_video}[/]. "
+                      "Se a câmera deste jogo estiver em outro lugar, calibre de novo com "
+                      f"scripts/calibrate_3x3_court.py --video {video_path}")
+    if calib.get("image_size") and calib["image_size"] != size:
+        console.print(f"   [bold red]! Resolução diferente:[/] calibração em {calib['image_size'][0]}x{calib['image_size'][1]}, "
+                      f"vídeo em {size[0]}x{size[1]}. As posições vão sair erradas; calibre este vídeo.")
 
 
 def make_status_fn(player_class_ids):
@@ -97,7 +121,14 @@ def main():
     args = parse_args()
     started = time.perf_counter()
     team_names = [n.strip() for n in args.team_names.split(",")]
-    output_video = args.output or str(Path("outputs") / f"{Path(args.video).stem}_3x3.mp4")
+    # Cada vídeo tem a própria pasta de saída: rodar um jogo novo não apaga os resultados de outro
+    run_dir = Path("outputs") / Path(args.video).stem
+    output_video = args.output or str(run_dir / f"{Path(args.video).stem}_3x3.mp4")
+    args.stats_dir = args.stats_dir or str(run_dir / "stats")
+    # O modelo da quadra vem da calibração: quadra oficial 3x3 e meia quadra de 5x5 têm linhas diferentes
+    if args.court is None:
+        with open(args.calibration, "r", encoding="utf-8") as f:
+            args.court = json.load(f).get("court_template", "assets/court_3x3_half.json")
     Path(output_video).parent.mkdir(parents=True, exist_ok=True)
     teams_check = Path(args.stats_dir) / "teams_check.png"
 
@@ -139,6 +170,7 @@ def main():
     else:
         quality = f"[red]{rms:.2f} m · ruim, refaça a calibração[/]"
     info("Erro", f"{quality}  [dim]({homography_step.n_observations} marcações)[/]")
+    warn_if_calibration_mismatch(args.calibration, args.video)
 
     # ----------------------------------------------------------------- modelos
     with step("Carregando os modelos de detecção, segmentação e pose"):
@@ -163,7 +195,7 @@ def main():
     # ------------------------------------------------------------------- times
     if args.teams == "color":
         classifier = TeamClassifierColor()
-        with step("Separando os times pelas cores dos uniformes"):
+        with step("Separando os times pelas cores dos uniformes", spinner=False):
             counts = CourtTeamCalibrator(
                 detector=detector,
                 segmenter=segmenter,

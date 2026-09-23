@@ -148,7 +148,7 @@ quadra inteira e confunde as metades na vista diagonal.
    processar, o pipeline amostra 40 frames, pega os jogadores em quadra e os
    agrupa em "mais claro" e "mais escuro". Em `--team-names`, informe o time
    de uniforme claro primeiro. Confira o agrupamento em
-   `outputs/stats/teams_check.png`.
+   `outputs/<video>/stats/teams_check.png`.
 
    Só entra na análise quem está a até 11 m da linha de fundo (a profundidade
    oficial da quadra 3x3), mais uma margem de 0,5 m. Isso deixa de fora quem está
