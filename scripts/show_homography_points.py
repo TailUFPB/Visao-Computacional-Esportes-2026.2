@@ -3,7 +3,9 @@ import os
 import cv2
 
 
-HOMOGRAPHY_JSON = "dst_homo_2 bkp.json"
+import sys
+
+HOMOGRAPHY_JSON = "dst_homo_3x3_outdoor.json"
 REFRESH_INTERVAL_MS = 50
 MARGIN_PX = 40
 
@@ -11,7 +13,8 @@ def load_points(path: str):
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
     pts = {}
-    for p in data.get("dst_homo", []):
+    raw_points = data.get("dst_homo") or data.get("pontos_target") or []
+    for p in raw_points:
         try:
             pid = int(p["id"])
             x = float(p["x"]) 
@@ -68,8 +71,17 @@ def show_image_with_points(image_path: str, points_path: str, window_name: str):
 def main():
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     image_path = os.path.join(root, "assets", "Background_2.png")
-    points_path = os.path.join(root, "assets", HOMOGRAPHY_JSON)
+    
+    if len(sys.argv) > 1:
+        arg_path = sys.argv[1]
+        if os.path.exists(arg_path):
+            points_path = os.path.abspath(arg_path)
+        else:
+            points_path = os.path.join(root, "assets", arg_path)
+    else:
+        points_path = os.path.join(root, "assets", HOMOGRAPHY_JSON)
 
+    print(f"Carregando pontos de: {points_path}")
     print("Mostrando a janela — atualizando em tempo real. Pressione qualquer tecla para fechar...")
     show_image_with_points(image_path, points_path, os.path.basename(points_path))
     cv2.destroyAllWindows()

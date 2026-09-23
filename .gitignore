@@ -11,3 +11,6 @@ outputs/
 # Videos-fonte ficam locais. Versionar somente os clipes reprodutiveis de 30 s.
 videos/*
 !videos/*_30s.mp4
+
+# OS
+.DS_Store
