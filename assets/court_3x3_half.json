@@ -1,0 +1,42 @@
+{
+    "description": "Meia quadra FIBA (5x5) usada nos jogos 3x3. Coordenadas em metros: x ao longo da linha de fundo (0 = lateral esquerda de quem olha para a cesta a partir do meio da quadra), y da linha de fundo (0) até a linha central (14).",
+    "units": "m",
+    "width": 15.0,
+    "length": 14.0,
+    "basket": {"x": 7.5, "y": 1.575},
+    "keypoints": [
+        {"id": 0,  "name": "fundo x lateral esq",            "x": 0.0,   "y": 0.0},
+        {"id": 1,  "name": "fundo x linha de 3 esq",         "x": 0.9,   "y": 0.0},
+        {"id": 2,  "name": "fundo x garrafao esq",           "x": 5.05,  "y": 0.0},
+        {"id": 3,  "name": "fundo x garrafao dir",           "x": 9.95,  "y": 0.0},
+        {"id": 4,  "name": "fundo x linha de 3 dir",         "x": 14.1,  "y": 0.0},
+        {"id": 5,  "name": "fundo x lateral dir",            "x": 15.0,  "y": 0.0},
+        {"id": 6,  "name": "lance livre esq",                "x": 5.05,  "y": 5.8},
+        {"id": 7,  "name": "lance livre dir",                "x": 9.95,  "y": 5.8},
+        {"id": 8,  "name": "linha de 3: reta->arco esq",     "x": 0.9,   "y": 2.99},
+        {"id": 9,  "name": "linha de 3: reta->arco dir",     "x": 14.1,  "y": 2.99},
+        {"id": 10, "name": "linha de 3: topo do arco",       "x": 7.5,   "y": 8.325},
+        {"id": 11, "name": "central x lateral esq",          "x": 0.0,   "y": 14.0},
+        {"id": 12, "name": "central x lateral dir",          "x": 15.0,  "y": 14.0},
+        {"id": 13, "name": "central x circulo esq",          "x": 5.7,   "y": 14.0},
+        {"id": 14, "name": "central x circulo dir",          "x": 9.3,   "y": 14.0},
+        {"id": 15, "name": "circulo central: ponto mais perto da cesta", "x": 7.5, "y": 12.2},
+        {"id": 16, "name": "circulo do lance livre: topo",   "x": 7.5,   "y": 7.6}
+    ],
+    "lines": [
+        {"name": "linha de fundo",          "p1": [0.0, 0.0],   "p2": [15.0, 0.0]},
+        {"name": "lateral esq",             "p1": [0.0, 0.0],   "p2": [0.0, 14.0]},
+        {"name": "lateral dir",             "p1": [15.0, 0.0],  "p2": [15.0, 14.0]},
+        {"name": "linha central",           "p1": [0.0, 14.0],  "p2": [15.0, 14.0]},
+        {"name": "garrafao lado esq",       "p1": [5.05, 0.0],  "p2": [5.05, 5.8]},
+        {"name": "garrafao lado dir",       "p1": [9.95, 0.0],  "p2": [9.95, 5.8]},
+        {"name": "linha de lance livre",    "p1": [5.05, 5.8],  "p2": [9.95, 5.8]},
+        {"name": "linha de 3: reta esq",    "p1": [0.9, 0.0],   "p2": [0.9, 2.99]},
+        {"name": "linha de 3: reta dir",    "p1": [14.1, 0.0],  "p2": [14.1, 2.99]}
+    ],
+    "arcs": [
+        {"name": "arco de 3 pontos",        "center": [7.5, 1.575], "radius": 6.75, "draw_from_deg": 12.1, "draw_to_deg": 167.9},
+        {"name": "circulo do lance livre",  "center": [7.5, 5.8],   "radius": 1.8,  "draw_from_deg": 0.0,  "draw_to_deg": 180.0},
+        {"name": "circulo central",         "center": [7.5, 14.0],  "radius": 1.8,  "draw_from_deg": 180.0, "draw_to_deg": 360.0}
+    ]
+}
