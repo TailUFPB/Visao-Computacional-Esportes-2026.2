@@ -8,6 +8,7 @@ import supervision as sv
 from trackers import BoTSORTTracker
 
 from .base_detector import BaseDetector
+from .classes import CLASS_NAMES, canonical_class_map
 
 
 class RFDETRDetector(BaseDetector):
@@ -38,7 +39,9 @@ class RFDETRDetector(BaseDetector):
             pretrain_weights=str(resolved_path),
             resolution=resolution,
         )
-        self.class_names = getattr(self.model, "class_names", {0: "Player"})
+        # Saída sempre nos ids canônicos de classes.py (o checkpoint usa outra numeração)
+        self._class_id_map = canonical_class_map(getattr(self.model, "class_names", None) or {})
+        self.class_names = CLASS_NAMES if self._class_id_map else getattr(self.model, "class_names", {0: "Player"})
         self.confidence = confidence
 
         if optimize_inference:
@@ -76,7 +79,8 @@ class RFDETRDetector(BaseDetector):
         for i in range(len(detections)):
             x1, y1, x2, y2 = detections.xyxy[i].tolist()
             conf = float(detections.confidence[i])
-            cls_id = int(detections.class_id[i])
+            model_cls_id = int(detections.class_id[i])
+            cls_id = self._class_id_map.get(model_cls_id, model_cls_id)
             det = [x1, y1, x2, y2, conf, cls_id]
 
             if include_track_ids:
