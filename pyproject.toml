@@ -22,4 +22,23 @@ dependencies = [
     "inference-sdk>=0.9.0",
     "supervision>=0.21.0",
     "scipy>=1.13.0",
+    "trackers==2.4.0",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.uv]
+# ultralytics/inference-sdk puxam opencv-python e rfdetr puxa
+# opencv-python-headless; os três pacotes escrevem no mesmo namespace `cv2`
+# e o import quebra. Mantemos só o opencv-contrib-python (superset).
+override-dependencies = [
+    "opencv-python; sys_platform == 'never'",
+    "opencv-python-headless; sys_platform == 'never'",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

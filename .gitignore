@@ -1,0 +1,29 @@
+# Ambiente
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Pesos de modelo — baixar do Drive (ver README)
+models/
+fashionclip_trained/
+runs/
+*.pt
+*.pth
+*.joblib
+
+# Vídeos, frames e datasets (versionados fora do git — ver docs/)
+videos/
+data/
+*.mp4
+*.avi
+*.mov
+
+# Saídas do pipeline
+outputs/
+
+# Grafo do graphify (gerado localmente com `graphify update .`)
+graphify-out/
+
+# Credenciais
+.env
