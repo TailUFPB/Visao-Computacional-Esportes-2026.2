@@ -1,10 +1,10 @@
 import numpy as np
 
 from dataclasses import dataclass
-from typing import Sequence, Tuple
+from typing import Sequence
 
 from .base_shooting_classifier import BaseShootingClassifier
-from .pose_features import PoseFeatures
+from .pose_features import PoseFeatures, best_arm
 
 @dataclass(frozen=True)
 class ShootingRuleConfig:
@@ -33,7 +33,7 @@ class RuleBasedShootingClassifier(BaseShootingClassifier):
         if not features.valid:
             return 0.0
 
-        wrist_rel, elbow_angle = self._best_arm(features)
+        wrist_rel, elbow_angle = best_arm(features)
 
         s_wrist = self._wrist_high_signal(wrist_rel, features.wrist_above_nose)
         s_elbow = self._elbow_extension_signal(elbow_angle)
@@ -61,7 +61,7 @@ class RuleBasedShootingClassifier(BaseShootingClassifier):
         for i, f in enumerate(window):
             if not f.valid:
                 continue
-            wrist_rel[i], elbow[i] = self._best_arm(f)
+            wrist_rel[i], elbow[i] = best_arm(f)
             knees = [f.knee_angle_left, f.knee_angle_right]
             knee[i] = np.nan if np.isnan(knees).all() else float(np.nanmin(knees))
             above_nose[i] = f.wrist_above_nose
@@ -81,16 +81,6 @@ class RuleBasedShootingClassifier(BaseShootingClassifier):
         )
 
     # ----- Sinais auxiliares -----
-
-    @staticmethod
-    def _best_arm(features: PoseFeatures) -> Tuple[float, float]:
-        """Retorna (wrist_rel_height, elbow_angle) do braço mais elevado."""
-        rel_l, rel_r = features.wrist_rel_height_left, features.wrist_rel_height_right
-        if np.isnan(rel_l) and np.isnan(rel_r):
-            return np.nan, np.nan
-        if np.isnan(rel_r) or (not np.isnan(rel_l) and rel_l >= rel_r):
-            return rel_l, features.elbow_angle_left
-        return rel_r, features.elbow_angle_right
 
     def _wrist_high_signal(self, wrist_rel: float, above_nose: bool) -> float:
         if above_nose:

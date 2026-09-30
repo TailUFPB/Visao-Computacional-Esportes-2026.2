@@ -1,0 +1,250 @@
+§# Detecção de tentativa de arremesso (quem, quando, de onde)
+
+Modelo que detecta **tentativas de arremesso** por jogador rastreado para
+alimentar o shotmap. Acerto/erro fica fora do escopo: exigiria rastrear
+bola e aro, e a pose sozinha não resolve.
+
+- **Quem:** o `track_id` do jogador (e o time, via `TeamAssignmentStep`).
+- **Quando:** o frame da borda de subida do estado `SHOOTING`.
+- **De onde:** a posição do jogador nesse frame projetada pela homografia
+  (`PlayerHeatmapTracker.recorded_shots`).
+
+## Como funciona
+§
+vídeo ─► RF-DETR ─► ByteTrack ─► YOLO-pose ─► PoseFeatureExtractor ─┐
+                                                                    ▼
+          janela dos últimos N frames do track (ShootingStateManager)
+                                                                    ▼
+      WindowFeatureBuilder (36 features agregadas + score da regra)
+                                                                    ▼
+     LearnedShootingClassifier (GBM) ─► histerese ─► SHOOTING on/off ─► shotmap
+                  │
+                  └─ fallback: RuleBasedShootingClassifier
+```
+
+- **Features:** as séries por frame do `PoseFeatureExtractor` (punho,
+  cotovelo, joelho, altura do quadril) viram agregados da janela: média,
+  mínimo, máximo, desvio, último valor, variação entre metades, velocidade
+  do punho e do quadril, set point e extensão do cotovelo. Entram também a
+  fração de frames com `player-jump-shot`/`player-layup-dunk` no detector e o
+  **score da regra** (o modelo parte do baseline e aprende a corrigi-lo).
+- **Modelo:** `HistGradientBoostingClassifier` do scikit-learn, que trata
+  NaN nativamente (pose ausente) e não adiciona dependência nova.
+- **Janela completa:** o modelo só classifica janelas cheias (default 30
+  frames ≈ 1 s). O treino só vê janelas cheias; uma janela curta, como a do
+  início de um track, está fora da distribuição e fazia o modelo disparar
+  no começo de todo track.
+- **Filtro de custo:** o modelo custa ~6 ms por janela, contra ~1 ms da
+  regra. No release o punho está acima da linha dos ombros; uma janela em
+  que isso não acontece em nenhum frame recebe score 0 sem passar pelo
+  modelo. O treino imprime quantos arremessos rotulados o filtro
+  descartaria. Se não for zero, desligue com `min_wrist_height=None`.
+- **Fallback:** `create_shooting_state_manager()` usa o modelo se
+  `models/shooting/shot_gbm.joblib` existir e for compatível. Caso
+  contrário, usa a regra com os parâmetros de sempre (24 / 0.6 / 0.35). Um
+  frame isolado de track sem ID sempre usa a regra.
+
+### Treino e produção veem as mesmas janelas
+
+Detectar, rastrear e estimar pose é caro, então roda **uma vez por vídeo**
+e fica em cache (`data/shooting/tracks/<jogo>.npz`). Mineração, treino e
+avaliação fazem *replay* do cache pelo **próprio `ShootingDetectionStep`**,
+trocando o `PoseEstimator` por um `CachedPoseEstimator`. Janela, padding,
+altura mínima do crop, descarte de tracks e histerese são literalmente o
+código de produção. Um teste garante que o replay reproduz, score a score,
+o pipeline ao vivo.
+
+## Passo a passo
+
+Pré-requisitos: `uv sync`, pesos do detector em
+`models/detector/rfdetr-m-basketball.pth` (Drive, ver README) e os vídeos
+em `videos/`. O `yolo11n-pose.pt` vai em `models/pose/`; o ultralytics
+baixa sozinho se você rodar `YOLO('yolo11n-pose.pt')` dentro dessa pasta.
+
+### 1. Extrair o cache de cada jogo
+
+```bash
+uv run python scripts/extract_shot_tracks.py \
+    --video "videos/Jogo11_IMPERIAL_vs_MNC.mp4" --game-id LPB1_Jogo11 \
+    --debug-video outputs/shooting/LPB1_Jogo11_ids.mp4
+```
+
+- O **`--game-id` identifica o jogo, não o arquivo.** O mesmo jogo aparece
+  em várias pastas do Drive (bruto, `partidas_limpas/Dupla N`, `Limpos -
+  Dupla 3`). Se cada cópia ganhar um id diferente, o split por jogo vaza.
+  Padrão: `LPB<torneio>_Jogo<n>` (ex.: `LPB3_Jogo1`).
+- Prefira os vídeos **limpos** (sem tempo morto): mais arremessos por
+  minuto de processamento.
+- Velocidade medida: ~7 fps num Apple M5 sem CUDA, ou seja, ~35 min por
+  jogo de 8 min. Rode em segundo plano.
+- O `--debug-video` desenha os IDs de track **desta** extração. É o que você
+  usa para adicionar à mão arremessos que nenhum candidato pegou (passo 3).
+
+### 2. Definir o split por jogo e gerar candidatos
+
+```bash
+uv run python scripts/shot_dataset.py split --val-games LPB1_Jogo11 LPB3_Jogo4
+uv run python scripts/shot_dataset.py mine
+```
+
+- O **split é por jogo** e fixo: `splits.json` não é regerado sem
+  `--force`, e um jogo novo sem split interrompe o treino em vez de cair
+  num dos lados por acidente. Sugestão: valide em jogos de torneios
+  diferentes dos de treino.
+- O `mine` é o **pré-anotador**. Ele roda a regra sobre cada cache e cria
+  candidatos de três fontes:
+  - `rule`: picos do score da regra acima de 0.45, abaixo do limiar de
+    produção (0.6) para ganhar recall;
+  - `prior`: sequências em que o detector marcou `player-jump-shot` ou
+    `player-layup-dunk`, sinal independente da pose;
+  - `random`: amostras aleatórias (~2 por minuto). São os negativos
+    "comuns" do treino e medem o que as outras fontes deixam passar.
+
+  Rodar `mine` de novo só acrescenta candidatos novos, sem apagar rótulos.
+
+### 3. Anotar
+
+```bash
+uv run python scripts/annotate_shot_clips.py --annotator seu_nome
+```
+
+Cada clipe tem ~2 s, com o jogador alvo em amarelo e ampliado ao lado.
+Teclas: `a` arremesso, `n` não arremesso, `u` incerto, espaço pausa, `,`
+e `.` avançam frame a frame, `b` volta, `q` sai. Tudo é salvo a cada
+rótulo.
+
+- **Critério:** *este* jogador (caixa amarela) tenta um arremesso no
+  clipe? Passe, rebote, toco e finta são `n`. Troca de ID no meio do
+  clipe, ou jogador escondido no instante do arremesso, é `u`.
+- **Arremesso pede o release:** o primeiro `a` pausa o vídeo. Ajuste com
+  `,` e `.` até o frame em que a bola sai da mão e aperte `a` de novo.
+  Esse frame vira o centro do clipe: o treino ancora as janelas positivas
+  nele e a avaliação mede o acerto no tempo a partir dele. Os candidatos
+  `prior` e `random` não têm o centro no release, por isso a marcação
+  importa.
+- A origem do candidato e o score da regra ficam escondidos, para o
+  pré-anotador não influenciar o rótulo.
+- **Arremessos perdidos:** ao ver no `--debug-video` um arremesso sem
+  candidato, acrescente uma linha em `clips.csv` com `source=manual`,
+  `label=shot`, o `track_id` do vídeo de debug e o frame do release.
+- Acompanhe o progresso com `uv run python scripts/shot_dataset.py status`.
+
+### 4. Treinar
+
+```bash
+uv run python scripts/train_shooting_model.py
+```
+
+- Usa só os jogos de **treino**. Arremessos rendem janelas terminando a
+  ±3 frames do release. Clipes `no_shot` rendem janelas **ao longo do
+  clipe todo**: não há arremesso em nenhum ponto dele, então as transições
+  (ex.: defensor começando a levantar o braço) entram como negativos
+  difíceis.
+- A validação cruzada é agrupada por jogo e escolhe o limiar de entrada da
+  histerese (F1 por janela; em empate, o meio da faixa). O exit segue a
+  mesma razão da regra (0.35/0.6).
+- O modelo final treina em todos os jogos de treino e é salvo em
+  `models/shooting/shot_gbm.joblib`. Ao lado fica um `.json` com a
+  impressão digital do dataset, os jogos usados e as métricas da validação
+  cruzada.
+
+### 5. Avaliar por evento (regra x modelo)
+
+```bash
+uv run python scripts/eval_shooting_events.py --sweep
+```
+
+- **Evento** = borda de subida do estado `SHOOTING` (é o que vai para o
+  shotmap). Uma previsão é verdadeiro positivo se cai no **mesmo track** e
+  a até 1 s de um arremesso rotulado. Cada arremesso casa com uma previsão
+  só; a segunda conta como falso positivo.
+- Previsões em clipes `unsure` são ignoradas. Previsões fora de qualquer
+  clipe rotulado contam como **FP sem rótulo**: podem ser arremessos que
+  nenhum candidato pegou. Enquanto houver FP sem rótulo, a precisão é um
+  limite inferior. Feche o ciclo assim:
+  ```bash
+  uv run python scripts/eval_shooting_events.py --export-unlabeled
+  uv run python scripts/annotate_shot_clips.py --annotator seu_nome
+  ```
+- A regra é avaliada no ponto de operação de produção (24 / 0.6 / 0.35) e
+  o modelo no ponto escolhido no treino. A varredura (`--sweep`) mostra as
+  curvas precision/recall dos dois. O script recusa um modelo treinado com
+  jogos de validação.
+- Resultado em `outputs/shooting/eval_events.json`.
+
+### 6. Usar no pipeline
+
+```bash
+uv run python scripts/run_shooting_detection_on_video.py --input videos/x.mp4
+uv run python scripts/run_shooting_detection_on_video.py --input videos/x.mp4 --shot-model none  # só a regra
+```
+
+Em código: `create_shooting_state_manager()` devolve o `ShootingStateManager`
+pronto para o `ShootingDetectionStep`.
+
+## Versionamento do dataset (fora do git)
+
+`data/`, `models/` e `videos/` estão no `.gitignore` (regra do README).
+Para congelar uma versão:
+
+```bash
+uv run python scripts/shot_dataset.py freeze --version v1
+```
+
+Isso grava `data/shooting/MANIFEST.json` com o sha256 de cada arquivo, os
+rótulos por jogo e o commit do código. Suba a pasta `data/shooting/`
+inteira para o Drive do projeto em `datasets/shooting/v1/`. Para
+reproduzir, baixe a pasta de volta para `data/shooting/` e confira os
+hashes contra o manifesto. Cada modelo guarda a impressão digital do
+dataset em que foi treinado (`dataset_fingerprint` no `.json` ao lado do
+`.joblib`).
+
+## Achados durante a implementação
+
+- **Ids de classe do RF-DETR estavam deslocados.** O checkpoint
+  `rfdetr-m-basketball.pth` tem 10 classes indexadas a partir de 1 (0 é a
+  supercategoria do export COCO do Roboflow) e não tem `player-box-out`.
+  Já o `classes.py` segue o dataset de 11 classes indexado a partir de 0.
+  Com isso, `player-in-possession` era lido como `player-jump-shot` (e
+  entrava no prior de arremesso da regra), e `number` era lido como
+  `player`. O `RFDETRDetector` agora traduz os ids pelo nome
+  (`canonical_class_map`). Isso afeta qualquer código que filtre classes
+  do RF-DETR, não só o arremesso.
+- **Jogadores pequenos.** No vídeo 360p (LPB1_Jogo11), 50% dos boxes de
+  jogador têm menos de 64 px (`min_crop_height_px`) e não são avaliados.
+  No 720p (LPB3_Jogo1) são 3%. Os caches guardam a pose de todos os
+  tamanhos, então dá para testar outro limiar no replay sem reextrair.
+- **A regra não dispara no 360p.** No LPB1_Jogo11, o maior score da regra
+  no jogo inteiro foi 0,59, abaixo do enter de produção (0,6). Em produção,
+  esse jogo teria zero arremessos no shotmap.
+- **Primeira mineração (set/2026).** LPB3_Jogo1 (720p, 8 min) rendeu 204
+  candidatos; LPB1_Jogo11 (360p, 10,5 min) rendeu 60. A maioria dos
+  candidatos da regra é jogador com braço alto sem arremessar
+  (contestação, corrida, gesto), ou seja, a precisão da regra é baixa e o
+  dataset terá muitos negativos difíceis. O ByteTrack fragmenta muito os
+  IDs (1414 tracks de jogador em 8 min): um arremesso só é casado se o ID
+  do track se mantiver no release.
+- **Dependências.** `ultralytics` e `rfdetr` puxam `opencv-python` e
+  `opencv-python-headless`, que brigam com o `opencv-contrib-python` pelo
+  mesmo `import cv2` e quebravam o import. O `pyproject.toml` agora exclui
+  os dois. O pacote `trackers`, usado pelo `RFDETRDetector`, foi adicionado.
+
+## Próximos passos e alternativas
+
+- **Modelo temporal (1D-CNN/LSTM sobre a sequência de keypoints).** Vale
+  testar se o GBM saturar com o dataset maior. O cache e o replay já
+  entregam as janelas brutas (`ReplayResult.windows`); falta só o modelo.
+  Critério para adotar: ganho de F1 por evento no mesmo split de
+  validação.
+- **Posse de bola como feature.** O detector tem `player-in-possession`,
+  e quem arremessa quase sempre estava com a bola no instante anterior.
+  Seria uma mudança pequena no prior do `ShootingStateManager`: guardar a
+  classe em vez de um booleano.
+- **Action recognition pré-treinado** (ex.: VideoMAE/X3D no Kinetics-400,
+  que tem as classes *shooting basketball* e *dribbling basketball*). Não
+  foi adotado agora por três motivos: roda por jogador e por janela sobre
+  crops de ~100 px (muito abaixo da resolução de treino desses modelos),
+  exige GPU para ficar em tempo razoável, e não reaproveita a pose que o
+  pipeline já extrai. Se for testado, entra como mais um
+  `BaseShootingClassifier` e é comparado com o mesmo
+  `eval_shooting_events.py`.

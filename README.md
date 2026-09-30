@@ -118,6 +118,30 @@ Rodar sem limite de frames (processa o vídeo completo):
 uv run python scripts/test_stats.py --video videos/nome_do_video.mp4
 ```
 
+Testes:
+```bash
+uv run pytest
+```
+
+## Detecção de arremesso
+
+Modelo de tentativa de arremesso (quem, quando e de onde) que alimenta o
+shotmap: dataset de clipes, anotação, treino, avaliação por evento e
+integração no pipeline em [docs/shooting_model.md](docs/shooting_model.md).
+
+## Grafo do código (graphify)
+
+O repositório vem configurado para o [graphify](https://github.com/Graphify-Labs/graphify),
+que gera um grafo de conhecimento do código consultado pelo Claude Code
+(ver `CLAUDE.md` e `.claude/`). O grafo fica em `graphify-out/`, que não
+vai para o git: cada pessoa gera o seu.
+
+```bash
+uv tool install graphifyy      # CLI `graphify` (Python >= 3.10)
+graphify update .              # gera/atualiza o grafo só com AST, sem LLM
+graphify query "como o shotmap registra um arremesso?"
+```
+
 ## Preparação de vídeo (corte de partidas e remoção de tempo morto)
 
 Isso é feito num repositório separado, não neste:

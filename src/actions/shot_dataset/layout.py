@@ -1,0 +1,136 @@
+"""Layout em disco do dataset de clipes, split por jogo e manifesto de versão.
+
+data/shooting/                 (fora do git — ver docs/shooting_model.md)
+├── tracks/<game_id>.npz       cache de detecção + track + pose por jogo
+├── clips.csv                  candidatos e rótulos manuais
+├── splits.json                jogos de treino e de validação
+└── MANIFEST.json              versão congelada: hashes e contagens
+"""
+
+import hashlib
+import json
+import subprocess
+import numpy as np
+
+from collections import Counter
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Dict, List, Sequence, Union
+
+from .clips import load_clips
+
+DEFAULT_DATASET_DIR = Path("data/shooting")
+
+
+@dataclass(frozen=True)
+class ShotDatasetLayout:
+    root: Path = DEFAULT_DATASET_DIR
+
+    @property
+    def tracks_dir(self) -> Path:
+        return self.root / "tracks"
+
+    @property
+    def clips_csv(self) -> Path:
+        return self.root / "clips.csv"
+
+    @property
+    def splits_json(self) -> Path:
+        return self.root / "splits.json"
+
+    @property
+    def manifest_json(self) -> Path:
+        return self.root / "MANIFEST.json"
+
+    def tracks_path(self, game_id: str) -> Path:
+        return self.tracks_dir / f"{game_id}.npz"
+
+    def game_ids(self) -> List[str]:
+        return sorted(p.stem for p in self.tracks_dir.glob("*.npz"))
+
+
+@dataclass(frozen=True)
+class GameSplit:
+    """Treino e validação separados por jogo — nenhum jogo aparece nos dois."""
+    train: List[str]
+    val: List[str]
+
+    def __post_init__(self):
+        overlap = set(self.train) & set(self.val)
+        if overlap:
+            raise ValueError(f"Jogos em treino e validação ao mesmo tempo: {sorted(overlap)}")
+
+    def save(self, path: Union[str, Path]) -> None:
+        Path(path).write_text(json.dumps({"train": self.train, "val": self.val}, indent=2) + "\n")
+
+    @classmethod
+    def load(cls, path: Union[str, Path]) -> "GameSplit":
+        data = json.loads(Path(path).read_text())
+        return cls(train=sorted(data["train"]), val=sorted(data["val"]))
+
+    def check_covers(self, game_ids: Sequence[str]) -> None:
+        missing = sorted(set(game_ids) - set(self.train) - set(self.val))
+        if missing:
+            raise ValueError(
+                f"Jogos sem split: {missing}. Atribua-os em splits.json "
+                "(um jogo novo nunca entra sozinho em nenhum lado)."
+            )
+
+
+def make_game_split(game_ids: Sequence[str], val_fraction: float, seed: int = 0) -> GameSplit:
+    """Sorteia jogos inteiros para validação (pelo menos 1, se houver >= 2 jogos)."""
+    games = sorted(set(game_ids))
+    n_val = max(1, int(round(len(games) * val_fraction))) if len(games) >= 2 else 0
+    rng = np.random.default_rng(seed)
+    val = sorted(rng.choice(games, size=n_val, replace=False).tolist()) if n_val else []
+    return GameSplit(train=[g for g in games if g not in val], val=val)
+
+
+def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
+    """Congela uma versão do dataset: sha256 de cada arquivo + contagens de rótulos."""
+    files = sorted(layout.tracks_dir.glob("*.npz")) + [
+        p for p in (layout.clips_csv, layout.splits_json) if p.exists()
+    ]
+    clips = load_clips(layout.clips_csv)
+    by_game: Dict[str, Counter] = {}
+    for clip in clips:
+        by_game.setdefault(clip.game_id, Counter())[clip.label or "pending"] += 1
+
+    manifest = {
+        "version": version,
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "git_commit": _git_commit(),
+        "files": {str(p.relative_to(layout.root)): _sha256(p) for p in files},
+        "labels": dict(Counter(c.label or "pending" for c in clips)),
+        "labels_by_game": {g: dict(c) for g, c in sorted(by_game.items())},
+    }
+    layout.manifest_json.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+    return manifest
+
+
+def dataset_fingerprint(layout: ShotDatasetLayout) -> str:
+    """Hash curto do estado atual (clips + splits + caches), gravado junto ao modelo."""
+    digest = hashlib.sha256()
+    for path in sorted(layout.tracks_dir.glob("*.npz")) + [layout.clips_csv, layout.splits_json]:
+        if path.exists():
+            digest.update(path.name.encode())
+            digest.update(_sha256(path).encode())
+    return digest.hexdigest()[:12]
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _git_commit() -> str:
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"

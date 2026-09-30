@@ -1,0 +1,240 @@
+"""Clipes candidatos a arremesso e seus rótulos (clips.csv).
+
+Um clipe é uma janela curta (~2 s) de UM jogador rastreado. O mesmo CSV
+guarda candidatos pendentes e rótulos manuais: a mineração só acrescenta
+linhas novas, a anotação só preenche label/annotator/labeled_at.
+"""
+
+import csv
+import numpy as np
+import os
+
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path
+from typing import Iterable, List, Optional, Union
+
+from ...detectors.players.classes import SHOOTING_CLASS_IDS
+from .replay import ReplayResult
+from .tracks import GameTracks
+
+LABEL_SHOT = "shot"
+LABEL_NO_SHOT = "no_shot"
+LABEL_UNSURE = "unsure"     # troca de ID no meio do clipe, jogador cortado, etc.
+LABEL_PENDING = ""
+VALID_LABELS = {LABEL_SHOT, LABEL_NO_SHOT, LABEL_UNSURE, LABEL_PENDING}
+
+# Origem do candidato (combinadas com "+" quando coincidem)
+SOURCE_RULE = "rule"        # pico do score da regra
+SOURCE_PRIOR = "prior"      # detector marcou jump-shot/layup-dunk
+SOURCE_RANDOM = "random"    # amostra aleatória: mede o que a regra deixa passar
+SOURCE_MANUAL = "manual"    # arremesso perdido, adicionado à mão
+
+
+@dataclass
+class Clip:
+    game_id: str
+    track_id: int
+    center_frame: int       # instante do arremesso (release aproximado)
+    start_frame: int
+    end_frame: int
+    source: str
+    rule_score: float = 0.0
+    label: str = LABEL_PENDING
+    annotator: str = ""
+    labeled_at: str = ""
+    notes: str = ""
+
+    @property
+    def clip_id(self) -> str:
+        return f"{self.game_id}:{self.track_id}:{self.center_frame}"
+
+
+CLIP_COLUMNS = ["clip_id"] + [f.name for f in fields(Clip)]
+
+
+def load_clips(path: Union[str, Path]) -> List[Clip]:
+    path = Path(path)
+    if not path.exists():
+        return []
+    clips = []
+    with path.open(newline="", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            clip = Clip(
+                game_id=row["game_id"],
+                track_id=int(row["track_id"]),
+                center_frame=int(row["center_frame"]),
+                start_frame=int(row["start_frame"]),
+                end_frame=int(row["end_frame"]),
+                source=row["source"],
+                rule_score=float(row["rule_score"] or 0.0),
+                label=row["label"].strip(),
+                annotator=row.get("annotator", ""),
+                labeled_at=row.get("labeled_at", ""),
+                notes=row.get("notes", ""),
+            )
+            if clip.label not in VALID_LABELS:
+                raise ValueError(f"{path}: label inválido {clip.label!r} em {clip.clip_id}")
+            clips.append(clip)
+    return clips
+
+
+def save_clips(path: Union[str, Path], clips: Iterable[Clip]) -> None:
+    """Escrita atômica (arquivo temporário + rename): não corrompe o CSV se cair no meio."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    ordered = sorted(clips, key=lambda c: (c.game_id, c.center_frame, c.track_id))
+    with tmp.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=CLIP_COLUMNS)
+        writer.writeheader()
+        for clip in ordered:
+            writer.writerow({"clip_id": clip.clip_id, **asdict(clip)})
+    os.replace(tmp, path)
+
+
+def merge_new_clips(existing: List[Clip], new: Iterable[Clip], merge_frames: int) -> List[Clip]:
+    """Acrescenta só os candidatos que não coincidem (mesmo jogador, ±merge_frames) com um existente."""
+    merged = list(existing)
+    for clip in new:
+        if find_nearby(merged, clip.game_id, clip.track_id, clip.center_frame, merge_frames) is None:
+            merged.append(clip)
+    return merged
+
+
+def find_nearby(
+    clips: Iterable[Clip], game_id: str, track_id: int, frame: int, tolerance: int
+) -> Optional[Clip]:
+    """Clipe mais próximo no tempo do mesmo jogador, dentro da tolerância."""
+    best, best_dist = None, tolerance + 1
+    for clip in clips:
+        if clip.game_id != game_id or clip.track_id != track_id:
+            continue
+        dist = abs(clip.center_frame - frame)
+        if dist < best_dist:
+            best, best_dist = clip, dist
+    return best
+
+
+@dataclass(frozen=True)
+class MiningConfig:
+    """Parâmetros do pré-anotador. Limiar abaixo do enter da regra (0.6) para ganhar recall."""
+    score_threshold: float = 0.45
+    prior_min_frames: int = 3            # frames (quase) seguidos com classe de arremesso
+    prior_max_gap_frames: int = 5
+    merge_window_s: float = 1.0          # candidatos do mesmo jogador mais próximos que isso viram um
+    clip_before_s: float = 1.0
+    clip_after_s: float = 1.0
+    random_per_minute: float = 2.0       # negativos "fáceis" + arremessos que nenhuma fonte achou
+    seed: int = 0
+
+
+def mine_candidates(
+    tracks: GameTracks, replay: ReplayResult, config: MiningConfig = MiningConfig()
+) -> List[Clip]:
+    """Gera candidatos (pendentes) a partir do replay da regra sobre o jogo."""
+    fps = tracks.fps
+    merge_frames = int(round(config.merge_window_s * fps))
+    found: List[Clip] = []
+
+    for track_id in np.unique(tracks.track_ids[replay.evaluated]):
+        idxs = np.flatnonzero(replay.evaluated & (tracks.track_ids == track_id))
+        idxs = idxs[np.argsort(tracks.frame_ids[idxs], kind="stable")]
+        frames, scores = tracks.frame_ids[idxs], replay.scores[idxs]
+
+        for peak in _score_peaks(frames, scores, config.score_threshold, merge_frames):
+            found.append(_make_clip(tracks, int(track_id), int(frames[peak]),
+                                    SOURCE_RULE, float(scores[peak]), config))
+
+        is_prior = np.isin(tracks.class_ids[idxs], list(SHOOTING_CLASS_IDS))
+        for center in _prior_runs(frames[is_prior], config.prior_min_frames,
+                                  config.prior_max_gap_frames):
+            score = float(scores[np.argmin(np.abs(frames - center))])
+            found.append(_make_clip(tracks, int(track_id), center, SOURCE_PRIOR, score, config))
+
+    clips = _merge_sources(found, merge_frames)
+    clips.extend(_random_clips(tracks, replay, clips, merge_frames, config))
+    return clips
+
+
+def _score_peaks(frames: np.ndarray, scores: np.ndarray, threshold: float, merge_frames: int) -> List[int]:
+    """Índice do pico de cada trecho contínuo com score >= threshold."""
+    peaks: List[int] = []
+    above = scores >= threshold
+    i = 0
+    while i < len(scores):
+        if not above[i]:
+            i += 1
+            continue
+        j = i
+        while j + 1 < len(scores) and above[j + 1] and frames[j + 1] - frames[j] <= merge_frames:
+            j += 1
+        peak = i + int(np.argmax(scores[i:j + 1]))
+        if peaks and frames[peak] - frames[peaks[-1]] <= merge_frames:
+            if scores[peak] > scores[peaks[-1]]:
+                peaks[-1] = peak
+        else:
+            peaks.append(peak)
+        i = j + 1
+    return peaks
+
+
+def _prior_runs(prior_frames: np.ndarray, min_frames: int, max_gap: int) -> List[int]:
+    """Frame central de cada sequência de detecções de arremesso longa o suficiente."""
+    centers: List[int] = []
+    if prior_frames.size == 0:
+        return centers
+    runs = np.split(prior_frames, np.flatnonzero(np.diff(prior_frames) > max_gap) + 1)
+    for run in runs:
+        if len(run) >= min_frames:
+            centers.append(int(run[len(run) // 2]))
+    return centers
+
+
+def _merge_sources(clips: List[Clip], merge_frames: int) -> List[Clip]:
+    """Une candidatos do mesmo jogador próximos no tempo; o pico da regra define o centro."""
+    merged: List[Clip] = []
+    for clip in sorted(clips, key=lambda c: (c.source != SOURCE_RULE, c.game_id, c.center_frame)):
+        other = find_nearby(merged, clip.game_id, clip.track_id, clip.center_frame, merge_frames)
+        if other is None:
+            merged.append(clip)
+        elif clip.source not in other.source.split("+"):
+            other.source = f"{other.source}+{clip.source}"
+    return merged
+
+
+def _random_clips(
+    tracks: GameTracks, replay: ReplayResult, taken: List[Clip], merge_frames: int,
+    config: MiningConfig,
+) -> List[Clip]:
+    has_pose = ~np.isnan(tracks.keypoints[:, :, 0]).all(axis=1)
+    pool = np.flatnonzero(replay.evaluated & has_pose)
+    if pool.size == 0:
+        return []
+    minutes = (tracks.frame_ids.max() - tracks.frame_ids.min() + 1) / tracks.fps / 60.0
+    wanted = int(round(config.random_per_minute * minutes))
+    rng = np.random.default_rng(config.seed)
+
+    sampled: List[Clip] = []
+    for i in rng.permutation(pool):
+        if len(sampled) >= wanted:
+            break
+        track_id, frame = int(tracks.track_ids[i]), int(tracks.frame_ids[i])
+        if find_nearby(taken + sampled, tracks.game_id, track_id, frame, 2 * merge_frames):
+            continue
+        sampled.append(_make_clip(tracks, track_id, frame, SOURCE_RANDOM,
+                                  float(replay.scores[i]), config))
+    return sampled
+
+
+def _make_clip(
+    tracks: GameTracks, track_id: int, center: int, source: str, score: float, config: MiningConfig
+) -> Clip:
+    return Clip(
+        game_id=tracks.game_id,
+        track_id=track_id,
+        center_frame=center,
+        start_frame=max(0, center - int(round(config.clip_before_s * tracks.fps))),
+        end_frame=center + int(round(config.clip_after_s * tracks.fps)),
+        source=source,
+        rule_score=round(score, 4),
+    )

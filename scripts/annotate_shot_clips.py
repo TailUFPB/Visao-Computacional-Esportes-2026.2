@@ -1,0 +1,242 @@
+"""Rotulagem manual dos clipes candidatos (arremesso / não arremesso).
+
+Mostra cada clipe pendente de clips.csv em loop: o jogador alvo em
+amarelo (com esqueleto) no frame inteiro e ampliado ao lado. A borda fica
+vermelha no instante central do candidato.
+
+A pergunta é: ESTE jogador (caixa amarela) tenta um arremesso neste
+clipe? Passe, rebote, toco e bandeja abortada são "não". Troca de ID no
+meio do clipe ou jogador cortado/escondido no instante do arremesso é
+"incerto". A origem do candidato e o score da regra ficam escondidos para
+não influenciar o rótulo (use --show-score só para depurar).
+
+Arremesso pede o frame do release: o primeiro "a" pausa o vídeo; ajuste
+com , . até a bola sair da mão e aperte "a" de novo. Esse frame vira o
+centro do clipe — é nele que o treino ancora as janelas positivas e a
+avaliação mede o acerto no tempo.
+
+Teclas:
+    a  arremesso (2x)     n  não arremesso      u  incerto
+    espaço  pausa         , .  frame anterior/seguinte (pausado)
+    r  recomeça o clipe   b  volta ao clipe anterior       q  sai (tudo já está salvo)
+
+Uso:
+    uv run python scripts/annotate_shot_clips.py --annotator maria
+    uv run python scripts/annotate_shot_clips.py --annotator maria --game LPB1_Jogo11 --speed 0.5
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+# scripts/ esta fora do PYTHONPATH default — adiciona a raiz do projeto.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import cv2
+import numpy as np
+
+from src.actions.shot_dataset import (
+    LABEL_NO_SHOT,
+    LABEL_PENDING,
+    LABEL_SHOT,
+    LABEL_UNSURE,
+    Clip,
+    GameTracks,
+    ShotDatasetLayout,
+    load_clips,
+    save_clips,
+)
+from src.core.coco_skeleton import COCO_SKELETON_EDGES
+
+KEY_LABELS = {ord("a"): LABEL_SHOT, ord("n"): LABEL_NO_SHOT, ord("u"): LABEL_UNSURE}
+TARGET_COLOR = (0, 255, 255)
+OTHER_COLOR = (160, 160, 160)
+CENTER_COLOR = (0, 0, 255)
+DISPLAY_WIDTH = 1280
+RELEASE_HINT = "ARREMESSO: , . ate o release (bola saindo da mao) e aperte [a] | [n] [u] mudam o rotulo"
+ZOOM_PANEL = 360       # lado (px) do painel com o jogador ampliado
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--annotator", required=True, help="Seu nome (fica registrado em cada rótulo).")
+    parser.add_argument("--dataset-dir", type=Path, default=ShotDatasetLayout().root)
+    parser.add_argument("--video-dir", type=Path, default=None,
+                        help="Procura o vídeo por nome aqui, se o caminho gravado no cache não existir.")
+    parser.add_argument("--game", default=None, help="Só clipes deste jogo.")
+    parser.add_argument("--relabel", action="store_true", help="Inclui clipes já rotulados.")
+    parser.add_argument("--speed", type=float, default=1.0, help="0.5 = câmera lenta.")
+    parser.add_argument("--show-score", action="store_true")
+    return parser.parse_args()
+
+
+class ClipRenderer:
+    """Desenha um frame do clipe: alvo em destaque + painel ampliado."""
+
+    def __init__(self, tracks: GameTracks):
+        self.tracks = tracks
+        self._rows: Dict[Tuple[int, int], int] = {
+            (int(f), int(t)): i for i, (f, t) in enumerate(zip(tracks.frame_ids, tracks.track_ids))
+        }
+        self._by_frame = tracks.indices_by_frame()
+
+    def render(self, frame: np.ndarray, clip: Clip, frame_id: int, header: str) -> np.ndarray:
+        canvas = frame.copy()
+        for i in self._by_frame.get(frame_id, []):
+            if int(self.tracks.track_ids[i]) != clip.track_id:
+                x1, y1, x2, y2 = self.tracks.boxes[i].astype(int)
+                cv2.rectangle(canvas, (x1, y1), (x2, y2), OTHER_COLOR, 1)
+
+        target = self._rows.get((frame_id, clip.track_id))
+        zoom = np.zeros((ZOOM_PANEL, ZOOM_PANEL, 3), dtype=np.uint8)
+        if target is not None:
+            box = self.tracks.boxes[target]
+            zoom = self._zoom(frame, box)
+            self._draw_skeleton(canvas, self.tracks.keypoints[target])
+            x1, y1, x2, y2 = box.astype(int)
+            cv2.rectangle(canvas, (x1, y1), (x2, y2), TARGET_COLOR, 3)
+        else:
+            cv2.putText(zoom, "jogador fora de quadro", (20, ZOOM_PANEL // 2),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
+
+        scale = DISPLAY_WIDTH / canvas.shape[1]
+        canvas = cv2.resize(canvas, (DISPLAY_WIDTH, int(canvas.shape[0] * scale)))
+        panel = np.zeros((canvas.shape[0], ZOOM_PANEL, 3), dtype=np.uint8)
+        panel[:ZOOM_PANEL] = zoom
+        out = np.hstack([canvas, panel])
+
+        if abs(frame_id - clip.center_frame) <= 2:
+            cv2.rectangle(out, (0, 0), (out.shape[1] - 1, out.shape[0] - 1), CENTER_COLOR, 8)
+        cv2.rectangle(out, (0, 0), (out.shape[1], 34), (0, 0, 0), -1)
+        cv2.putText(out, header, (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255, 255, 255), 1)
+        return out
+
+    @staticmethod
+    def _zoom(frame: np.ndarray, box: np.ndarray) -> np.ndarray:
+        """Recorte quadrado em volta do jogador (1.4x o maior lado do box) ampliado."""
+        cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+        half = 0.7 * max(box[3] - box[1], box[2] - box[0])
+        x1, y1 = int(max(0, cx - half)), int(max(0, cy - half))
+        x2, y2 = int(min(frame.shape[1], cx + half)), int(min(frame.shape[0], cy + half))
+        crop = frame[y1:y2, x1:x2]
+        if crop.size == 0:
+            return np.zeros((ZOOM_PANEL, ZOOM_PANEL, 3), dtype=np.uint8)
+        crop = crop.copy()
+        cv2.rectangle(crop, (int(box[0]) - x1, int(box[1]) - y1), (int(box[2]) - x1, int(box[3]) - y1),
+                      TARGET_COLOR, 1)
+        return cv2.resize(crop, (ZOOM_PANEL, ZOOM_PANEL), interpolation=cv2.INTER_CUBIC)
+
+    @staticmethod
+    def _draw_skeleton(image: np.ndarray, kpts: np.ndarray) -> None:
+        for a, b in COCO_SKELETON_EDGES:
+            pa, pb = kpts[a, :2], kpts[b, :2]
+            if np.isfinite(pa).all() and np.isfinite(pb).all():
+                cv2.line(image, tuple(pa.astype(int)), tuple(pb.astype(int)), TARGET_COLOR, 1)
+
+
+def read_frames(video_path: Path, start: int, end: int) -> List[Tuple[int, np.ndarray]]:
+    cap = cv2.VideoCapture(str(video_path))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, start)
+    frames = []
+    for frame_id in range(start, end + 1):
+        ok, frame = cap.read()
+        if not ok:
+            break
+        frames.append((frame_id, frame))
+    cap.release()
+    return frames
+
+
+def resolve_video(tracks: GameTracks, video_dir: Optional[Path]) -> Path:
+    path = Path(tracks.video_path)
+    if path.exists():
+        return path
+    if video_dir is not None and (video_dir / path.name).exists():
+        return video_dir / path.name
+    raise FileNotFoundError(f"Vídeo de {tracks.game_id} não encontrado: {path} (use --video-dir)")
+
+
+def main() -> int:
+    args = parse_args()
+    layout = ShotDatasetLayout(args.dataset_dir)
+    clips = load_clips(layout.clips_csv)
+    queue = [
+        c for c in clips
+        if (args.relabel or c.label == LABEL_PENDING) and (args.game is None or c.game_id == args.game)
+    ]
+    if not queue:
+        print("[*] Nada para anotar.")
+        return 0
+    print(f"[*] {len(queue)} clipes para anotar ({args.annotator})")
+
+    games: Dict[str, Tuple[GameTracks, ClipRenderer, Path]] = {}
+    window = "anotacao de arremessos"
+    cv2.namedWindow(window, cv2.WINDOW_NORMAL)
+
+    pos = 0
+    while 0 <= pos < len(queue):
+        clip = queue[pos]
+        if clip.game_id not in games:
+            tracks = GameTracks.load(layout.tracks_path(clip.game_id))
+            games[clip.game_id] = (tracks, ClipRenderer(tracks), resolve_video(tracks, args.video_dir))
+        tracks, renderer, video = games[clip.game_id]
+        frames = read_frames(video, clip.start_frame, clip.end_frame)
+        if not frames:
+            print(f"[!] sem frames para {clip.clip_id}; pulando")
+            pos += 1
+            continue
+
+        extra = f" | regra {clip.rule_score:.2f} ({clip.source})" if args.show_score else ""
+        current = f" | atual: {clip.label}" if clip.label else ""
+        header = (f"{pos + 1}/{len(queue)} {clip.game_id} track {clip.track_id}{current}{extra}"
+                  "  [a]rremesso [n]ao [u]ncerto  espaco , . r b q")
+        delay = max(1, int(1000 / (tracks.fps * args.speed)))
+
+        i, paused, marking_release, action = 0, False, False, None
+        while action is None:
+            frame_id, frame = frames[i]
+            title = RELEASE_HINT if marking_release else header
+            cv2.imshow(window, renderer.render(frame, clip, frame_id, title))
+            key = cv2.waitKey(0 if paused else delay) & 0xFF
+            if key == ord("a") and not marking_release:
+                paused, marking_release = True, True
+            elif key in KEY_LABELS:
+                if KEY_LABELS[key] == LABEL_SHOT:
+                    clip.center_frame = frame_id
+                clip.label = KEY_LABELS[key]
+                clip.annotator = args.annotator
+                clip.labeled_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                save_clips(layout.clips_csv, clips)
+                action = "next"
+            elif key == ord("q"):
+                action = "quit"
+            elif key == ord("b"):
+                action = "back"
+            elif key == ord(" ") and not marking_release:
+                paused = not paused
+            elif key == ord("r"):
+                i = 0
+            elif key == ord(",") and paused:
+                i = max(0, i - 1)
+            elif key == ord(".") and paused:
+                i = min(len(frames) - 1, i + 1)
+            elif not paused:
+                i = (i + 1) % len(frames)
+
+        if action == "quit":
+            break
+        pos = pos - 1 if action == "back" else pos + 1
+        pos = max(pos, 0)
+
+    cv2.destroyAllWindows()
+    done = sum(c.label != LABEL_PENDING for c in clips)
+    print(f"[*] {done}/{len(clips)} clipes rotulados em {layout.clips_csv}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

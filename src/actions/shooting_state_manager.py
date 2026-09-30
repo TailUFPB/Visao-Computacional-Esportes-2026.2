@@ -1,5 +1,5 @@
 from collections import deque
-from typing import Deque, Dict, Tuple
+from typing import Deque, Dict, List, Tuple
 
 from .base_shooting_classifier import BaseShootingClassifier
 from .pose_features import PoseFeatures
@@ -55,6 +55,15 @@ class ShootingStateManager:
     def get_last_state(self, track_id: int) -> Tuple[bool, float]:
         """Último estado conhecido do track (False/0.0 se nunca visto)."""
         return self._state.get(track_id, False), self._last_score.get(track_id, 0.0)
+
+    def get_window(self, track_id: int) -> Tuple[List[PoseFeatures], List[bool]]:
+        """Janela atual do track (features, prior do detector), em ordem cronológica."""
+        window = self._windows.get(track_id, ())
+        return [f for f, _ in window], [p for _, p in window]
+
+    def last_seen_frame(self, track_id: int) -> int:
+        """Último frame em que o track foi classificado (-1 se nunca/descartado)."""
+        return self._last_seen_frame.get(track_id, -1)
 
     def prune_stale(self, current_frame_id: int) -> None:
         """Descarta tracks não vistos há stale_after_frames (limita memória)."""
