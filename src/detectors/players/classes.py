@@ -46,3 +46,20 @@ TEAM_PLAYER_CLASS_IDS = PLAYER_CLASS_IDS | {PLAYER_BOX_OUT}
 
 # Classes que o detector já rotula como ação de arremesso (prior fraco)
 SHOOTING_CLASS_IDS = {PLAYER_JUMP_SHOT, PLAYER_LAYUP_DUNK}
+
+CLASS_IDS_BY_NAME: Dict[str, int] = {name: class_id for class_id, name in CLASS_NAMES.items()}
+
+
+def canonical_class_map(model_class_names: Dict[int, str]) -> Dict[int, int]:
+    """Traduz os ids de classe de um modelo para os ids canônicos deste módulo, pelo nome.
+
+    Cada detector numera as classes do seu jeito: o checkpoint do RF-DETR,
+    por exemplo, tem 10 classes indexadas a partir de 1 (0 é a
+    supercategoria do export COCO do Roboflow) e não tem player-box-out.
+    Classes com nome desconhecido ficam fora do mapa.
+    """
+    return {
+        int(model_id): CLASS_IDS_BY_NAME[name]
+        for model_id, name in model_class_names.items()
+        if name in CLASS_IDS_BY_NAME
+    }
