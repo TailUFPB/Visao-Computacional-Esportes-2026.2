@@ -10,6 +10,10 @@ import json
 import sys
 from pathlib import Path
 
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
 import cv2
 import numpy as np
 
@@ -82,7 +86,76 @@ def parse_args() -> argparse.Namespace:
             "--court-filter (padrão: 10)."
         ),
     )
+    parser.add_argument(
+        "--show",
+        action="store_true",
+        help="Exibe a janela com o vídeo e minimapa em tempo real durante o processamento.",
+    )
+    parser.add_argument(
+        "--layout",
+        choices=["stacked", "side-by-side", "overlay"],
+        default="stacked",
+        help=(
+            "Layout visual: 'stacked' (vídeo em cima, quadra embaixo sem sobrepor),"
+            " 'side-by-side' (lado a lado), ou 'overlay' (minimapa no canto)."
+        ),
+    )
     return parser.parse_args()
+
+
+def compose_visualization(
+    video_frame: np.ndarray,
+    minimap: np.ndarray | None,
+    layout: str,
+    canvas_size: tuple[int, int],
+    frame_id: int,
+    num_players: int,
+) -> np.ndarray:
+    """Combina o frame do jogo e o minimapa tático conforme o layout configurado."""
+    if layout == "overlay" or minimap is None:
+        return video_frame
+
+    canvas_width, canvas_height = canvas_size
+
+    if layout == "stacked":
+        top_frame = video_frame
+        bar_h = 26
+        bar = np.full((bar_h, canvas_width, 3), (25, 22, 20), dtype=np.uint8)
+        cv2.line(bar, (0, 0), (canvas_width, 0), (55, 50, 45), 1)
+        cv2.line(bar, (0, bar_h - 1), (canvas_width, bar_h - 1), (55, 50, 45), 1)
+        cv2.putText(
+            bar,
+            "QUADRA TATICA 2D  (PROJECAO HOMOGRAFIA)",
+            (14, 18),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.45,
+            (0, 230, 255),
+            1,
+            cv2.LINE_AA,
+        )
+        status_text = f"Jogadores na quadra: {num_players}"
+        (tw, _), _ = cv2.getTextSize(status_text, cv2.FONT_HERSHEY_SIMPLEX, 0.40, 1)
+        cv2.putText(
+            bar,
+            status_text,
+            (canvas_width - tw - 14, 18),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.40,
+            (200, 200, 200),
+            1,
+            cv2.LINE_AA,
+        )
+        target_h = max(10, canvas_height - top_frame.shape[0] - bar_h)
+        bottom_frame = cv2.resize(minimap, (canvas_width, target_h), interpolation=cv2.INTER_LINEAR)
+        return np.vstack([top_frame, bar, bottom_frame])
+
+    elif layout == "side-by-side":
+        target_w = max(10, canvas_width - video_frame.shape[1] - 8)
+        scaled_minimap = cv2.resize(minimap, (target_w, canvas_height), interpolation=cv2.INTER_LINEAR)
+        divider = np.full((canvas_height, 8, 3), (40, 35, 30), dtype=np.uint8)
+        return np.hstack([video_frame, divider, scaled_minimap])
+
+    return video_frame
 
 
 def require_file(path: str, label: str) -> Path:
@@ -443,13 +516,29 @@ def main() -> int:
         )
         print(f"  Polígono: {court_region.reshape(-1, 2).tolist()}")
 
+    if args.layout == "stacked":
+        scale = calibration_width / background_width
+        scaled_minimap_height = int(round(background_height * scale))
+        bar_height = 26
+        canvas_width = calibration_width
+        canvas_height = calibration_height + bar_height + scaled_minimap_height
+    elif args.layout == "side-by-side":
+        scale = calibration_height / background_height
+        scaled_minimap_width = int(round(background_width * scale))
+        bar_width = 8
+        canvas_width = calibration_width + bar_width + scaled_minimap_width
+        canvas_height = calibration_height
+    else:  # overlay
+        canvas_width = calibration_width
+        canvas_height = calibration_height
+
     output_path = output_path_for_test(args.output_video, video_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     writer = cv2.VideoWriter(
         str(output_path),
         cv2.VideoWriter_fourcc(*"mp4v"),
         fps,
-        (calibration_width, calibration_height),
+        (canvas_width, canvas_height),
     )
     if not writer.isOpened():
         cap.release()
@@ -460,6 +549,7 @@ def main() -> int:
         f"[*] Vídeo: {video_path} "
         f"({video_width}x{video_height}, {fps:.2f} FPS)"
     )
+    print(f"[*] Layout: {args.layout} -> Canvas: {canvas_width}x{canvas_height}")
     print(f"[*] Saída versionada: {output_path}")
     print(f"[*] Frames a processar: {frame_limit}")
     print("[*] Carregando RF-DETR de jogadores (sem detector de keypoints da quadra) …")
@@ -497,6 +587,7 @@ def main() -> int:
         draw_minimap_keypoints=False,
         draw_template_keypoints=False,
         draw_frame_keypoints=False,
+        draw_minimap_overlay=(args.layout == "overlay"),
     )
 
     processed = 0
@@ -568,9 +659,24 @@ def main() -> int:
                 class_names=detector.class_names,
                 fps=fps,
             )
-            annotated = draw_step.process(frame_data).image
+            annotated_frame = draw_step.process(frame_data)
+            annotated = compose_visualization(
+                annotated_frame.image,
+                annotated_frame.minimap_image,
+                args.layout,
+                (canvas_width, canvas_height),
+                processed,
+                len(detections),
+            )
             writer.write(annotated)
             processed += 1
+
+            if args.show:
+                cv2.imshow("Validacao Homografia - Video", annotated)
+                key = cv2.waitKey(1) & 0xFF
+                if key in (27, ord("q"), ord("Q")):
+                    print("[*] Interrompido pelo usuário.")
+                    break
 
             if processed % 30 == 0:
                 print(
@@ -582,6 +688,8 @@ def main() -> int:
     finally:
         cap.release()
         writer.release()
+        if args.show:
+            cv2.destroyAllWindows()
 
     print(f"[*] Frames processados: {processed}")
     print("[*] Detecções RF-DETR:")

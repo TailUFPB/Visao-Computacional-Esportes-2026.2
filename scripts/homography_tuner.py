@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 
-WINDOW_NAME = "Homography tuner - LPB"
+WINDOW_NAME = "Homography tuner"
 INFO_PANEL_WIDTH = 430
 POINT_PICK_RADIUS = 14
 PANE_WIDTH = 840
@@ -23,6 +23,19 @@ PANE_GAP = 8
 TITLE_HEIGHT = 28
 CAGE_HANDLE_RADIUS = 14
 CAGE_EDGE_RADIUS = 10
+
+# Dimensões reais padrão — quadra FIBA 3×3 completa
+FIBA_3X3_COURT_M = (15.0, 11.0)  # (largura, altura) em metros
+
+# Limiares de qualidade do erro em metros
+THRESH_EXCELLENT_M = 0.20
+THRESH_ACCEPTABLE_M = 0.40
+
+# Raio da lupa (em px no pane) dentro do qual ela é ativada
+MAGNIFIER_TRIGGER_RADIUS = 60
+MAGNIFIER_ZOOM = 3
+MAGNIFIER_HALF = 40   # extrai região de 80×80 px ao redor do cursor
+MAGNIFIER_OUT = 240   # tamanho do quadrado ampliado
 
 
 def parse_args() -> argparse.Namespace:
@@ -39,6 +52,16 @@ def parse_args() -> argparse.Namespace:
         "--output-json",
         required=True,
         help="Destino do JSON refinado.",
+    )
+    parser.add_argument(
+        "--court-size",
+        default=None,
+        metavar="LARGURAxALTURA",
+        help=(
+            "Dimensões reais da quadra em metros no formato 'L,A' "
+            f"(padrão: {FIBA_3X3_COURT_M[0]},{FIBA_3X3_COURT_M[1]} para FIBA 3x3). "
+            "Usado para exibir o erro de reproj em metros no painel."
+        ),
     )
     return parser.parse_args()
 
@@ -59,12 +82,15 @@ class HomographyTuner:
         background_path: Path,
         points_path: Path | None,
         output_path: Path,
+        court_size_m: tuple[float, float] | None = None,
     ) -> None:
         self.image_path = image_path
         self.background_path = background_path
         self.points_path = points_path
         self.fresh_calibration = points_path is None
         self.output_path = output_path
+        # Dimensões reais da quadra (largura_m, altura_m); None = não exibir em metros
+        self.court_size_m: tuple[float, float] | None = court_size_m
 
         self.image = require_image(image_path, "Imagem original")
         self.background = require_image(background_path, "Background")
@@ -103,12 +129,17 @@ class HomographyTuner:
             with points_path.open("r", encoding="utf-8") as file:
                 self.input_data = json.load(file)
             saved_target = self.input_data.get("imagem_target")
-            if saved_target is None or Path(saved_target).resolve() != background_path.resolve():
-                raise ValueError(
-                    "O JSON de pontos foi criado para outro background. "
-                    "Use o target correspondente ou omita --points-json "
-                    "para iniciar uma calibração nova sem a H antiga."
-                )
+            if not saved_target and "metadata" in self.input_data:
+                saved_target = self.input_data["metadata"].get("target_template")
+            if saved_target:
+                expected_name = Path(saved_target).name
+                current_name = background_path.name
+                if expected_name.lower() != current_name.lower():
+                    raise ValueError(
+                        f"O JSON foi criado para '{expected_name}', mas você passou '{current_name}'.\n"
+                        f"  Corrija: --background assets/{expected_name}\n"
+                        "  Ou omita --points-json para começar uma calibração nova."
+                    )
 
         self.point_ids, self.source_points, self.target_points = self._load_points()
         self.initial_point_ids = self.point_ids.copy()
@@ -118,6 +149,13 @@ class HomographyTuner:
 
         self.homography: np.ndarray | None = None
         self.target_to_camera: np.ndarray | None = None
+        # Métricas em metros (preenchidas por _update_metrics)
+        self.errors_m: np.ndarray | None = None
+        self.mean_error_m: float = float("inf")
+        self.max_error_m: float = float("inf")
+        self.worst_point_id: int | None = None
+        # Lupa: coordenadas do cursor no pane source (px) — None = desativada
+        self.magnifier_pane_pos: tuple[int, int] | None = None
         self.target_anchors = np.empty((0, 2), dtype=np.float32)
         self.camera_anchors = np.empty((0, 2), dtype=np.float32)
         self.inliers = np.zeros(len(self.point_ids), dtype=bool)
@@ -128,9 +166,9 @@ class HomographyTuner:
         self.save_consistency_reason: str | None = "homography not initialized"
 
         self.mode = "A"
-        self.edit_mode = "projection"
+        self.edit_mode = "points"
         self.opacity = 0.55
-        self.overlay_enabled = True
+        self.overlay_enabled = False
         self.layout = "vertical"
         self.selected_index: int | None = None
         self.selected_space: str | None = None
@@ -177,13 +215,12 @@ class HomographyTuner:
         self.initial_camera_anchors = self.camera_anchors.copy()
 
     def _load_points(self) -> tuple[list[int], np.ndarray, np.ndarray]:
-        try:
-            original = self.input_data["pontos_original"]
-            target = self.input_data["pontos_target"]
-        except KeyError as error:
+        original = self.input_data.get("pontos_original") or self.input_data.get("src_homo")
+        target = self.input_data.get("pontos_target") or self.input_data.get("dst_homo")
+        if original is None or target is None:
             raise ValueError(
-                "O JSON precisa conter 'pontos_original' e 'pontos_target'."
-            ) from error
+                "O JSON precisa conter 'pontos_original'/'pontos_target' ou 'src_homo'/'dst_homo'."
+            )
 
         original_ids = [int(point["id"]) for point in original]
         target_ids = [int(point["id"]) for point in target]
@@ -357,6 +394,9 @@ class HomographyTuner:
     def _initialise_projection(self) -> None:
         saved_matrix = self.input_data.get("homography_matrix")
         mask = None
+        raw_source_points = self.source_points.copy()
+        raw_target_points = self.target_points.copy()
+
         if saved_matrix is not None:
             initial_homography = self._normalise_valid_homography(
                 np.asarray(saved_matrix, dtype=np.float64)
@@ -391,17 +431,13 @@ class HomographyTuner:
             projection = np.linalg.inv(initial_homography)
             if not self._set_projection(projection, validation_anchors):
                 raise ValueError("Nao foi possivel criar uma projective cage valida.")
-            self._update_metrics(self.homography, mask)
-        if saved_matrix is not None:
-            self.status_message = "PROJECTION carregada da matriz H do JSON."
-        elif loaded_editor:
-            self.status_message = "PROJECTION carregada dos anchors do JSON."
-        else:
-            self.status_message = (
-                "Calibracao nova: ajuste a projecao antes de salvar."
-                if self.fresh_calibration
-                else "PROJECTION inicializada pelos pontos do JSON."
-            )
+
+        # Preserva os pontos originais carregados do JSON para edição direta no Modo Pontos
+        self.source_points = raw_source_points
+        self.target_points = raw_target_points
+        self.edit_mode = "points"
+        self._update_metrics(self.homography, mask)
+        self.status_message = "MODO PONTOS: clique e arraste para ajustar correspondencias (D=deletar, N=novo)."
 
     def is_valid_homography(self, homography: np.ndarray | None) -> bool:
         normalized = self._normalise_matrix(homography)
@@ -478,6 +514,25 @@ class HomographyTuner:
             "not enough points" if count < 4 else None
         )
 
+        # Converter erros para metros se a dimensão real da quadra é conhecida
+        if self.court_size_m is not None and count > 0:
+            bg_h, bg_w = self.background.shape[:2]
+            sx = self.court_size_m[0] / bg_w  # m/px eixo X
+            sy = self.court_size_m[1] / bg_h  # m/px eixo Y
+            diff = projected - self.target_points
+            self.errors_m = np.sqrt((diff[:, 0] * sx) ** 2 + (diff[:, 1] * sy) ** 2)
+            self.mean_error_m = float(self.errors_m.mean())
+            self.max_error_m = float(self.errors_m.max())
+            worst_idx = int(np.argmax(self.errors_m))
+            self.worst_point_id = (
+                self.point_ids[worst_idx] if worst_idx < len(self.point_ids) else None
+            )
+        else:
+            self.errors_m = None
+            self.mean_error_m = float("inf")
+            self.max_error_m = float("inf")
+            self.worst_point_id = None
+
     def recalculate(self) -> bool:
         if self.edit_mode != "points":
             self.status_message = "Internal guard: points cannot recalculate Projection."
@@ -519,6 +574,167 @@ class HomographyTuner:
     @staticmethod
     def _metric_text(value: float) -> str:
         return f"{value:.3f} px" if np.isfinite(value) else "indisponivel"
+
+    # ------------------------------------------------------------------
+    # Snap to lines (tecla K)
+    # ------------------------------------------------------------------
+
+    def snap_points_to_lines(self) -> None:
+        """Move cada ponto source para a linha branca mais próxima (≤ 10px).
+
+        Detecta marcações brancas da quadra via threshold+Canny+Hough e
+        puxa cada ponto de controle para o ponto mais próximo na linha
+        detectada, desde que esteja a ≤ SNAP_THRESHOLD_PX pixels.
+        Só opera no modo 'points'; no modo 'projection' exibe aviso.
+        """
+        if self.edit_mode != "points":
+            self.status_message = "Snap: ativo apenas no modo PONTOS (tecla P)."
+            self.dirty = True
+            return
+
+        SNAP_THRESHOLD_PX = 10
+
+        gray = cv2.cvtColor(self.image, cv2.COLOR_BGR2GRAY)
+        # Isolamos linhas brancas brilhantes (marcações da quadra)
+        _, thresh = cv2.threshold(gray, 200, 255, cv2.THRESH_BINARY)
+        edges = cv2.Canny(thresh, 50, 150)
+        lines = cv2.HoughLinesP(
+            edges, 1, np.pi / 180,
+            threshold=60, minLineLength=30, maxLineGap=15,
+        )
+        if lines is None:
+            self.status_message = "Snap: nenhuma linha branca detectada na imagem."
+            self.dirty = True
+            return
+
+        new_source = self.source_points.copy()
+        snapped = 0
+
+        for i, pt in enumerate(new_source):
+            best_dist = float("inf")
+            best_proj: np.ndarray | None = None
+            for line in lines:
+                x1, y1, x2, y2 = line[0]
+                p1 = np.array([x1, y1], dtype=np.float32)
+                p2 = np.array([x2, y2], dtype=np.float32)
+                seg = p2 - p1
+                seg_len_sq = float(np.dot(seg, seg))
+                if seg_len_sq < 1e-9:
+                    continue
+                t = float(np.clip(np.dot(pt - p1, seg) / seg_len_sq, 0.0, 1.0))
+                proj = p1 + t * seg
+                dist = float(np.linalg.norm(pt - proj))
+                if dist < best_dist:
+                    best_dist = dist
+                    best_proj = proj
+            if best_dist <= SNAP_THRESHOLD_PX and best_proj is not None:
+                new_source[i] = best_proj
+                snapped += 1
+
+        if snapped == 0:
+            self.status_message = (
+                f"Snap: nenhum ponto a ≤{SNAP_THRESHOLD_PX}px de uma linha branca."
+            )
+            self.dirty = True
+            return
+
+        self._remember_state()
+        self.source_points = new_source.astype(np.float32)
+        if self.recalculate():
+            self.status_message = f"Snap: {snapped} ponto(s) ajustados às linhas. U desfaz."
+        else:
+            self.status_message = "Snap: ajuste rejeitado (H inválida). U desfaz."
+
+    # ------------------------------------------------------------------
+    # Magnifier lens
+    # ------------------------------------------------------------------
+
+    def _draw_magnifier(
+        self,
+        pane: np.ndarray,
+        pane_x: int,
+        pane_y: int,
+    ) -> None:
+        """Sobrepõe uma lupa 3× no canto superior direito do pane source."""
+        h, w = pane.shape[:2]
+        half = MAGNIFIER_HALF
+        out = MAGNIFIER_OUT
+
+        x0 = max(0, pane_x - half)
+        y0 = max(0, pane_y - half)
+        x1 = min(w, pane_x + half)
+        y1 = min(h, pane_y + half)
+        region = pane[y0:y1, x0:x1]
+        if region.size == 0:
+            return
+
+        magnified = cv2.resize(region, (out, out), interpolation=cv2.INTER_NEAREST)
+
+        # Mira central
+        cx, cy = out // 2, out // 2
+        cv2.line(magnified, (cx - 12, cy), (cx + 12, cy), (0, 255, 100), 1, cv2.LINE_AA)
+        cv2.line(magnified, (cx, cy - 12), (cx, cy + 12), (0, 255, 100), 1, cv2.LINE_AA)
+
+        # Borda da lupa
+        cv2.rectangle(magnified, (0, 0), (out - 1, out - 1), (0, 200, 255), 2)
+
+        # Rótulo "LUPA 3×"
+        cv2.putText(
+            magnified, "LUPA 3x", (4, out - 6),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.36, (0, 200, 255), 1, cv2.LINE_AA,
+        )
+
+        # Posicionar no canto superior direito do pane
+        px_start = w - out - 10
+        py_start = 10
+        if px_start >= 0 and py_start + out <= h:
+            pane[py_start : py_start + out, px_start : px_start + out] = magnified
+
+    # ------------------------------------------------------------------
+    # Tooltip de ponto
+    # ------------------------------------------------------------------
+
+    def _draw_point_tooltip(
+        self,
+        pane: np.ndarray,
+        pane_x: int,
+        pane_y: int,
+        point_id: int,
+        error_px: float,
+        error_m: float | None,
+    ) -> None:
+        """Tooltip flutuante com ID e erro do ponto sob o cursor."""
+        if error_m is not None and np.isfinite(error_m):
+            text = f"#{point_id}  {error_px:.1f}px  {error_m:.2f}m"
+        else:
+            text = f"#{point_id}  {error_px:.1f}px"
+
+        font = cv2.FONT_HERSHEY_SIMPLEX
+        scale = 0.44
+        thickness = 1
+        (tw, th), baseline = cv2.getTextSize(text, font, scale, thickness)
+
+        h, w = pane.shape[:2]
+        # Acima e à direita do ponto; clamped às bordas do pane
+        tx = int(np.clip(pane_x + 14, 2, w - tw - 6))
+        ty = int(np.clip(pane_y - 14, th + 4, h - 4))
+
+        # Fundo escuro semitransparente
+        cv2.rectangle(
+            pane,
+            (tx - 3, ty - th - 3),
+            (tx + tw + 3, ty + baseline + 1),
+            (25, 25, 25),
+            -1,
+        )
+        cv2.rectangle(
+            pane,
+            (tx - 3, ty - th - 3),
+            (tx + tw + 3, ty + baseline + 1),
+            (80, 80, 80),
+            1,
+        )
+        cv2.putText(pane, text, (tx, ty), font, scale, (210, 210, 210), thickness, cv2.LINE_AA)
 
 
     def _target_view(self) -> np.ndarray:
@@ -794,26 +1010,30 @@ class HomographyTuner:
                 continue
             center_xy = (int(round(x)), int(round(y)))
             is_inlier = index < len(self.inliers) and bool(self.inliers[index])
+            is_hovered = self.hovered_index == index
+            is_focused = self.focused_index == index
+
             if projection_mode:
                 color = (110, 175, 110) if is_inlier else (90, 90, 170)
-                radius = 3
+                radius = 4
             else:
-                color = (40, 220, 40) if is_inlier else (30, 30, 240)
-                radius = 9 if self.hovered_index == index else 7
-                label_scale = 0.50
-            if not projection_mode and self.focused_index == index:
-                cv2.circle(pane, center_xy, radius + 5, (255, 255, 255), 2, cv2.LINE_AA)
+                color = (50, 220, 80) if is_inlier else (35, 45, 240)
+                radius = 11 if (is_hovered or is_focused) else 8
+
+            if not projection_mode and (is_focused or is_hovered):
+                cv2.circle(pane, center_xy, radius + 4, (255, 255, 255), 2, cv2.LINE_AA)
             cv2.circle(pane, center_xy, radius + 1, (0, 0, 0), -1, cv2.LINE_AA)
             cv2.circle(pane, center_xy, radius, color, -1, cv2.LINE_AA)
+
             if not projection_mode:
-                label_x = center_xy[0] + (10 if index % 2 == 0 else -18)
-                label_y = center_xy[1] + (-8 if (index // 2) % 2 == 0 else 16)
+                label_x = center_xy[0] + 11
+                label_y = center_xy[1] - 8
                 cv2.putText(
                     pane,
                     str(point_id),
                     (label_x, label_y),
                     cv2.FONT_HERSHEY_SIMPLEX,
-                    label_scale,
+                    0.50,
                     (0, 0, 0),
                     3,
                     cv2.LINE_AA,
@@ -823,78 +1043,78 @@ class HomographyTuner:
                     str(point_id),
                     (label_x, label_y),
                     cv2.FONT_HERSHEY_SIMPLEX,
-                    label_scale,
+                    0.50,
                     (255, 255, 255),
                     1,
                     cv2.LINE_AA,
                 )
 
-        cage_points = self.camera_anchors if space == "source" else self.target_anchors
-        displayed_cage = np.array(
-            [
-                self._image_to_pane(space, point, pane_width, pane_height)
-                for point in cage_points
-            ],
-            dtype=np.float32,
-        )
-        selection = (
-            self.cage_drag["selection"] if self.cage_drag is not None else self.cage_hover
-        ) if space == "source" else None
-        selected_indices: set[int] = set()
-        selected_edge: int | None = None
-        if selection is not None:
-            kind = selection["kind"]
-            index = selection["index"]
-            if kind == "corner" and index is not None:
-                selected_indices.add(int(index))
-            elif kind == "edge" and index is not None:
-                selected_edge = int(index)
-                selected_indices.update((selected_edge, (selected_edge + 1) % 4))
-        locked_indices = set(range(4)) - selected_indices if selection else set()
-
-        cage_polyline = np.rint(displayed_cage).astype(np.int32).reshape(-1, 1, 2)
-        cage_color = (0, 220, 255) if projection_mode and space == "source" else (100, 100, 100)
-        cv2.polylines(
-            pane,
-            [cage_polyline],
-            True,
-            cage_color,
-            2 if projection_mode else 1,
-            cv2.LINE_AA,
-        )
-        if selected_edge is not None:
-            first = tuple(np.rint(displayed_cage[selected_edge]).astype(int))
-            second = tuple(
-                np.rint(displayed_cage[(selected_edge + 1) % 4]).astype(int)
+        if projection_mode:
+            cage_points = self.camera_anchors if space == "source" else self.target_anchors
+            displayed_cage = np.array(
+                [
+                    self._image_to_pane(space, point, pane_width, pane_height)
+                    for point in cage_points
+                ],
+                dtype=np.float32,
             )
-            cv2.line(pane, first, second, (80, 255, 80), 3, cv2.LINE_AA)
+            selection = (
+                self.cage_drag["selection"] if self.cage_drag is not None else self.cage_hover
+            ) if space == "source" else None
+            selected_indices: set[int] = set()
+            selected_edge: int | None = None
+            if selection is not None:
+                kind = selection["kind"]
+                index = selection["index"]
+                if kind == "corner" and index is not None:
+                    selected_indices.add(int(index))
+                elif kind == "edge" and index is not None:
+                    selected_edge = int(index)
+                    selected_indices.update((selected_edge, (selected_edge + 1) % 4))
+            locked_indices = set(range(4)) - selected_indices if selection else set()
 
-        prefix = "p" if space == "source" else "q"
-        for index, displayed in enumerate(displayed_cage):
-            center_xy = tuple(np.rint(displayed).astype(int))
-            selected = index in selected_indices
-            cv2.circle(
+            cage_polyline = np.rint(displayed_cage).astype(np.int32).reshape(-1, 1, 2)
+            cage_color = (0, 220, 255) if space == "source" else (100, 100, 100)
+            cv2.polylines(
                 pane,
-                center_xy,
-                10 if selected else (7 if projection_mode else 4),
-                (
-                    (80, 255, 80)
-                    if selected
-                    else (80, 80, 255)
-                    if index in locked_indices
-                    else cage_color
-                ),
-                -1,
+                [cage_polyline],
+                True,
+                cage_color,
+                2,
                 cv2.LINE_AA,
             )
-            cv2.circle(
-                pane,
-                center_xy,
-                11 if selected else (8 if projection_mode else 5),
-                (20, 20, 20),
-                1,
-            )
-            if projection_mode:
+            if selected_edge is not None:
+                first = tuple(np.rint(displayed_cage[selected_edge]).astype(int))
+                second = tuple(
+                    np.rint(displayed_cage[(selected_edge + 1) % 4]).astype(int)
+                )
+                cv2.line(pane, first, second, (80, 255, 80), 3, cv2.LINE_AA)
+
+            prefix = "p" if space == "source" else "q"
+            for index, displayed in enumerate(displayed_cage):
+                center_xy = tuple(np.rint(displayed).astype(int))
+                selected = index in selected_indices
+                cv2.circle(
+                    pane,
+                    center_xy,
+                    10 if selected else 7,
+                    (
+                        (80, 255, 80)
+                        if selected
+                        else (80, 80, 255)
+                        if index in locked_indices
+                        else cage_color
+                    ),
+                    -1,
+                    cv2.LINE_AA,
+                )
+                cv2.circle(
+                    pane,
+                    center_xy,
+                    11 if selected else 8,
+                    (20, 20, 20),
+                    1,
+                )
                 cv2.putText(
                     pane,
                     f"{prefix}{index}"
@@ -920,228 +1140,253 @@ class HomographyTuner:
                 2,
                 cv2.LINE_AA,
             )
+
+        # Banners de instrução ao adicionar par
+        if space == "source" and self.adding_stage == "source":
+            banner = "▶ Clique aqui para marcar o ponto na câmera"
+            banner_bg = (20, 90, 160)
+            cv2.rectangle(pane, (0, pane_height - 28), (pane_width, pane_height), banner_bg, -1)
+            cv2.putText(
+                pane, banner, (10, pane_height - 10),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.44, (255, 255, 255), 1, cv2.LINE_AA,
+            )
+        elif space == "target" and self.adding_stage == "target":
+            banner = "▶ Clique aqui para marcar o ponto correspondente no background"
+            banner_bg = (20, 130, 80)
+            cv2.rectangle(pane, (0, pane_height - 28), (pane_width, pane_height), banner_bg, -1)
+            cv2.putText(
+                pane, banner, (10, pane_height - 10),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.40, (255, 255, 255), 1, cv2.LINE_AA,
+            )
+
+        # Lupa: ativada quando o cursor está perto de um ponto no pane source
+        if space == "source" and self.magnifier_pane_pos is not None:
+            mx, my = self.magnifier_pane_pos
+            self._draw_magnifier(pane, mx, my)
+
+        # Tooltip do ponto sob hover
+        if (
+            space == "source"
+            and not projection_mode
+            and self.hovered_index is not None
+            and self.hovered_space == "source"
+            and self.hovered_index < len(self.point_ids)
+        ):
+            hov_pt = self.source_points[self.hovered_index]
+            hov_x, hov_y = self._image_to_pane(space, hov_pt, pane_width, pane_height)
+            hov_err_px = (
+                float(self.errors[self.hovered_index])
+                if self.hovered_index < len(self.errors)
+                else float("inf")
+            )
+            hov_err_m = (
+                float(self.errors_m[self.hovered_index])
+                if self.errors_m is not None and self.hovered_index < len(self.errors_m)
+                else None
+            )
+            self._draw_point_tooltip(
+                pane,
+                int(round(hov_x)),
+                int(round(hov_y)),
+                self.point_ids[self.hovered_index],
+                hov_err_px,
+                hov_err_m,
+            )
+
         return pane
 
     def _information_panel(self, height: int) -> np.ndarray:
         panel = np.full((height, INFO_PANEL_WIDTH, 3), 28, dtype=np.uint8)
-        mode_name = {
-            "A": "target normal",
-            "B": "warp da camera",
-            "C": "warp + background",
-        }[self.mode]
+        projection_mode = self.edit_mode == "projection"
         source_height, source_width = self.image.shape[:2]
         target_height, target_width = self.background.shape[:2]
-        projection_mode = self.edit_mode == "projection"
-        consistency_text = (
-            self._metric_text(self.save_consistency_error)
-            if np.isfinite(self.save_consistency_error)
-            else f"unavailable: {self.save_consistency_reason or 'unknown reason'}"
-        )
-        lines: list[tuple[str, tuple[int, int, int], float]] = [
-            ("HOMOGRAPHY TUNER", (0, 220, 255), 0.65),
-            (
-                f"MODE: {'PROJECTION' if projection_mode else 'POINT'}",
-                (255, 180, 0) if projection_mode else (120, 255, 120),
-                0.62,
-            ),
-            (
-                "Drag a yellow cage corner or edge on camera."
-                if projection_mode
-                else "Drag/add/remove correspondence points.",
-                (180, 230, 255),
-                0.40,
-            ),
-            (
-                "Points src = H^-1(target)."
-                if projection_mode
-                else "Points are derived from H/G.",
-                (180, 230, 255),
-                0.40,
-            ),
-            (f"Target: {self.mode} - {mode_name}", (255, 255, 255), 0.50),
-            (
-                f"{'Pontos derivados' if projection_mode else 'Pares editaveis'}: "
-                f"{len(self.point_ids)}",
-                (255, 255, 255),
-                0.48,
-            ),
-            (f"Source: {source_width}x{source_height}", (255, 255, 255), 0.46),
-            (f"Target: {target_width}x{target_height}", (255, 255, 255), 0.46),
-            (f"Opacidade: {self.opacity:.0%}", (255, 255, 255), 0.50),
-            (
-                f"Overlay: {'ON' if self.overlay_enabled else 'OFF'}",
-                (255, 255, 255),
-                0.50,
-            ),
-            (
-                "Save consistency: " + consistency_text,
-                (255, 255, 255),
-                0.44,
-            ),
-            ("", (255, 255, 255), 0.5),
-        ]
 
-        if self.edit_mode == "points":
-            lines.extend(
-                [
-                    (
-                        f"Inliers: {int(self.inliers.sum())}/{len(self.inliers)}",
-                        (255, 255, 255),
-                        0.48,
-                    ),
-                    (
-                        f"Erro medio: {self._metric_text(self.mean_error)}",
-                        (255, 255, 255),
-                        0.46,
-                    ),
-                    ("", (255, 255, 255), 0.5),
-                ]
-            )
-
-        determinant_h = (
-            float(np.linalg.det(self.homography))
-            if self.homography is not None
-            else float("nan")
+        # ------------------------------------------------------------------
+        # Header
+        # ------------------------------------------------------------------
+        header_h = 34
+        header_color = (45, 45, 45)
+        cv2.rectangle(panel, (6, 4), (INFO_PANEL_WIDTH - 6, header_h), header_color, -1)
+        cv2.rectangle(panel, (6, 4), (INFO_PANEL_WIDTH - 6, header_h), (70, 70, 70), 1)
+        cv2.putText(
+            panel, "HOMOGRAPHY TUNER",
+            (14, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 220, 255), 1, cv2.LINE_AA,
         )
-        determinant_g = (
-            float(np.linalg.det(self.target_to_camera))
-            if self.target_to_camera is not None
-            else float("nan")
-        )
-        lines.extend(
-            [
-                (f"det(H): {determinant_h:.5e}", (220, 220, 220), 0.42),
-                (f"det(G): {determinant_g:.5e}", (220, 220, 220), 0.42),
-                ("", (255, 255, 255), 0.5),
-                ("H camera -> target:", (0, 220, 255), 0.50),
-            ]
+        out_name = self.output_path.name
+        cv2.putText(
+            panel, out_name[:36],
+            (14, 31), cv2.FONT_HERSHEY_SIMPLEX, 0.32, (130, 130, 130), 1, cv2.LINE_AA,
         )
 
-        if self.homography is None:
-            lines.append(("indisponivel", (80, 80, 255), 0.48))
-        else:
-            for row in self.homography:
-                lines.append(
-                    (
-                        "[" + "  ".join(f"{value: .5e}" for value in row) + "]",
-                        (220, 220, 220),
-                        0.39,
-                    )
-                )
+        y = header_h + 8
 
-        lines.append(("G target -> camera:", (0, 220, 255), 0.50))
-        if self.target_to_camera is None:
-            lines.append(("indisponivel", (80, 80, 255), 0.48))
-        else:
-            for row in self.target_to_camera:
-                lines.append(
-                    (
-                        "[" + "  ".join(f"{value: .5e}" for value in row) + "]",
-                        (220, 220, 220),
-                        0.39,
-                    )
-                )
-
-        if (
-            self.edit_mode == "points"
-            and self.focused_index is not None
-            and self.focused_index < len(self.point_ids)
-        ):
-            selected_error = self.errors[self.focused_index]
-            selected_status = (
-                "inlier"
-                if self.focused_index < len(self.inliers)
-                and self.inliers[self.focused_index]
-                else "outlier"
-            )
-            lines.extend(
-                [
-                    ("", (255, 255, 255), 0.5),
-                    (
-                        f"Selecionado: {self.point_ids[self.focused_index]}",
-                        (0, 220, 255),
-                        0.48,
-                    ),
-                    (
-                        f"Erro: {self._metric_text(float(selected_error))}",
-                        (230, 230, 230),
-                        0.46,
-                    ),
-                    (f"Status: {selected_status}", (230, 230, 230), 0.46),
-                ]
-            )
-
-        cage_selection = (
-            self.cage_drag["selection"] if self.cage_drag is not None else self.cage_hover
+        # ------------------------------------------------------------------
+        # Modo
+        # ------------------------------------------------------------------
+        mode_h = 42
+        mode_bg = (50, 30, 10) if projection_mode else (12, 42, 22)
+        mode_border = (200, 120, 20) if projection_mode else (40, 180, 80)
+        mode_text = "MODO: PROJECAO (M)" if projection_mode else "MODO: PONTOS (P)"
+        mode_hint = "Arrastar cage amarela" if projection_mode else "Arrastar / N: Novo / D: Deletar / K: Snap"
+        cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + mode_h), mode_bg, -1)
+        cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + mode_h), mode_border, 1)
+        cv2.putText(
+            panel, mode_text,
+            (14, y + 17), cv2.FONT_HERSHEY_SIMPLEX, 0.46,
+            (255, 170, 70) if projection_mode else (70, 240, 120), 1, cv2.LINE_AA,
         )
-        if cage_selection is not None:
-            if self.cage_drag is not None:
-                moving = self.cage_drag["moving"]
-                locked = self.cage_drag["locked"]
+        cv2.putText(
+            panel, mode_hint,
+            (14, y + 33), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (170, 170, 170), 1, cv2.LINE_AA,
+        )
+        y += mode_h + 8
+
+        # ------------------------------------------------------------------
+        # Metricas
+        # ------------------------------------------------------------------
+        n_pts = len(self.point_ids)
+        n_inliers = int(self.inliers.sum()) if n_pts > 0 else 0
+        inlier_ratio = n_inliers / max(n_pts, 1)
+
+        metrics_h = 120
+        cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + metrics_h), (32, 32, 32), -1)
+        cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + metrics_h), (55, 55, 55), 1)
+        cv2.putText(
+            panel, "METRICAS DE PRECISAO",
+            (14, y + 15), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (0, 200, 240), 1, cv2.LINE_AA,
+        )
+        cv2.line(panel, (6, y + 20), (INFO_PANEL_WIDTH - 6, y + 20), (55, 55, 55), 1)
+
+        # Barra de inliers
+        bar_x0, bar_x1 = 14, INFO_PANEL_WIDTH - 14
+        bar_w = bar_x1 - bar_x0
+        bar_y = y + 27
+        filled = int(bar_w * inlier_ratio)
+        bar_color = (
+            (50, 200, 80) if inlier_ratio >= 0.75 else
+            (30, 180, 220) if inlier_ratio >= 0.50 else
+            (50, 60, 220)
+        )
+        cv2.rectangle(panel, (bar_x0, bar_y), (bar_x1, bar_y + 10), (45, 45, 45), -1)
+        if filled > 0:
+            cv2.rectangle(panel, (bar_x0, bar_y), (bar_x0 + filled, bar_y + 10), bar_color, -1)
+        cv2.putText(
+            panel, f"{n_inliers}/{n_pts} inliers ({inlier_ratio:.0%})",
+            (bar_x0, bar_y + 24), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (210, 210, 210), 1, cv2.LINE_AA,
+        )
+
+        # Erro em pixels
+        cv2.putText(
+            panel, f"Reproj: {self._metric_text(self.mean_error)}",
+            (14, y + 68), cv2.FONT_HERSHEY_SIMPLEX, 0.39, (180, 180, 180), 1, cv2.LINE_AA,
+        )
+
+        # Erro em metros
+        if self.errors_m is not None and np.isfinite(self.mean_error_m):
+            em = self.mean_error_m
+            if em < THRESH_EXCELLENT_M:
+                m_color = (60, 230, 60)
+                m_label = "EXCELENTE"
+            elif em < THRESH_ACCEPTABLE_M:
+                m_color = (30, 200, 255)
+                m_label = "BOM"
             else:
-                index = int(cage_selection["index"])
-                moving = (
-                    (index,)
-                    if cage_selection["kind"] == "corner"
-                    else (index, (index + 1) % 4)
-                )
-                locked = tuple(anchor for anchor in range(4) if anchor not in moving)
-            lines.extend(
-                [
-                    ("", (255, 255, 255), 0.5),
-                    (
-                        "Cage: "
-                        f"{cage_selection['kind']} {cage_selection['index']}",
-                        (0, 220, 255),
-                        0.44,
-                    ),
-                    ("MOVE: " + ", ".join(f"p{i}" for i in moving), (80, 255, 80), 0.44),
-                    ("FIXO: " + ", ".join(f"p{i}" for i in locked), (80, 80, 255), 0.44),
-                ]
+                m_color = (50, 70, 240)
+                m_label = "REVISAR"
+            cv2.putText(
+                panel, f"Erro medio: {em:.2f} m  [{m_label}]",
+                (14, y + 86), cv2.FONT_HERSHEY_SIMPLEX, 0.42, m_color, 1, cv2.LINE_AA,
             )
-
-        lines.extend(
-            [
-                ("", (255, 255, 255), 0.5),
-                ("ATALHOS", (0, 220, 255), 0.52),
-                ("1/A  Target normal", (230, 230, 230), 0.44),
-                ("2/B  Target com warp", (230, 230, 230), 0.44),
-                ("3/C  Target comparacao", (230, 230, 230), 0.44),
-                ("M    Projection mode", (230, 230, 230), 0.46),
-                ("P    Point edit disabled", (100, 100, 220), 0.46),
-                ("N/D  Points derived from H", (80, 80, 255), 0.40),
-                ("SHIFT + aresta: perpendicular", (230, 230, 230), 0.42),
-                ("+/-  Zoom no painel ativo", (230, 230, 230), 0.42),
-                ("[ ]  Opacidade do overlay", (230, 230, 230), 0.42),
-                ("Botao direito/Ctrl+arrastar: mover imagem", (230, 230, 230), 0.38),
-                ("F    Fit images", (230, 230, 230), 0.44),
-                ("O    Toggle overlay", (230, 230, 230), 0.44),
-                ("L    Layout vertical/horiz.", (230, 230, 230), 0.40),
-                ("U    Undo", (230, 230, 230), 0.46),
-                ("R    Reset", (230, 230, 230), 0.46),
-                ("S    Save", (230, 230, 230), 0.46),
-                ("ESC  Cancelar / sair", (230, 230, 230), 0.44),
-                ("", (255, 255, 255), 0.5),
-                (self.status_message[:48], (120, 230, 120), 0.42),
-            ]
-        )
-
-        y = 30
-        for text, color, scale in lines:
-            if text:
+            if self.worst_point_id is not None and np.isfinite(self.max_error_m):
                 cv2.putText(
-                    panel,
-                    text,
-                    (14, y),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    scale,
-                    color,
-                    1,
-                    cv2.LINE_AA,
+                    panel, f"Pior ponto: #{self.worst_point_id}  ({self.max_error_m:.2f} m)",
+                    (14, y + 104), cv2.FONT_HERSHEY_SIMPLEX, 0.37, (150, 150, 150), 1, cv2.LINE_AA,
                 )
-            y += 16
-        return panel
+        else:
+            cv2.putText(
+                panel, "Use --court-size para erro em metros",
+                (14, y + 86), cv2.FONT_HERSHEY_SIMPLEX, 0.36, (100, 100, 100), 1, cv2.LINE_AA,
+            )
+        y += metrics_h + 8
 
+        # ------------------------------------------------------------------
+        # Visualizacao
+        # ------------------------------------------------------------------
+        view_h = 42
+        cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + view_h), (32, 32, 32), -1)
+        cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + view_h), (55, 55, 55), 1)
+        cv2.putText(
+            panel, "VISUALIZACAO",
+            (14, y + 15), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (0, 200, 240), 1, cv2.LINE_AA,
+        )
+        cv2.line(panel, (6, y + 20), (INFO_PANEL_WIDTH - 6, y + 20), (55, 55, 55), 1)
+        modes_text = ["[1] Normal", "[2] Warp", "[3] Overlay"]
+        mode_colors = [(180, 180, 180)] * 3
+        mode_active = {"A": 0, "B": 1, "C": 2}[self.mode]
+        mode_colors[mode_active] = (0, 220, 255)
+        mx = 14
+        for i, (mt, mc) in enumerate(zip(modes_text, mode_colors)):
+            cv2.putText(panel, mt, (mx, y + 35), cv2.FONT_HERSHEY_SIMPLEX, 0.38, mc, 1, cv2.LINE_AA)
+            mx += 130
+        y += view_h + 8
+
+        # ------------------------------------------------------------------
+        # Atalhos (grid 2 colunas)
+        # ------------------------------------------------------------------
+        shortcuts = [
+            ("M", "Projecao"),   ("P", "Pontos"),
+            ("N", "Novo par"),   ("D", "Deletar"),
+            ("K", "Snap linhas"),("O", "Overlay"),
+            ("[ ]", "Opacidade"),("F", "Fit view"),
+            ("U", "Desfazer"),   ("R", "Reset"),
+            ("S", "Salvar"),     ("ESC", "Sair"),
+        ]
+        row_h = 16
+        short_h = 6 + len(shortcuts) // 2 * row_h + 24
+        cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + short_h), (32, 32, 32), -1)
+        cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + short_h), (55, 55, 55), 1)
+        cv2.putText(
+            panel, "ATALHOS",
+            (14, y + 15), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (0, 200, 240), 1, cv2.LINE_AA,
+        )
+        cv2.line(panel, (6, y + 20), (INFO_PANEL_WIDTH - 6, y + 20), (55, 55, 55), 1)
+        col_w = (INFO_PANEL_WIDTH - 28) // 2
+        sy0 = y + 34
+        for i in range(0, len(shortcuts), 2):
+            row = i // 2
+            py = sy0 + row * row_h
+            for col_idx, (key, desc) in enumerate(shortcuts[i:i+2]):
+                px = 14 + col_idx * col_w
+                cv2.putText(panel, f"[{key}]", (px, py),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.38, (0, 200, 255), 1, cv2.LINE_AA)
+                cv2.putText(panel, desc, (px + 40, py),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.38, (190, 190, 190), 1, cv2.LINE_AA)
+        y += short_h + 8
+
+        # ------------------------------------------------------------------
+        # Status (2 linhas)
+        # ------------------------------------------------------------------
+        status_h = 38
+        if y + status_h > height:
+            status_h = max(0, height - y - 4)
+        if status_h > 0:
+            cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + status_h), (25, 40, 25), -1)
+            cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + status_h), (40, 90, 40), 1)
+            msg = self.status_message
+            line1, line2 = "", ""
+            for word in msg.split():
+                if len(line1) + len(word) + 1 <= 46:
+                    line1 = (line1 + " " + word).strip()
+                else:
+                    line2 = (line2 + " " + word).strip()
+            if line1:
+                cv2.putText(panel, line1, (14, y + 16),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.39, (90, 230, 90), 1, cv2.LINE_AA)
+            if line2:
+                cv2.putText(panel, line2[:46], (14, y + 31),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.37, (75, 190, 75), 1, cv2.LINE_AA)
+
+        return panel
     def compose_display(self) -> np.ndarray:
         if self.layout == "vertical":
             pane_width = PANE_WIDTH
@@ -1276,21 +1521,20 @@ class HomographyTuner:
         self.dirty = True
 
     def enter_projection_mode(self) -> bool:
-        if not self._sync_derived_source_points():
-            self.status_message = "Cannot enter PROJECTION: failed to derive src from G."
-            self.dirty = True
-            return False
         self.edit_mode = "projection"
         self._clear_interaction_state()
         self.overlay_enabled = True
-        self.status_message = "PROJECTION: arraste canto/aresta; pontos derivam de H."
+        self.status_message = "MODO PROJEÇÃO: arraste cantos p0..p3 ou arestas da cage amarela."
         self.dirty = True
         return True
 
     def enter_point_mode(self) -> bool:
-        self.status_message = "Pontos sao derivados da projecao; edicao desativada."
+        self.edit_mode = "points"
+        self._clear_interaction_state()
+        self.recalculate()
+        self.status_message = "MODO PONTOS: clique e arraste os pontos para calibrar (K=Snap, N=Novo, D=Deletar)."
         self.dirty = True
-        return False
+        return True
 
     def _zoom_pane(
         self, space: str, pane_x: float, pane_y: float, direction: int
@@ -1582,6 +1826,27 @@ class HomographyTuner:
                 self.hovered_index = hovered
                 self.hovered_space = space if hovered is not None else None
                 self.dirty = True
+            # Atualizar posição da lupa no pane source
+            if space == "source":
+                _x, _y, pw, ph = self.pane_rects["source"]
+                displayed_pts = [
+                    self._image_to_pane("source", pt, pw, ph)
+                    for pt in self.source_points
+                ]
+                if displayed_pts:
+                    dists = [
+                        float(np.linalg.norm(np.array([pane_x, pane_y]) - np.array(dp)))
+                        for dp in displayed_pts
+                    ]
+                    if min(dists) <= MAGNIFIER_TRIGGER_RADIUS:
+                        new_pos = (int(round(pane_x)), int(round(pane_y)))
+                        if new_pos != self.magnifier_pane_pos:
+                            self.magnifier_pane_pos = new_pos
+                            self.dirty = True
+                    else:
+                        if self.magnifier_pane_pos is not None:
+                            self.magnifier_pane_pos = None
+                            self.dirty = True
 
     def _clear_interaction_state(self) -> None:
         self.selected_index = None
@@ -1692,14 +1957,20 @@ class HomographyTuner:
             return
 
         output_data = copy.deepcopy(self.input_data)
+        has_orig_key = "pontos_original" in output_data
+        has_src_key = "src_homo" in output_data
+
+        orig_list = output_data.get("pontos_original") or output_data.get("src_homo") or []
+        targ_list = output_data.get("pontos_target") or output_data.get("dst_homo") or []
+
         original_records = {
-            int(record["id"]): record for record in output_data["pontos_original"]
+            int(record["id"]): record for record in orig_list
         }
         target_records = {
-            int(record["id"]): record for record in output_data["pontos_target"]
+            int(record["id"]): record for record in targ_list
         }
-        output_data["pontos_original"] = []
-        output_data["pontos_target"] = []
+        new_orig = []
+        new_targ = []
         for point_id, source, target in zip(
             self.point_ids, self.source_points, self.target_points
         ):
@@ -1708,12 +1979,19 @@ class HomographyTuner:
             )
             original_record["x"] = float(source[0])
             original_record["y"] = float(source[1])
-            output_data["pontos_original"].append(original_record)
+            new_orig.append(original_record)
 
             target_record = copy.deepcopy(target_records.get(point_id, {"id": point_id}))
             target_record["x"] = float(target[0])
             target_record["y"] = float(target[1])
-            output_data["pontos_target"].append(target_record)
+            new_targ.append(target_record)
+
+        if has_orig_key or not has_src_key:
+            output_data["pontos_original"] = new_orig
+            output_data["pontos_target"] = new_targ
+        if has_src_key:
+            output_data["src_homo"] = new_orig
+            output_data["dst_homo"] = new_targ
 
         output_data["target_size"] = [self.background.shape[1], self.background.shape[0]]
         output_data["homography_matrix"] = self.homography.tolist()
@@ -1839,6 +2117,8 @@ class HomographyTuner:
                 )
                 self.fit_images()
                 self.status_message = f"Layout {self.layout}."
+            elif key in (ord("k"), ord("K")):
+                self.snap_points_to_lines()
 
             if cv2.getWindowProperty(WINDOW_NAME, cv2.WND_PROP_VISIBLE) < 1:
                 break
@@ -1848,26 +2128,49 @@ class HomographyTuner:
 
 def main() -> int:
     args = parse_args()
+    # Parsear --court-size se fornecido
+    court_size_m: tuple[float, float] | None = None
+    if args.court_size is not None:
+        try:
+            parts = [float(v.strip()) for v in args.court_size.replace("x", ",").split(",")]
+            if len(parts) != 2 or any(v <= 0 for v in parts):
+                raise ValueError("Formato inválido.")
+            court_size_m = (parts[0], parts[1])
+        except ValueError:
+            print(
+                f"[AVISO] --court-size inválido: '{args.court_size}'. "
+                f"Use o formato 'LARGURA,ALTURA' em metros (ex: 15.0,11.0). "
+                f"Usando padrão FIBA 3x3: {FIBA_3X3_COURT_M[0]},{FIBA_3X3_COURT_M[1]}.",
+                file=sys.stderr,
+            )
+            court_size_m = FIBA_3X3_COURT_M
+    else:
+        # Padrão: FIBA 3x3 (15m × 11m) — exibe erro em metros por padrão
+        court_size_m = FIBA_3X3_COURT_M
+
     try:
         tuner = HomographyTuner(
             image_path=Path(args.image),
             background_path=Path(args.background),
             points_path=Path(args.points_json) if args.points_json else None,
             output_path=Path(args.output_json),
+            court_size_m=court_size_m,
         )
         print(f"[*] Imagem: {tuner.image_path}")
         print(f"[*] Background: {tuner.background_path}")
         print(f"[*] Target: {tuner.background.shape[1]}x{tuner.background.shape[0]}")
         print(f"[*] Pontos: {len(tuner.point_ids)}")
+        print(f"[*] Quadra: {court_size_m[0]}m × {court_size_m[1]}m (erro exibido em metros)")
         print(
-            "[*] No modo Projection, arraste canto/aresta da cage amarela. "
-            "O alterna overlay; 1/2/3 visualizam; U, R, S e ESC controlam."
+            "[*] Atalhos: M=Projeção  P=Pontos  K=Snap  N=Novo  D=Deletar  "
+            "S=Salvar  U=Desfazer  R=Reset  O=Overlay  L=Layout  ESC=Sair"
         )
         tuner.run()
     except (OSError, ValueError, RuntimeError, json.JSONDecodeError, cv2.error) as error:
         print(f"[ERROR] {error}", file=sys.stderr)
         return 1
     return 0
+
 
 
 if __name__ == "__main__":
