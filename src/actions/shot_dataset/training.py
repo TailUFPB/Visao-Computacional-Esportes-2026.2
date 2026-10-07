@@ -3,22 +3,25 @@
 import numpy as np
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.model_selection import GroupKFold
 
+from ..learned_shooting_classifier import LearnedShootingClassifier
 from ..rule_based_shooting_classifier import RuleBasedShootingClassifier
 from ..shooting_state_manager import ShootingStateManager
 from ..window_features import WindowFeatureBuilder
 from .clips import LABEL_NO_SHOT, LABEL_SHOT, Clip
+from .events import EventMetrics, detect_events, match_events
 from .layout import ShotDatasetLayout
 from .replay import replay_game
 from .tracks import GameTracks
 
 # Histerese: exit proporcional ao enter, na mesma razão da regra (0.35 / 0.6)
 EXIT_TO_ENTER_RATIO = 0.35 / 0.6
+EVENT_SWEEP = np.round(np.arange(0.05, 0.96, 0.05), 2)
 
 
 @dataclass
@@ -137,6 +140,8 @@ class TrainReport:
     enter_score: float
     exit_score: float
     cv: Dict[str, float] = field(default_factory=dict)  # vazio se < 2 jogos de treino
+    # Modelo de cada fold, indexado pelo jogo que ele NÃO viu (para escolher o limiar por evento)
+    fold_models: Dict[str, Any] = field(default_factory=dict)
 
 
 def train_shooting_gbm(dataset: WindowDataset, n_splits: int = 5, seed: int = 0):
@@ -164,6 +169,8 @@ def train_shooting_gbm(dataset: WindowDataset, n_splits: int = 5, seed: int = 0)
         ):
             model = make_gbm(seed).fit(dataset.X[train_idx], dataset.y[train_idx])
             oof[test_idx] = model.predict_proba(dataset.X[test_idx])[:, 1]
+            for game in np.unique(dataset.groups[test_idx]):
+                report.fold_models[str(game)] = model
 
         threshold, f1 = best_f1_threshold(dataset.y, oof)
         report.enter_score = threshold
@@ -178,6 +185,49 @@ def train_shooting_gbm(dataset: WindowDataset, n_splits: int = 5, seed: int = 0)
 
     model = make_gbm(seed).fit(dataset.X, dataset.y)
     return model, report
+
+
+def tune_event_threshold(
+    layout: ShotDatasetLayout,
+    clips: Sequence[Clip],
+    fold_models: Dict[str, Any],
+    window_size: int,
+    min_crop_height_px: int = 64,
+    tolerance_s: float = 1.0,
+) -> Tuple[float, float, Dict[str, float]]:
+    """Escolhe o limiar de entrada pelo F1 POR EVENTO, no jogo inteiro, fora da amostra.
+
+    Cada jogo de treino é reprocessado com o modelo do fold que não o viu,
+    exatamente como a avaliação faz com os jogos de validação. O limiar por
+    janela (best_f1_threshold) só vê as janelas dos clipes candidatos e
+    subestima os disparos no resto do jogo.
+
+    Returns:
+        (enter, exit, métricas por evento no limiar escolhido)
+    """
+    scored = []
+    for game_id, model in fold_models.items():
+        tracks = GameTracks.load(layout.tracks_path(game_id))
+        classifier = LearnedShootingClassifier(model, min_window_frames=window_size)
+        manager = ShootingStateManager(classifier, window_size=window_size)
+        scored.append((tracks, replay_game(tracks, manager, min_crop_height_px=min_crop_height_px)))
+
+    results = []
+    for enter in EVENT_SWEEP:
+        total = EventMetrics()
+        for tracks, replay in scored:
+            events = detect_events(tracks, replay, float(enter), float(enter * EXIT_TO_ENTER_RATIO))
+            m = match_events(events, [c for c in clips if c.game_id == tracks.game_id],
+                             tolerance_frames=int(round(tolerance_s * tracks.fps)))
+            total.tp, total.fn = total.tp + m.tp, total.fn + m.fn
+            total.fp_confirmed += m.fp_confirmed
+            total.fp_unlabeled += m.fp_unlabeled
+        results.append((float(enter), total))
+
+    f1s = np.array([m.f1 for _, m in results])
+    best = np.flatnonzero(f1s >= f1s.max() - 1e-9)
+    enter, metrics = results[best[len(best) // 2]]
+    return enter, round(enter * EXIT_TO_ENTER_RATIO, 4), metrics.as_dict()
 
 
 def best_f1_threshold(y: np.ndarray, scores: np.ndarray) -> tuple:

@@ -171,3 +171,16 @@ def test_wrist_gate_skips_windows_without_raised_arm():
     assert clf.score_window(idle, [False] * WINDOW) == 0.0
     assert clf.score_window(shot, [False] * WINDOW) == 1.0
     assert LearnedShootingClassifier(AlwaysShot(), min_wrist_height=None).score_window(idle, [False] * WINDOW) == 1.0
+
+
+def test_tune_event_threshold_uses_out_of_fold_models(dataset_dir):
+    from src.actions.shot_dataset.training import EVENT_SWEEP, tune_event_threshold
+
+    layout, clips = dataset_dir
+    ds = build_window_dataset(layout, clips, ["G0", "G1", "G2"], window_size=WINDOW, jitter_frames=2)
+    _, report = train_shooting_gbm(ds, n_splits=3)
+    assert set(report.fold_models) == {"G0", "G1", "G2"}
+
+    enter, exit_, metrics = tune_event_threshold(layout, clips, report.fold_models, WINDOW)
+    assert enter in EVENT_SWEEP and exit_ < enter
+    assert metrics["recall"] == 1.0 and metrics["fp_confirmed"] == 0

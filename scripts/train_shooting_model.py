@@ -26,7 +26,11 @@ import sklearn
 
 from src.actions.learned_shooting_classifier import DEFAULT_SHOOTING_MODEL_PATH, ShootingModelBundle
 from src.actions.shot_dataset import GameSplit, ShotDatasetLayout, dataset_fingerprint, load_clips
-from src.actions.shot_dataset.training import build_window_dataset, train_shooting_gbm
+from src.actions.shot_dataset.training import (
+    build_window_dataset,
+    train_shooting_gbm,
+    tune_event_threshold,
+)
 
 
 def parse_args() -> argparse.Namespace:
@@ -39,6 +43,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--negative-stride", type=int, default=3)
     parser.add_argument("--min-crop-height", type=int, default=64)
     parser.add_argument("--cv-folds", type=int, default=5)
+    parser.add_argument("--tolerance", type=float, default=1.0,
+                        help="Segundos (casamento por evento na escolha do limiar, igual à avaliação).")
     parser.add_argument("--seed", type=int, default=0)
     return parser.parse_args()
 
@@ -69,10 +75,16 @@ def main() -> int:
     print(f"[*] janelas de arremesso descartadas pelo filtro do punho: {gated}/{int(dataset.y.sum())}")
 
     model, report = train_shooting_gbm(dataset, n_splits=args.cv_folds, seed=args.seed)
+    event_cv = {}
     if report.cv:
         print("[*] validação cruzada por jogo (nível de janela):")
         for key, value in report.cv.items():
             print(f"    {key:<22} {value}")
+        print("[*] escolhendo o limiar por evento nos jogos de treino (fora da amostra)...")
+        report.enter_score, report.exit_score, event_cv = tune_event_threshold(
+            layout, clips, report.fold_models, args.window, args.min_crop_height, args.tolerance,
+        )
+        print(f"    por evento no limiar escolhido: {event_cv}")
     else:
         print("[!] < 2 jogos de treino: sem validação cruzada, limiar padrão 0.5.")
     print(f"[*] histerese: enter={report.enter_score} exit={report.exit_score}")
@@ -85,6 +97,7 @@ def main() -> int:
         "n_windows": report.n_windows,
         "n_positive": report.n_positive,
         "cv": report.cv,
+        "cv_events": event_cv,
         "params": vars(args) | {"dataset_dir": str(args.dataset_dir), "output": str(args.output)},
         "sklearn_version": sklearn.__version__,
     }

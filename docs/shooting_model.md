@@ -109,9 +109,13 @@ uv run python scripts/annotate_shot_clips.py --annotator seu_nome
 ```
 
 Cada clipe tem ~2 s, com o jogador alvo em amarelo e ampliado ao lado.
-Teclas: `a` arremesso, `n` não arremesso, `u` incerto, espaço pausa, `,`
-e `.` avançam frame a frame, `b` volta, `q` sai. Tudo é salvo a cada
-rótulo.
+Teclas: `a` arremesso, `n` não arremesso, `u` incerto, `p` pula (mantém o
+rótulo), `z` desfaz o último rótulo, espaço pausa, `,` e `.` avançam frame
+a frame, `b` volta, `q` sai. Tudo é salvo a cada rótulo, e o terminal
+lista cada rótulo com o id do clipe.
+
+Para revisar: `--label shot` mostra só os clipes com aquele rótulo, e
+`--clip <id> [<id> ...]` mostra só os clipes indicados.
 
 - **Critério:** *este* jogador (caixa amarela) tenta um arremesso no
   clipe? Passe, rebote, toco e finta são `n`. Troca de ID no meio do
@@ -140,9 +144,13 @@ uv run python scripts/train_shooting_model.py
   clipe todo**: não há arremesso em nenhum ponto dele, então as transições
   (ex.: defensor começando a levantar o braço) entram como negativos
   difíceis.
-- A validação cruzada é agrupada por jogo e escolhe o limiar de entrada da
-  histerese (F1 por janela; em empate, o meio da faixa). O exit segue a
-  mesma razão da regra (0.35/0.6).
+- A validação cruzada é agrupada por jogo. O **limiar de entrada da
+  histerese é escolhido por evento**: cada jogo de treino é reprocessado
+  inteiro com o modelo do fold que não o viu, e o limiar com maior F1 por
+  evento é o escolhido (em empate, o meio da faixa). É a mesma medida da
+  avaliação. Escolher pelo F1 por janela, só nos clipes candidatos, dava um
+  limiar baixo demais (0,09), porque essas janelas não representam o resto
+  do jogo. O exit segue a mesma razão da regra (0.35/0.6).
 - O modelo final treina em todos os jogos de treino e é salvo em
   `models/shooting/shot_gbm.joblib`. Ao lado fica um `.json` com a
   impressão digital do dataset, os jogos usados e as métricas da validação
@@ -163,9 +171,15 @@ uv run python scripts/eval_shooting_events.py --sweep
   nenhum candidato pegou. Enquanto houver FP sem rótulo, a precisão é um
   limite inferior. Feche o ciclo assim:
   ```bash
-  uv run python scripts/eval_shooting_events.py --export-unlabeled
+  uv run python scripts/eval_shooting_events.py --split train --export-unlabeled  # negativos para o treino
+  uv run python scripts/eval_shooting_events.py --export-unlabeled                # gabarito da validação
   uv run python scripts/annotate_shot_clips.py --annotator seu_nome
   ```
+  Essa rodada é parte do processo, não um detalhe. Os candidatos iniciais
+  vêm da regra, então o modelo só via negativos parecidos com os da regra,
+  e o gabarito só tinha os arremessos que a regra (ou o detector) achou.
+  Na v1, 19 dos 86 disparos exportados eram arremessos de verdade.
+- `--games` avalia só alguns jogos do split (ex.: os que já estão anotados).
 - A regra é avaliada no ponto de operação de produção (24 / 0.6 / 0.35) e
   o modelo no ponto escolhido no treino. A varredura (`--sweep`) mostra as
   curvas precision/recall dos dois. O script recusa um modelo treinado com
@@ -181,6 +195,32 @@ uv run python scripts/run_shooting_detection_on_video.py --input videos/x.mp4 --
 
 Em código: `create_shooting_state_manager()` devolve o `ShootingStateManager`
 pronto para o `ShootingDetectionStep`.
+
+## Resultados (dataset v1, out/2026)
+
+Treino: LPB1_Jogo1, LPB1_Jogo2, LPB1_Jogo3, LPB3_Jogo1 (71 arremessos).
+Validação: LPB1_Jogo11 e LPB1_Jogo4 (26 arremessos), nunca vistos no
+treino nem na escolha do limiar. Tolerância de 1 s, mesmo track.
+
+| Método | Ponto de operação | Precisão | Recall | F1 |
+|---|---|---|---|---|
+| Regra (baseline) | 24 / 0,6 / 0,35 | 0,29 | 0,19 (5/26) | 0,23 |
+| Modelo v1 (só candidatos da regra) | 30 / 0,85 / 0,50 | 0,31 | 0,68 (17/25)* | 0,43* |
+| **Modelo v2** (+ rodada de "ensinar com os erros") | 30 / 0,9 / 0,525 | **0,63** | **0,46** (12/26) | **0,53** |
+
+\* avaliado antes dos 6 rótulos da última rodada (25 arremessos).
+
+- No ponto de operação, **todos os disparos da regra e do v2 estão
+  rotulados**, então a precisão é exata.
+- O **recall é relativo ao gabarito**: tudo o que alguma fonte encontrou
+  (regra, prior do detector, amostras aleatórias e disparos dos modelos) e
+  foi conferido à mão. Um arremesso que nenhuma fonte pegou não entra.
+- Na varredura de limiares (`--sweep`), o v2 vence em todos os pontos:
+  com a precisão da regra (~0,3), ele acha 73% dos arremessos, contra 19%.
+- O v2 é o `models/shooting/shot_gbm.joblib` (padrão do pipeline). Os
+  arquivos `_v0`, `_v1` e `_v2` ficam ao lado para comparação.
+- A validação tem só 26 arremessos, de 2 jogos 360p do mesmo torneio.
+  Para um número mais firme, inclua jogos de outros torneios e em 720p.
 
 ## Versionamento do dataset (fora do git)
 
