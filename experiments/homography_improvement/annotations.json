@@ -1,0 +1,41 @@
+{
+  "indoor": {
+    "depth_m": 14,
+    "width_m": 15,
+    "dimension_note": "Nominal lane width 4.9 m / free-throw depth 5.8 m. Gym not surveyed; 14 m display extent assumed. Floor-line pixel alignment is the primary check.",
+    "calibration_source": "median of 20 frames from Jogo11 5m30s clip",
+    "training": [
+      {"name": "free_throw_near_lane_corner", "image_px": [236, 237], "court_m": [9.95, 5.8]},
+      {"name": "free_throw_far_lane_corner", "image_px": [368, 194], "court_m": [5.05, 5.8]},
+      {"name": "baseline_far_lane_corner", "image_px": [595, 240], "court_m": [5.05, 0]},
+      {"name": "baseline_near_lane_corner", "image_px": [507, 329], "court_m": [9.95, 0]}
+    ],
+    "validation_lines": [
+      {"name": "far_sideline", "axis": 0, "value": 0, "image_px": [[400, 161], [470, 171], [545, 182], [630, 194]]},
+      {"name": "baseline", "axis": 1, "value": 0, "image_px": [[620, 211], [573, 263], [537, 299]]}
+    ],
+    "validation_arcs": [
+      {"name": "no_charge_arc", "center_m": [7.5, 1.575], "radius_m": 1.25, "image_px": [[425, 252], [432, 263], [445, 273], [460, 278], [500, 241]]}
+    ]
+  },
+  "outdoor": {
+    "depth_m": 11,
+    "width_m": 15,
+    "dimension_note": "Nominal 15 x 11 m half court. Corners manually annotated on the current IMG_0115 recording, not IMG_0107.",
+    "calibration_source": "median of 20 frames from IMG_0115 first 10s, resized to 1280 x 720",
+    "training": [
+      {"name": "baseline_left", "image_px": [285, 415], "court_m": [0, 0]},
+      {"name": "baseline_right", "image_px": [867, 389], "court_m": [15, 0]},
+      {"name": "clearing_right", "image_px": [1237, 573], "court_m": [15, 11]},
+      {"name": "clearing_left", "image_px": [30, 658], "court_m": [0, 11]}
+    ],
+    "validation_lines": [
+      {"name": "free_throw", "axis": 1, "value": 5.8, "image_px": [[520, 479], [570, 476], [720, 469], [759, 467]]},
+      {"name": "left_lane", "axis": 0, "value": 5.05, "image_px": [[502, 422], [501, 440], [499, 460]]},
+      {"name": "right_lane", "axis": 0, "value": 9.95, "image_px": [[698, 417], [723, 436], [748, 455]]}
+    ],
+    "validation_arcs": [
+      {"name": "two_point_arc", "center_m": [7.5, 1.575], "radius_m": 6.75, "image_px": [[301, 442], [334, 478], [400, 507], [590, 526], [810, 500], [895, 461], [916, 434]]}
+    ]
+  }
+}
