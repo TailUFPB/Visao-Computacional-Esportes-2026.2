@@ -18,11 +18,18 @@ avaliação mede o acerto no tempo.
 Teclas:
     a  arremesso (2x)     n  não arremesso      u  incerto
     espaço  pausa         , .  frame anterior/seguinte (pausado)
-    r  recomeça o clipe   b  volta ao clipe anterior       q  sai (tudo já está salvo)
+    z  desfaz o último rótulo (repetível) e volta àquele clipe
+    r  recomeça o clipe   b  volta ao clipe anterior       p  pula (mantém o rótulo atual)
+    q  sai (tudo já está salvo)
+
+Cada rótulo é impresso no terminal com o id do clipe; para corrigir um
+depois de fechar a ferramenta, use --clip <id>.
 
 Uso:
     uv run python scripts/annotate_shot_clips.py --annotator maria
     uv run python scripts/annotate_shot_clips.py --annotator maria --game LPB1_Jogo11 --speed 0.5
+    uv run python scripts/annotate_shot_clips.py --annotator maria --game LPB1_Jogo1 --label shot   # revisa os arremessos
+    uv run python scripts/annotate_shot_clips.py --annotator maria --clip LPB1_Jogo1:107:648        # revisa um clipe
 """
 
 from __future__ import annotations
@@ -44,6 +51,7 @@ from src.actions.shot_dataset import (
     LABEL_PENDING,
     LABEL_SHOT,
     LABEL_UNSURE,
+    VALID_LABELS,
     Clip,
     GameTracks,
     ShotDatasetLayout,
@@ -69,6 +77,10 @@ def parse_args() -> argparse.Namespace:
                         help="Procura o vídeo por nome aqui, se o caminho gravado no cache não existir.")
     parser.add_argument("--game", default=None, help="Só clipes deste jogo.")
     parser.add_argument("--relabel", action="store_true", help="Inclui clipes já rotulados.")
+    parser.add_argument("--label", choices=(LABEL_SHOT, LABEL_NO_SHOT, LABEL_UNSURE), default=None,
+                        help="Revisa só os clipes com este rótulo (ex.: shot, para conferir os releases).")
+    parser.add_argument("--clip", nargs="+", default=None,
+                        help="Revisa só estes clipes (clip_id, ex.: LPB1_Jogo1:107:648).")
     parser.add_argument("--speed", type=float, default=1.0, help="0.5 = câmera lenta.")
     parser.add_argument("--show-score", action="store_true")
     return parser.parse_args()
@@ -84,7 +96,7 @@ class ClipRenderer:
         }
         self._by_frame = tracks.indices_by_frame()
 
-    def render(self, frame: np.ndarray, clip: Clip, frame_id: int, header: str) -> np.ndarray:
+    def render(self, frame: np.ndarray, clip: Clip, frame_id: int, header: str, footer: str = "") -> np.ndarray:
         canvas = frame.copy()
         for i in self._by_frame.get(frame_id, []):
             if int(self.tracks.track_ids[i]) != clip.track_id:
@@ -111,8 +123,9 @@ class ClipRenderer:
 
         if abs(frame_id - clip.center_frame) <= 2:
             cv2.rectangle(out, (0, 0), (out.shape[1] - 1, out.shape[0] - 1), CENTER_COLOR, 8)
-        cv2.rectangle(out, (0, 0), (out.shape[1], 34), (0, 0, 0), -1)
-        cv2.putText(out, header, (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255, 255, 255), 1)
+        _text_bar(out, header, top=True)
+        if footer:
+            _text_bar(out, footer, top=False)
         return out
 
     @staticmethod
@@ -136,6 +149,27 @@ class ClipRenderer:
             pa, pb = kpts[a, :2], kpts[b, :2]
             if np.isfinite(pa).all() and np.isfinite(pb).all():
                 cv2.line(image, tuple(pa.astype(int)), tuple(pb.astype(int)), TARGET_COLOR, 1)
+
+
+def _text_bar(image: np.ndarray, text: str, top: bool) -> None:
+    y0 = 0 if top else image.shape[0] - 34
+    cv2.rectangle(image, (0, y0), (image.shape[1], y0 + 34), (0, 0, 0), -1)
+    cv2.putText(image, text, (10, y0 + 24), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255, 255, 255), 1)
+
+
+def _snapshot(clip: Clip) -> Dict[str, object]:
+    """Campos que a anotação altera — o suficiente para desfazer."""
+    return {f: getattr(clip, f) for f in ("label", "center_frame", "annotator", "labeled_at")}
+
+
+def _end_screen(window: str, n: int, footer: str) -> int:
+    """Tela de fim da fila: mantém a janela aberta para ainda dar para desfazer."""
+    screen = np.zeros((360, 1000, 3), dtype=np.uint8)
+    _text_bar(screen, f"Fim: {n} clipes na fila.  [z] desfaz o ultimo  [b] volta  [q] sai", top=True)
+    if footer:
+        _text_bar(screen, footer, top=False)
+    cv2.imshow(window, screen)
+    return cv2.waitKey(0) & 0xFF
 
 
 def read_frames(video_path: Path, start: int, end: int) -> List[Tuple[int, np.ndarray]]:
@@ -164,10 +198,18 @@ def main() -> int:
     args = parse_args()
     layout = ShotDatasetLayout(args.dataset_dir)
     clips = load_clips(layout.clips_csv)
-    queue = [
-        c for c in clips
-        if (args.relabel or c.label == LABEL_PENDING) and (args.game is None or c.game_id == args.game)
-    ]
+    if args.clip:
+        unknown = set(args.clip) - {c.clip_id for c in clips}
+        if unknown:
+            print(f"ERROR: clipes não encontrados: {sorted(unknown)}", file=sys.stderr)
+            return 1
+        queue = [c for c in clips if c.clip_id in args.clip]
+    else:
+        wanted = {args.label} if args.label else ({LABEL_PENDING} if not args.relabel else VALID_LABELS)
+        queue = [
+            c for c in clips
+            if c.label in wanted and (args.game is None or c.game_id == args.game)
+        ]
     if not queue:
         print("[*] Nada para anotar.")
         return 0
@@ -177,8 +219,35 @@ def main() -> int:
     window = "anotacao de arremessos"
     cv2.namedWindow(window, cv2.WINDOW_NORMAL)
 
+    history: List[Tuple[int, Clip, Dict[str, object]]] = []  # (posição, clipe, estado anterior)
+
+    def footer() -> str:
+        if not history:
+            return ""
+        last = history[-1][1]
+        return f"ultimo: {last.clip_id} = {last.label}   ([z] desfaz)"
+
+    def undo() -> int:
+        """Restaura o último clipe rotulado e devolve a posição dele na fila."""
+        undo_pos, undo_clip, before = history.pop()
+        for field, value in before.items():
+            setattr(undo_clip, field, value)
+        save_clips(layout.clips_csv, clips)
+        print(f"    desfeito: {undo_clip.clip_id} volta a '{undo_clip.label or 'pendente'}'")
+        return undo_pos
+
     pos = 0
-    while 0 <= pos < len(queue):
+    while pos >= 0:
+        if pos >= len(queue):
+            key = _end_screen(window, len(queue), footer())
+            if key == ord("z") and history:
+                pos = undo()
+            elif key == ord("b"):
+                pos = len(queue) - 1
+            elif key == ord("q"):
+                break
+            continue
+
         clip = queue[pos]
         if clip.game_id not in games:
             tracks = GameTracks.load(layout.tracks_path(clip.game_id))
@@ -192,30 +261,37 @@ def main() -> int:
 
         extra = f" | regra {clip.rule_score:.2f} ({clip.source})" if args.show_score else ""
         current = f" | atual: {clip.label}" if clip.label else ""
-        header = (f"{pos + 1}/{len(queue)} {clip.game_id} track {clip.track_id}{current}{extra}"
-                  "  [a]rremesso [n]ao [u]ncerto  espaco , . r b q")
+        header = (f"{pos + 1}/{len(queue)} {clip.clip_id}{current}{extra}"
+                  "  [a]rremesso [n]ao [u]ncerto [p]ula [z]desfaz  espaco , . r b q")
         delay = max(1, int(1000 / (tracks.fps * args.speed)))
 
         i, paused, marking_release, action = 0, False, False, None
         while action is None:
             frame_id, frame = frames[i]
             title = RELEASE_HINT if marking_release else header
-            cv2.imshow(window, renderer.render(frame, clip, frame_id, title))
+            cv2.imshow(window, renderer.render(frame, clip, frame_id, title, footer()))
             key = cv2.waitKey(0 if paused else delay) & 0xFF
             if key == ord("a") and not marking_release:
                 paused, marking_release = True, True
             elif key in KEY_LABELS:
+                history.append((pos, clip, _snapshot(clip)))
                 if KEY_LABELS[key] == LABEL_SHOT:
                     clip.center_frame = frame_id
                 clip.label = KEY_LABELS[key]
                 clip.annotator = args.annotator
                 clip.labeled_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
                 save_clips(layout.clips_csv, clips)
+                print(f"[{pos + 1}/{len(queue)}] {clip.clip_id} -> {clip.label}")
                 action = "next"
+            elif key == ord("z") and history:
+                pos = undo()
+                action = "goto"
             elif key == ord("q"):
                 action = "quit"
             elif key == ord("b"):
                 action = "back"
+            elif key == ord("p") and not marking_release:
+                action = "next"
             elif key == ord(" ") and not marking_release:
                 paused = not paused
             elif key == ord("r"):
@@ -229,8 +305,10 @@ def main() -> int:
 
         if action == "quit":
             break
-        pos = pos - 1 if action == "back" else pos + 1
-        pos = max(pos, 0)
+        if action == "back":
+            pos = max(pos - 1, 0)
+        elif action == "next":
+            pos += 1
 
     cv2.destroyAllWindows()
     done = sum(c.label != LABEL_PENDING for c in clips)

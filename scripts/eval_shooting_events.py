@@ -14,6 +14,7 @@ Uso:
     uv run python scripts/eval_shooting_events.py
     uv run python scripts/eval_shooting_events.py --sweep
     uv run python scripts/eval_shooting_events.py --export-unlabeled
+    uv run python scripts/eval_shooting_events.py --games LPB1_Jogo11   # só um jogo de validação
 """
 
 from __future__ import annotations
@@ -59,6 +60,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--dataset-dir", type=Path, default=ShotDatasetLayout().root)
     parser.add_argument("--model", type=Path, default=Path(DEFAULT_SHOOTING_MODEL_PATH))
     parser.add_argument("--split", choices=("val", "train"), default="val")
+    parser.add_argument("--games", nargs="+", default=None,
+                        help="Avalia só estes jogos do split (ex.: os que já estão anotados).")
     parser.add_argument("--tolerance", type=float, default=1.0, help="Segundos.")
     parser.add_argument("--min-crop-height", type=int, default=64)
     parser.add_argument("--sweep", action="store_true", help="Tabela precision/recall por limiar.")
@@ -94,6 +97,12 @@ def main() -> int:
     layout = ShotDatasetLayout(args.dataset_dir)
     split = GameSplit.load(layout.splits_json)
     games = split.val if args.split == "val" else split.train
+    if args.games:
+        outside = set(args.games) - set(games)
+        if outside:
+            print(f"ERROR: jogos fora do split {args.split}: {sorted(outside)}", file=sys.stderr)
+            return 1
+        games = sorted(args.games)
     clips = load_clips(layout.clips_csv)
 
     if not args.model.exists():

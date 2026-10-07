@@ -6,6 +6,7 @@ from .clips import (
     LABEL_SHOT,
     LABEL_UNSURE,
     SOURCE_MANUAL,
+    VALID_LABELS,
     Clip,
     MiningConfig,
     load_clips,
@@ -19,7 +20,7 @@ from .replay import ReplayResult, replay_game
 from .tracks import CachedPoseEstimator, GameTracks, TrackRecorderStep
 
 __all__ = [
-    "LABEL_NO_SHOT", "LABEL_PENDING", "LABEL_SHOT", "LABEL_UNSURE", "SOURCE_MANUAL",
+    "LABEL_NO_SHOT", "LABEL_PENDING", "LABEL_SHOT", "LABEL_UNSURE", "SOURCE_MANUAL", "VALID_LABELS",
     "Clip", "MiningConfig", "load_clips", "merge_new_clips", "mine_candidates", "save_clips",
     "EventMetrics", "ShotEvent", "detect_events", "match_events",
     "GameSplit", "ShotDatasetLayout", "dataset_fingerprint", "make_game_split", "write_manifest",
