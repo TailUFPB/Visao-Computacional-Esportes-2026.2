@@ -32,7 +32,6 @@ era do jogo 12. Essa comparação não prova que um método generaliza melhor.
 
 ## Onde ler e mostrar
 
-- [Roteiro de apresentação](issue-20-roteiro-apresentacao.md).
 - [Mensagem para Marco](issue-20-mensagem-marco.md).
 - [Indoor e outdoor](issue-20-melhorias-validacao.md).
 - [Paulista: geometria e câmera](issue-20-paulista-resultados.md).
