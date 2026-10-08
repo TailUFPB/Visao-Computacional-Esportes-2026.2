@@ -196,31 +196,32 @@ uv run python scripts/run_shooting_detection_on_video.py --input videos/x.mp4 --
 Em código: `create_shooting_state_manager()` devolve o `ShootingStateManager`
 pronto para o `ShootingDetectionStep`.
 
-## Resultados (dataset v1, out/2026)
+## Resultados (dataset v2, out/2026)
 
-Treino: LPB1_Jogo1, LPB1_Jogo2, LPB1_Jogo3, LPB3_Jogo1 (71 arremessos).
-Validação: LPB1_Jogo11 e LPB1_Jogo4 (26 arremessos), nunca vistos no
+Treino: LPB1_Jogo1, 2, 3, 13, 15 e LPB3_Jogo1 (90 arremessos).
+Validação: LPB1_Jogo4, 11, 12 e 16 (55 arremessos), nunca vistos no
 treino nem na escolha do limiar. Tolerância de 1 s, mesmo track.
 
 | Método | Ponto de operação | Precisão | Recall | F1 |
 |---|---|---|---|---|
-| Regra (baseline) | 24 / 0,6 / 0,35 | 0,29 | 0,19 (5/26) | 0,23 |
-| Modelo v1 (só candidatos da regra) | 30 / 0,85 / 0,50 | 0,31 | 0,68 (17/25)* | 0,43* |
-| **Modelo v2** (+ rodada de "ensinar com os erros") | 30 / 0,9 / 0,525 | **0,63** | **0,46** (12/26) | **0,53** |
+| Regra (baseline) | 24 / 0,6 / 0,35 | 0,33 | 0,25 (14/55) | 0,29 |
+| Modelo v2 (4 jogos de treino) | 30 / 0,9 / 0,525 | 0,65 | 0,40 (22/55) | 0,49 |
+| **Modelo v3** (6 jogos de treino) | 30 / 0,9 / 0,525 | **0,70** | **0,58** (32/55) | **0,63** |
 
-\* avaliado antes dos 6 rótulos da última rodada (25 arremessos).
-
-- No ponto de operação, **todos os disparos da regra e do v2 estão
+- No ponto de operação, **todos os disparos dos três métodos estão
   rotulados**, então a precisão é exata.
 - O **recall é relativo ao gabarito**: tudo o que alguma fonte encontrou
   (regra, prior do detector, amostras aleatórias e disparos dos modelos) e
   foi conferido à mão. Um arremesso que nenhuma fonte pegou não entra.
-- Na varredura de limiares (`--sweep`), o v2 vence em todos os pontos:
-  com a precisão da regra (~0,3), ele acha 73% dos arremessos, contra 19%.
-- O v2 é o `models/shooting/shot_gbm.joblib` (padrão do pipeline). Os
-  arquivos `_v0`, `_v1` e `_v2` ficam ao lado para comparação.
-- A validação tem só 26 arremessos, de 2 jogos 360p do mesmo torneio.
-  Para um número mais firme, inclua jogos de outros torneios e em 720p.
+- Na varredura de limiares (`--sweep`), o v3 vence em todos os pontos:
+  com a precisão da regra (~0,3), ele acha 76% dos arremessos, contra 25%.
+- Histórico: o v1 (treinado só com candidatos da regra) disparava muito em
+  trechos que nunca tinha visto. A rodada de "ensinar com os erros" (v2) e
+  mais 2 jogos de treino (v3) é que levaram ao resultado acima.
+- O v3 é o `models/shooting/shot_gbm.joblib` (padrão do pipeline). Os
+  arquivos `_v0` a `_v3` ficam ao lado para comparação.
+- Limitação: todos os jogos de validação são 360p do mesmo torneio. Para
+  medir a generalização, inclua jogos de outros torneios e em 720p.
 
 ## Versionamento do dataset (fora do git)
 
