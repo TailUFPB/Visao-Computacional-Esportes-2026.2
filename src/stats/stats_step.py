@@ -3,6 +3,12 @@ import cv2
 import pandas as pd
 import pathlib
 
+from rich import box
+from rich.columns import Columns
+from rich.panel import Panel
+from rich.table import Table
+
+from ..core.console import console
 from ..core.frame_data import FrameData
 from ..core.pipeline_step import PipelineStep
 from .player_heatmap_stats import PlayerHeatmapTracker
@@ -12,7 +18,11 @@ class StatsStep(PipelineStep):
         self,
         tracker: PlayerHeatmapTracker,
         court_length_meters: float = 28.0,
-        output_dir: str = "outputs/stats/"
+        output_dir: str = "outputs/stats/",
+        min_track_seconds: float = 0.0,
+        table_min_seconds: float = 3.0,
+        pixels_per_meter: float = None,
+        court_image: np.ndarray = None,
     ):
         """
         Inicializa o step de estatísticas do jogador.
@@ -21,10 +31,23 @@ class StatsStep(PipelineStep):
             tracker (PlayerHeatmapTracker): O acumulador de estatísticas e heatmaps.
             court_length_meters (float): O comprimento real da quadra em metros (padrão FIBA: 28.0).
             output_dir (str): O diretório onde serão salvos todos os outputs (CSV e heatmaps).
+            pixels_per_meter (float): Escala conhecida do template (ex.: HalfCourtModel.px_per_m).
+                Quando informada, substitui a estimativa via court_length_meters.
+            court_image (np.ndarray): Fundo do shotmap. Se None, usa a quadra 5x5 procedural (300x161).
         """
         self.tracker = tracker
         self.court_length_meters = court_length_meters
         self.output_dir = output_dir
+        self.pixels_per_meter = pixels_per_meter
+        # IDs vistos por menos tempo que isso (detecções soltas, IDs quebrados) ficam fora do relatório
+        self.min_track_seconds = min_track_seconds
+        # Na tabela do terminal só entram IDs com pelo menos esse tempo em quadra (o CSV tem todos)
+        self.table_min_seconds = table_min_seconds
+        self.team_names = {}
+        self.saved_files = []  # (descrição, caminho) de tudo que o finish() gravou
+        # True quando quem chamou lista os arquivos (ex.: main_3x3.py); senão o finish() lista
+        self.defer_file_listing = False
+        self.court_image = court_image
         self.scale_calibrated = False
 
     def process(self, data: FrameData) -> FrameData:
@@ -40,11 +63,16 @@ class StatsStep(PipelineStep):
         if not self.scale_calibrated and getattr(data, "template_points", None) is not None:
             if self.tracker.court_width is None:
                 self.tracker.set_court_dimensions_from_template(data.template_points)
-            max_template_dim = max(self.tracker.court_width, self.tracker.court_length)
-            pixels_per_meter = max_template_dim / self.court_length_meters
+            if self.pixels_per_meter is not None:
+                pixels_per_meter = self.pixels_per_meter
+            else:
+                max_template_dim = max(self.tracker.court_width, self.tracker.court_length)
+                pixels_per_meter = max_template_dim / self.court_length_meters
             self.tracker.set_world_scale(pixels_per_meter)
-            print(f"[StatsStep] Calibrated scale: {pixels_per_meter:.2f} pixels/meter (using length={self.court_length_meters}m)")
             self.scale_calibrated = True
+
+        if getattr(data, "team_names", None):
+            self.team_names = data.team_names
 
         # Atualiza as estatísticas com as detecções do frame, homografia, times e arremessos
         self.tracker.update_from_frame(
@@ -94,118 +122,158 @@ class StatsStep(PipelineStep):
         
         return minimap
 
+    # Cores das linhas da tabela, na mesma ordem do DrawStep (time 0 verde, time 1 laranja)
+    TEAM_STYLES = {0: "green", 1: "dark_orange"}
+
+    def _team_label(self, team_id: int) -> str:
+        if team_id < 0:
+            return "?"
+        return self.team_names.get(team_id, f"Time {team_id + 1}")
+
+    @staticmethod
+    def _save_heatmap(heatmap: np.ndarray, path: pathlib.Path) -> bool:
+        if heatmap.max() <= 0:
+            return False
+        hm_norm = cv2.normalize(heatmap, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+        cv2.imwrite(str(path), cv2.applyColorMap(hm_norm, cv2.COLORMAP_JET))
+        return True
+
     def finish(self):
-        """
-        Método chamado ao final do pipeline. Cospe o relatório e exporta os arquivos.
-        """
-        print("\n" + "=" * 60)
-        print("  RELATÓRIO DE ESTATÍSTICAS DOS JOGADORES")
-        print("=" * 60)
-        
-        df = self.tracker.get_stats_dataframe()
+        """Fim do vídeo: mostra o relatório no terminal e salva CSV, heatmaps e shotmap."""
+        min_frames = int(self.min_track_seconds * self.tracker.fps)
+        df = self.tracker.get_stats_dataframe(min_frames=min_frames)
         if df.empty:
-            print("  [AVISO] Nenhuma estatística foi registrada.")
-            print("=" * 60)
+            console.print("[yellow]![/] Nenhuma estatística foi registrada (confira a calibração da quadra).")
             return
 
-        with pd.option_context(
-            "display.float_format", "{:.2f}".format,
-            "display.max_columns", None,
-            "display.width", 120
-        ):
-            print(df.to_string(index=False))
-        
-        # Cria as pastas de output
+        df.insert(1, "team", [self._team_label(self.tracker.player_teams.get(t, -1)) for t in df["track_id"]])
+        df = df.sort_values("total_distance (m)", ascending=False)
+
+        self._print_report(df)
+        self._save_outputs(df)
+
+    def _print_report(self, df: pd.DataFrame) -> None:
+        shown = df[df["active_time (s)"] >= self.table_min_seconds]
+        hidden = len(df) - len(shown)
+
+        table = Table(
+            title="Estatísticas dos jogadores",
+            title_style="bold",
+            box=box.ROUNDED,
+            header_style="bold cyan",
+            caption=(f"+{hidden} IDs com menos de {self.table_min_seconds:.0f} s em quadra (estão no CSV)"
+                     if hidden else None),
+            caption_style="dim",
+        )
+        table.add_column("ID", justify="right")
+        table.add_column("Time")
+        table.add_column("Distância (m)", justify="right")
+        table.add_column("Vel. média (km/h)", justify="right")
+        table.add_column("Vel. máx (km/h)", justify="right")
+        table.add_column("Área (m²)", justify="right")
+        table.add_column("Em quadra (s)", justify="right")
+        for _, row in shown.iterrows():
+            team_id = self.tracker.player_teams.get(int(row["track_id"]), -1)
+            table.add_row(
+                str(int(row["track_id"])),
+                row["team"],
+                f"{row['total_distance (m)']:.1f}",
+                f"{row['avg_speed (km/h)']:.1f}",
+                f"{row['max_speed (km/h)']:.1f}",
+                f"{row['movement_area (m^2)']:.1f}",
+                f"{row['active_time (s)']:.1f}",
+                style=self.TEAM_STYLES.get(team_id, "white"),
+            )
+        console.print()
+        console.print(table)
+
+        base = shown if not shown.empty else df
+        top_dist = base.iloc[0]
+        top_speed = base.loc[base["max_speed (km/h)"].idxmax()]
+        cards = [
+            Panel(f"[bold]{top_dist['total_distance (m)']:.1f} m[/]\nID {int(top_dist['track_id'])} · {top_dist['team']}",
+                  title="Mais correu", border_style="cyan", padding=(0, 2)),
+            Panel(f"[bold]{top_speed['max_speed (km/h)']:.1f} km/h[/]\nID {int(top_speed['track_id'])} · {top_speed['team']}",
+                  title="Maior velocidade", border_style="magenta", padding=(0, 2)),
+        ]
+        for team_id, name in sorted(self.team_names.items()):
+            total = df.loc[df["team"] == name, "total_distance (m)"].sum()
+            cards.append(Panel(f"[bold]{total:.1f} m[/]\ncorridos pelo time", title=name,
+                               border_style=self.TEAM_STYLES.get(team_id, "white"), padding=(0, 2)))
+        shots = len(self.tracker.recorded_shots)
+        cards.append(Panel(f"[bold]{shots}[/]\ndetectados", title="Arremessos", border_style="yellow", padding=(0, 2)))
+        console.print(Columns(cards))
+
+    def _save_outputs(self, df: pd.DataFrame) -> None:
         base_path = pathlib.Path(self.output_dir)
         players_path = base_path / "players"
         teams_path = base_path / "teams"
-        
         try:
-            base_path.mkdir(parents=True, exist_ok=True)
-            players_path.mkdir(parents=True, exist_ok=True)
-            teams_path.mkdir(parents=True, exist_ok=True)
+            for path in (base_path, players_path, teams_path):
+                path.mkdir(parents=True, exist_ok=True)
         except Exception as e:
-            print(f"  [ERRO] Não foi possível criar os diretórios de output: {e}")
-            print("=" * 60)
+            console.print(f"[red]✘[/] Não foi possível criar as pastas de saída: {e}")
             return
 
-        # Salva o arquivo CSV de sumário
         csv_path = base_path / "stats_summary.csv"
         try:
             df.to_csv(csv_path, index=False)
-            print(f"\n  CSV de sumário salvo com sucesso → {csv_path}")
+            self.saved_files.append(("Tabela de estatísticas (CSV)", csv_path))
         except Exception as e:
-            print(f"  [ERRO] Não foi possível salvar o CSV: {e}")
+            console.print(f"[red]✘[/] Não foi possível salvar o CSV: {e}")
 
-        # Salva o heatmap geral
         try:
-            hm_whole = self.tracker.get_player_heatmap(blur_sigma=2.0)
-            if hm_whole.max() > 0:
-                hm_norm = cv2.normalize(hm_whole, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-                hm_color = cv2.applyColorMap(hm_norm, cv2.COLORMAP_JET)
-                path_whole = base_path / "heatmap_whole.png"
-                cv2.imwrite(str(path_whole), hm_color)
-                print(f"  Heatmap geral salvo → {path_whole}")
+            path_whole = base_path / "heatmap_whole.png"
+            if self._save_heatmap(self.tracker.get_player_heatmap(blur_sigma=2.0), path_whole):
+                self.saved_files.append(("Mapa de calor geral", path_whole))
         except Exception as e:
-            print(f"  [AVISO] Não foi possível salvar o heatmap geral: {e}")
+            console.print(f"[yellow]![/] Não foi possível salvar o heatmap geral: {e}")
 
-        # Salva os heatmaps por time
         saved_teams = 0
-        unique_teams = set(self.tracker.player_teams.values())
-        for team_id in unique_teams:
+        for team_id in set(self.tracker.player_teams.values()):
             if team_id < 0:
                 continue
             try:
                 hm_team = self.tracker.get_team_heatmap(team_id=team_id, blur_sigma=2.0)
-                if hm_team.max() > 0:
-                    hm_norm = cv2.normalize(hm_team, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-                    hm_color = cv2.applyColorMap(hm_norm, cv2.COLORMAP_JET)
-                    path_team = teams_path / f"heatmap_team_{team_id}.png"
-                    cv2.imwrite(str(path_team), hm_color)
+                if self._save_heatmap(hm_team, teams_path / f"heatmap_team_{team_id}.png"):
                     saved_teams += 1
             except Exception as e:
-                pass
-        if saved_teams > 0:
-            print(f"  Heatmaps de times salvos ({saved_teams} times) → {teams_path}/")
+                console.print(f"[yellow]![/] Heatmap do time {team_id} falhou: {e}")
+        if saved_teams:
+            self.saved_files.append((f"Mapas de calor por time ({saved_teams})", teams_path))
 
-        # Salva os heatmaps por jogador
         saved_players = 0
-        for track_id, positions in self.tracker.player_positions.items():
-            if not positions:
-                continue
+        for track_id in df["track_id"]:
             try:
-                hm_player = self.tracker.get_player_heatmap(track_id=track_id, blur_sigma=2.0)
-                if hm_player.max() > 0:
-                    hm_norm = cv2.normalize(hm_player, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-                    hm_color = cv2.applyColorMap(hm_norm, cv2.COLORMAP_JET)
-                    path_player = players_path / f"heatmap_player_{track_id}.png"
-                    cv2.imwrite(str(path_player), hm_color)
+                hm_player = self.tracker.get_player_heatmap(track_id=int(track_id), blur_sigma=2.0)
+                if self._save_heatmap(hm_player, players_path / f"heatmap_player_{int(track_id)}.png"):
                     saved_players += 1
             except Exception as e:
-                pass
-        if saved_players > 0:
-            print(f"  Heatmaps individuais salvos ({saved_players} jogadores) → {players_path}/")
+                console.print(f"[yellow]![/] Heatmap do ID {track_id} falhou: {e}")
+        if saved_players:
+            self.saved_files.append((f"Mapas de calor por jogador ({saved_players})", players_path))
 
-        # Salva o mapa de arremessos (shotmap)
         try:
-            shotmap = self._draw_court_template()
+            shotmap = self.court_image.copy() if self.court_image is not None else self._draw_court_template()
+            map_h, map_w = shotmap.shape[:2]
             for _, _, x_world, y_world in self.tracker.recorded_shots:
                 xi, yi = int(x_world), int(y_world)
-                if 0 <= xi < 300 and 0 <= yi < 161:
+                if 0 <= xi < map_w and 0 <= yi < map_h:
                     length = 4
-                    # Desenha borda preta para contraste
+                    # Borda preta para contraste + cruz vermelha (arremesso)
                     cv2.line(shotmap, (xi - length, yi - length), (xi + length, yi + length), (0, 0, 0), 3)
                     cv2.line(shotmap, (xi - length, yi + length), (xi + length, yi - length), (0, 0, 0), 3)
-                    # Desenha cruz vermelha (shot marker)
                     cv2.line(shotmap, (xi - length, yi - length), (xi + length, yi + length), (0, 0, 255), 1)
                     cv2.line(shotmap, (xi - length, yi + length), (xi + length, yi - length), (0, 0, 255), 1)
-            
-            # Redimensiona para maior nitidez (900x483)
-            shotmap_resized = cv2.resize(shotmap, (900, 483), interpolation=cv2.INTER_CUBIC)
+
+            # Redimensiona 3x para maior nitidez
+            shotmap_resized = cv2.resize(shotmap, (map_w * 3, map_h * 3), interpolation=cv2.INTER_CUBIC)
             shotmap_path = base_path / "shotmap.png"
             cv2.imwrite(str(shotmap_path), shotmap_resized)
-            print(f"  Shotmap salvo com sucesso → {shotmap_path}")
+            self.saved_files.append(("Mapa de arremessos", shotmap_path))
         except Exception as e:
-            print(f"  [AVISO] Não foi possível gerar/salvar o shotmap: {e}")
-        
-        print("=" * 60)
+            console.print(f"[yellow]![/] Não foi possível gerar o shotmap: {e}")
+
+        if not self.defer_file_listing:
+            for label, path in self.saved_files:
+                console.print(f"   [dim]{label}:[/] {path}")

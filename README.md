@@ -118,6 +118,47 @@ Rodar sem limite de frames (processa o vídeo completo):
 uv run python scripts/test_stats.py --video videos/nome_do_video.mp4
 ```
 
+### Pipeline 3x3 (câmera fixa)
+
+No 3x3 a câmera não se mexe, então a homografia é calibrada **uma vez por
+vídeo**, com pontos marcados à mão, em vez de detectar a quadra em todo
+frame. O detector de quadra do 5x5 foi treinado com vistas laterais da
+quadra inteira e confunde as metades na vista diagonal.
+
+1. Calibrar: indique onde a quadra está num frame do vídeo. Escolha no
+   minimapa um **ponto** (cruzamento de linhas), uma **linha** ou um **arco**
+   e clique onde ele aparece no vídeo. Para linhas e arcos, dê 2 a 4 cliques
+   em qualquer lugar ao longo deles. Isso resolve o caso de cantos cortados
+   pelo ângulo da câmera. As linhas da quadra aparecem em amarelo por cima
+   do vídeo, ao vivo, e o elemento em vermelho é o mais suspeito.
+   ```bash
+   uv run python scripts/calibrate_3x3_court.py --video videos/jogo.mp4
+   ```
+   Isso gera `assets/calibration/jogo.json` e `assets/calibration/jogo.png`.
+   Mire num erro médio abaixo de ~0,3 m. Se as linhas amarelas não
+   coincidirem com as da quadra, refaça a calibração.
+2. Rodar o pipeline. Para testar, use um trecho curto (300 frames = 10 s):
+   ```bash
+   uv run python main_3x3.py --video videos/jogo.mp4 --calibration assets/calibration/jogo.json \
+       --team-names "IFPB,BSL" --start-frame 3000 --max-frames 300
+   ```
+   Tire `--start-frame`/`--max-frames` para processar o jogo inteiro (~6 frames/s numa RTX 4050).
+
+   Os times são separados pelas cores do próprio jogo, sem treino: antes de
+   processar, o pipeline amostra 40 frames, pega os jogadores em quadra e os
+   agrupa em "mais claro" e "mais escuro". Em `--team-names`, informe o time
+   de uniforme claro primeiro. Confira o agrupamento em
+   `outputs/<video>/stats/teams_check.png`.
+
+   Só entra na análise quem está a até 11 m da linha de fundo (a profundidade
+   oficial da quadra 3x3), mais uma margem de 0,5 m. Isso deixa de fora quem está
+   sentado no círculo central ou aquecendo na outra metade. Ajuste com
+   `--play-depth` e `--court-margin`.
+
+O modelo da meia quadra (em metros) fica em `assets/court_3x3_half.json`. O
+`CourtFilterStep` descarta pessoas cujo pé cai fora da quadra: aquecimento na
+outra metade, banco e torcida.
+
 ## Preparação de vídeo (corte de partidas e remoção de tempo morto)
 
 Isso é feito num repositório separado, não neste:

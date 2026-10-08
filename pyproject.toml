@@ -11,6 +11,7 @@ dependencies = [
     "Pillow==11.3.0",
     "scikit-learn==1.7.2",
     "torch==2.8.0",
+    "torchvision==0.23.0",
     "transformers==4.56.1",
     "umap-learn==0.5.9.post2",
     "rfdetr==1.5.2",
@@ -22,4 +23,18 @@ dependencies = [
     "inference-sdk>=0.9.0",
     "supervision>=0.21.0",
     "scipy>=1.13.0",
+    "trackers==2.4.0",
+    "open_clip_torch==3.3.0",
+    "rich>=13.0.0",
+    "python-dotenv>=1.0.0",
 ]
+
+# PyTorch com CUDA 12.8 (GPU NVIDIA) no Windows/Linux; no macOS vem do PyPI (CPU/MPS)
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128", marker = "sys_platform != 'darwin'" }]
+torchvision = [{ index = "pytorch-cu128", marker = "sys_platform != 'darwin'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
