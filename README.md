@@ -155,6 +155,16 @@ quadra inteira e confunde as metades na vista diagonal.
    sentado no círculo central ou aquecendo na outra metade. Ajuste com
    `--play-depth` e `--court-margin`.
 
+   Se a arbitragem estiver sendo lida como jogador (uniforme de cor viva, por
+   exemplo) e os times saírem misturados no `teams_check.png`, rode com
+   `--color-groups 3`: os dois maiores grupos de cor viram os times e o
+   terceiro fica sem time.
+
+Para trazer um vídeo de outra liga (download, corte, calibração, execução e
+avaliação contra anotação no CVAT), siga o
+[guia de vídeo externo](docs/guia-video-externo.md). O teste feito com o
+Campeonato Paulista 3x3 está em [docs/outras-ligas-dupla3](docs/outras-ligas-dupla3/README.md).
+
 O modelo da meia quadra (em metros) fica em `assets/court_3x3_half.json`. O
 `CourtFilterStep` descarta pessoas cujo pé cai fora da quadra: aquecimento na
 outra metade, banco e torcida.
