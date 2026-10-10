@@ -48,6 +48,9 @@ def parse_args():
     parser.add_argument("--segmenter", default="models/seg/yolo26m-seg.pt")
     parser.add_argument("--teams", choices=["color", "fashionclip"], default="color",
                         help="color: agrupa as cores do próprio jogo (sem treino); fashionclip: modelo treinado")
+    parser.add_argument("--color-groups", type=int, default=2,
+                        help="Grupos de cor em --teams color. Use 3 quando a arbitragem é detectada como "
+                             "jogador: os 2 maiores grupos viram os times e o resto fica sem time")
     parser.add_argument("--team-names", default="Time claro,Time escuro",
                         help="Nomes dos times, na ordem: uniforme mais claro, mais escuro")
     parser.add_argument("--fashionclip", default="fashionclip_trained/best_model")
@@ -197,7 +200,7 @@ def main():
 
     # ------------------------------------------------------------------- times
     if args.teams == "color":
-        classifier = TeamClassifierColor()
+        classifier = TeamClassifierColor(n_groups=args.color_groups)
         with step("Separando os times pelas cores dos uniformes", spinner=False):
             counts = CourtTeamCalibrator(
                 detector=detector,

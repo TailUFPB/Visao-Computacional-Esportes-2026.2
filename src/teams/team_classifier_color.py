@@ -18,6 +18,11 @@ class TeamClassifierColor(BaseTeamClassifier):
     por jogo com recortes do próprio vídeo (ver CourtTeamCalibrator).
 
     Após o fit, o time 0 é sempre o uniforme mais claro e o time 1 o mais escuro.
+
+    Com `n_groups` > 2, as cores são agrupadas em `n_groups` e só os dois
+    grupos com mais recortes viram times; os demais recebem -1 (sem time).
+    Serve para quando a arbitragem é detectada como jogador: com 2 grupos, a
+    cor do árbitro ocupa um deles e os dois times acabam misturados no outro.
     """
 
     def __init__(
@@ -27,8 +32,12 @@ class TeamClassifierColor(BaseTeamClassifier):
         b_bins: int = 4,
         torso_band: Tuple[float, float] = (0.15, 0.55),
         random_state: int = 42,
+        n_groups: int = 2,
     ):
-        self.n_clusters = 2
+        if n_groups < 2:
+            raise ValueError("n_groups precisa ser pelo menos 2.")
+        self.n_clusters = 2  # times
+        self.n_groups = n_groups  # grupos de cor (times + arbitragem etc.)
         self.l_bins, self.a_bins, self.b_bins = l_bins, a_bins, b_bins
         self.torso_band = torso_band
         self.random_state = random_state
@@ -63,23 +72,25 @@ class TeamClassifierColor(BaseTeamClassifier):
         return np.array(features, dtype=np.float32)
 
     def fit(self, crops: List[np.ndarray]) -> None:
-        if len(crops) < self.n_clusters:
+        if len(crops) < self.n_groups:
             raise ValueError("Número de recortes insuficiente para separar os times.")
         features = self._extract_features(crops)
-        self.kmeans = KMeans(n_clusters=self.n_clusters, random_state=self.random_state, n_init=10)
+        self.kmeans = KMeans(n_clusters=self.n_groups, random_state=self.random_state, n_init=10)
         labels = self.kmeans.fit_predict(features)
 
-        # Ordena os clusters pelo brilho médio do tronco: time 0 = claro, time 1 = escuro
+        # Os dois grupos com mais recortes são os times; o resto fica sem time
+        team_clusters = np.argsort(np.bincount(labels, minlength=self.n_groups))[::-1][:self.n_clusters]
+
+        # Ordena os times pelo brilho médio do tronco: time 0 = claro, time 1 = escuro
         brightness = []
-        for cluster in range(self.n_clusters):
+        for cluster in team_clusters:
             values = [
                 cv2.cvtColor(self._torso_pixels(c).reshape(-1, 1, 3), cv2.COLOR_BGR2LAB)[:, 0, 0].mean()
                 for c, lab in zip(crops, labels) if lab == cluster and len(self._torso_pixels(c))
             ]
             brightness.append(np.mean(values) if values else 0.0)
-        order = np.argsort(brightness)[::-1]
-        self._cluster_to_team = np.empty(self.n_clusters, dtype=np.int32)
-        self._cluster_to_team[order] = np.arange(self.n_clusters)
+        self._cluster_to_team = np.full(self.n_groups, -1, dtype=np.int32)
+        self._cluster_to_team[team_clusters[np.argsort(brightness)[::-1]]] = np.arange(self.n_clusters)
 
     def predict_with_confidence(self, crops: List[np.ndarray]) -> Tuple[np.ndarray, np.ndarray]:
         if self.kmeans is None:

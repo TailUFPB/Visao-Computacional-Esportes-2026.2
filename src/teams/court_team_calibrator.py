@@ -90,11 +90,14 @@ class CourtTeamCalibrator:
     def _save_preview(crops, teams, n_teams: int, path: str, per_team: int = 16, size=(48, 96)) -> None:
         """Salva um mosaico com exemplos de cada time para conferência visual."""
         rows = []
-        for team in range(n_teams):
+        # -1 = recortes que o classificador deixou sem time (ex.: arbitragem); só aparece se houver
+        shown = list(range(n_teams)) + ([-1] if np.any(teams == -1) else [])
+        for team in shown:
             examples = [cv2.resize(c, size) for c, t in zip(crops, teams) if t == team][:per_team]
             examples += [np.zeros((size[1], size[0], 3), np.uint8)] * (per_team - len(examples))
             row = np.hstack(examples)
-            cv2.putText(row, f"Time {team + 1} ({int(np.sum(teams == team))})", (4, 14),
+            label = f"Time {team + 1}" if team >= 0 else "Sem time"
+            cv2.putText(row, f"{label} ({int(np.sum(teams == team))})", (4, 14),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 255), 1, cv2.LINE_AA)
             rows.append(row)
         Path(path).parent.mkdir(parents=True, exist_ok=True)
