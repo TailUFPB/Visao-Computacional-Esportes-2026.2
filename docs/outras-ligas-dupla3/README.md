@@ -52,7 +52,8 @@ numa partida que terminou 18 x 6.
 
 60 ou 61 frames por partida, espaçados pelo vídeo limpo, anotados no CVAT por
 correção das caixas previstas (`scripts/export_cvat_preannotations.py`) e
-avaliados com `scripts/evaluate_against_cvat.py` (IoU 0,5).
+avaliados com `scripts/evaluate_against_cvat.py` (IoU 0,5). As anotações estão em
+[`anotacoes/`](anotacoes/README.md).
 
 | | LPB Jogo8 | Paulista Etapa 2 | Paulista Etapa Final |
 |---|---|---|---|
