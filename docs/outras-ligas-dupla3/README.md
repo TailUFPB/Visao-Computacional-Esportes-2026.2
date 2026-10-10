@@ -17,8 +17,9 @@ de ser o gargalo: as partidas foram calibradas em poucos minutos, com erro na
 mesma faixa da LPB. Detecção de pessoas (93–95% de recall) e acerto de time
 (cerca de 80%) também ficam no mesmo nível nas três partidas. O ponto fraco é
 a **classe árbitro**, que depende do uniforme e, na Etapa Final, derruba a
-**separação de times** se não for tratada (`--color-groups 3`). Fragmentação
-de IDs e excesso de arremessos aparecem igualmente na LPB.
+**separação de times** se não for tratada (`--color-groups 3`). O excesso
+de arremessos aparece igualmente na LPB, e a contagem alta de IDs vem
+principalmente das emendas do vídeo limpo.
 
 | | LPB Jogo8 | Paulista Etapa 2 | Paulista Etapa Final |
 |---|---|---|---|
@@ -37,13 +38,20 @@ Estes números já incluem a correção dos ids de classe do detector (ver
 "Correção de classes", abaixo). Antes dela, os IDs eram quase o dobro (427,
 416 e 532), porque cada número de camisa virava um "jogador" rastreado.
 
-A fragmentação de IDs é da mesma ordem na LPB e no Paulista: é um problema do
-pipeline, não dos vídeos de outras ligas. Num jogo 3x3 há 6 jogadores em
-quadra; centenas de IDs com 3 s ou mais mostram que o rastreador perde e
-recria as pessoas o tempo todo, e nenhuma estatística por jogador (distância,
-mapa de calor individual) é confiável nesse estado. Parte é esperada, porque
-o vídeo limpo é a junção de 25 pedaços (Etapa 2) e 33 pedaços (Final) e cada
-emenda quebra as trilhas, mas isso explica dezenas de IDs, não centenas.
+A contagem de IDs é da mesma ordem na LPB e no Paulista, mas a maior parte
+dela vem dos cortes, não do rastreador. O vídeo limpo é a junção de 25
+pedaços na Etapa 2 (mediana de 18 s) e 33 na Final (mediana de 6 s), e a cada
+emenda as pessoas reaparecem em outro lugar e ganham ID novo. Com 7 a 8
+pessoas em quadra (6 jogadores e 1 ou 2 árbitros), um rastreio perfeito
+dentro de cada pedaço já daria de 175 a 200 IDs na Etapa 2 e de 231 a 264 na
+Final. O medido, 216 e 311, fica de 10% a 35% acima disso.
+
+Ou seja, dentro de um trecho contínuo o rastreador perde relativamente pouco.
+O que impede estatísticas por jogador é outra coisa: nada liga a mesma pessoa
+de um pedaço ao seguinte. E a contagem de IDs não mostra trocas de identidade
+entre duas pessoas, que não foram medidas. A trilha mais longa da Etapa 2
+(85 s) é maior que o maior pedaço contínuo (62 s), sinal de que um ID
+atravessou uma emenda e pode ter passado de uma pessoa para outra.
 
 A contagem de arremessos também não é plausível: 133 em 9 minutos na Etapa 2,
 numa partida que terminou 18 x 6.
@@ -292,8 +300,9 @@ Outros problemas:
 
 ## O que precisa de ajuste
 
-1. Reduzir a fragmentação de IDs do rastreamento, que hoje invalida as
-   estatísticas por jogador.
+1. Manter a identidade de cada jogador ao longo do jogo: reiniciar o
+   rastreador a cada emenda do vídeo limpo e religar as pessoas entre os
+   trechos. Hoje isso invalida as estatísticas por jogador.
 2. Melhorar a classe `referee` do detector. O `--color-groups 3` contorna o
    problema na separação de times, mas o árbitro continua contando como
    pessoa em quadra e entrando no minimapa.
