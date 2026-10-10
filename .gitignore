@@ -17,3 +17,6 @@ teste/
 
 # Calibração: o JSON é pequeno e versionado; a imagem de conferência não
 assets/calibration/*.png
+
+# Conferência de calibração: mesma regra, a imagem não é versionada
+assets/calibration/conferencia/*.png
