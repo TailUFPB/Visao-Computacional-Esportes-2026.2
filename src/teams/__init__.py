@@ -7,6 +7,7 @@ from .team_classifier_clip import TeamClassifierCLIP
 from .team_classifier_fashion_clip import TeamClassifierFashionCLIP
 from .game_context_calibrator import GameContextCalibrator
 from .team_vote_manager import TeamVoteManager
+from .roster_limit_step import RosterLimitStep
 
 __all__ = [
     "TeamAssignmentStep",
@@ -17,5 +18,6 @@ __all__ = [
     "TeamClassifierFashionCLIP",
     "GameContextCalibrator",
     "TeamVoteManager",
+    "RosterLimitStep",
     "TeamClassifierCLIP",
 ]

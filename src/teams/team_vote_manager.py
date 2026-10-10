@@ -9,6 +9,14 @@ class TeamVoteManager:
     def get_last_known_team(self, track_id: int) -> int:
         return self._team_by_track_id.get(track_id, -1)
 
+    def get_team_vote_share(self, track_id: int) -> float:
+        """Fração dos votos acumulados que foi para o time atual do track (0 = sem histórico)."""
+        votes = self._track_team_votes.get(track_id)
+        if not votes:
+            return 0.0
+        total = sum(votes.values())
+        return max(votes.values()) / total if total > 0 else 0.0
+
     def register_vote_and_get_winner(self, track_id: int, predicted_team_id: int, confidence: float) -> int:
         # Se não houver ID (ex: perda temporária do tracker), confie na predição atual
         if track_id < 0:
