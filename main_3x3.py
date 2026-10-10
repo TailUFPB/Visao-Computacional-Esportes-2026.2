@@ -54,6 +54,9 @@ def parse_args():
     parser.add_argument("--start-frame", type=int, default=0, help="Frame inicial (para testar um trecho)")
     parser.add_argument("--max-frames", type=int, default=None, help="Processa no máximo N frames")
     parser.add_argument("--show", action="store_true", help="Mostra o vídeo enquanto processa")
+    parser.add_argument("--dump-every", type=int, default=None,
+                        help="A cada N frames, salva a imagem e as previsões em outputs/<video>/eval (para avaliar contra anotação)")
+    parser.add_argument("--dump-dir", default=None, help="Pasta do --dump-every (padrão: outputs/<video>/eval)")
     return parser.parse_args()
 
 
@@ -137,7 +140,7 @@ def main():
     with step("Carregando bibliotecas (PyTorch, RF-DETR, YOLO)"):
         import torch
         from src.actions import RuleBasedShootingClassifier, ShootingDetectionStep, ShootingStateManager
-        from src.core import CourtFilterStep, DrawStep, VideoProcessor
+        from src.core import CourtFilterStep, DrawStep, PredictionDumpStep, VideoProcessor
         from src.detectors.players.classes import PLAYER_CLASS_IDS, REFEREE, TEAM_PLAYER_CLASS_IDS
         from src.detectors.players.detection_step import DetectionStep
         from src.detectors.players.rfdetr_detector import RFDETRDetector
@@ -237,6 +240,7 @@ def main():
         court_filter,
         shooting_detection,
         team_assignment,
+        *([PredictionDumpStep(args.dump_dir or str(run_dir / "eval"), args.dump_every)] if args.dump_every else []),
         stats_step,
         DrawStep(
             overlay_size=(200, int(200 * court_image.shape[0] / court_image.shape[1])),
