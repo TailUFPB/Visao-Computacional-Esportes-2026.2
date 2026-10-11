@@ -3,7 +3,7 @@
 Issue #21. Rodar o pipeline 3x3 (`main_3x3.py`) em partidas de fora da LPB e
 comparar com a LPB. Foram usadas duas partidas do Campeonato Paulista 3x3.
 
-- **Data:** 08 a 10/10/2026
+- **Data:** 08 a 11/10/2026
 - **Máquina:** Linux, NVIDIA RTX 4050 Laptop (6 GB)
 - **Branch:** `feature/prep-video/joao-sarah`, com a `feature/pipeline-3x3` incorporada por merge
 - **Estado:** download, limpeza, calibração, execução, anotação, métricas e
@@ -19,7 +19,9 @@ mesma faixa da LPB. Detecção de pessoas (93–95% de recall) e acerto de time
 a **classe árbitro**, que depende do uniforme e, na Etapa Final, derruba a
 **separação de times** se não for tratada (`--color-groups 3`). O excesso
 de arremessos aparece igualmente na LPB, e a contagem alta de IDs vem
-principalmente das emendas do vídeo limpo.
+principalmente das emendas do vídeo limpo. Reiniciar o rastreador em cada
+emenda (`--segments`) levou o acerto de time de 80% para 85% nas duas
+partidas do Paulista (ver "Emendas do vídeo limpo", abaixo).
 
 | | LPB Jogo8 | Paulista Etapa 2 | Paulista Etapa Final |
 |---|---|---|---|
@@ -35,23 +37,22 @@ principalmente das emendas do vídeo limpo.
 | Arremessos detectados | 47 | 133 | 36 |
 
 Estes números já incluem a correção dos ids de classe do detector (ver
-"Correção de classes", abaixo). Antes dela, os IDs eram quase o dobro (427,
+"Correção de classes", abaixo) e são anteriores ao `--segments`. Antes dela, os IDs eram quase o dobro (427,
 416 e 532), porque cada número de camisa virava um "jogador" rastreado.
 
 A contagem de IDs é da mesma ordem na LPB e no Paulista, mas a maior parte
 dela vem dos cortes, não do rastreador. O vídeo limpo é a junção de 25
 pedaços na Etapa 2 (mediana de 18 s) e 33 na Final (mediana de 6 s), e a cada
-emenda as pessoas reaparecem em outro lugar e ganham ID novo. Com 7 a 8
-pessoas em quadra (6 jogadores e 1 ou 2 árbitros), um rastreio perfeito
-dentro de cada pedaço já daria de 175 a 200 IDs na Etapa 2 e de 231 a 264 na
-Final. O medido, 216 e 311, fica de 10% a 35% acima disso.
+emenda as pessoas reaparecem em outro lugar. Com 7 a 8 pessoas em quadra (6
+jogadores e 1 ou 2 árbitros), um rastreio perfeito dentro de cada pedaço já
+daria de 175 a 200 IDs na Etapa 2 e de 231 a 264 na Final.
 
-Ou seja, dentro de um trecho contínuo o rastreador perde relativamente pouco.
-O que impede estatísticas por jogador é outra coisa: nada liga a mesma pessoa
-de um pedaço ao seguinte. E a contagem de IDs não mostra trocas de identidade
-entre duas pessoas, que não foram medidas. A trilha mais longa da Etapa 2
-(85 s) é maior que o maior pedaço contínuo (62 s), sinal de que um ID
-atravessou uma emenda e pode ter passado de uma pessoa para outra.
+Os 216 e 311 da tabela subestimam a fragmentação, porque parte dos IDs
+atravessava a emenda e ia parar em outra pessoa: na Etapa 2, quatro trilhas
+duravam mais que o maior pedaço contínuo (62 s). Com o rastreador reiniciado
+em cada emenda, a contagem vai a 269 e 382, ou seja, de 35% a 65% acima do
+ideal. Mesmo com isso resolvido, nada liga a mesma pessoa de um pedaço ao
+seguinte, o que continua impedindo estatísticas por jogador.
 
 A contagem de arremessos também não é plausível: 133 em 9 minutos na Etapa 2,
 numa partida que terminou 18 x 6.
@@ -124,6 +125,50 @@ recall: ela remove gente que estava em quadra. Como o erro de time não vem de
 excesso de pessoas num time, limitar a contagem não o corrige. Do jeito que
 está, não compensa ligar por padrão. Na Final as duas colunas usam
 `--color-groups 3`.
+
+Parte da queda de recall de árbitro vinha da remoção de duplicatas da regra,
+que ficava com a caixa mais confiante. Ela passou a preferir o rótulo
+`referee`, como o filtro descrito abaixo; a tabela é anterior a essa mudança
+e não foi refeita.
+
+### Emendas do vídeo limpo (`--segments`) e filtro antes do rastreamento
+
+O `Corte_videos/listar_emendas.py` recalcula, a partir da planilha de cortes,
+o frame em que cada pedaço começa no vídeo limpo
+(`Corte_videos/emendas/<video>.json`). Com `--segments`, o `main_3x3.py`
+descarta as trilhas ativas nesses frames, sem reiniciar a numeração dos IDs.
+
+Com `--filter-before-tracking`, saem antes do rastreador as pessoas com o pé
+fora da área de jogo e as caixas duplicadas da mesma pessoa (IoU de 0,85 ou
+mais). Entre duplicatas fica a de rótulo `referee`, se houver, e depois a de
+maior confiança.
+
+| | Etapa 2 base | + `--segments` | + filtro | Final base | + `--segments` | + filtro |
+|---|---|---|---|---|---|---|
+| Acerto de time | 80,1% | **85,2%** | 84,0% | 80,0% | **84,9%** | 83,8% |
+| Recall de jogador | 94,9% | 94,9% | 94,6% | 96,1% | 96,1% | 96,1% |
+| Precisão de jogador | 88,3% | 88,3% | 90,4% | 79,1% | 79,1% | 82,7% |
+| Precisão de pessoa em quadra | 90,1% | 90,1% | 92,0% | 93,8% | 93,8% | 97,8% |
+| Recall de árbitro | 85,0% | 85,0% | 85,0% | 30,2% | 30,2% | 30,2% |
+| IDs com 3 s ou mais | 216 | 269 | 246 | 311 | 382 | 351 |
+| Trilhas mais longas que o maior pedaço | 4 | 0 | 0 | 0 | 0 | 0 |
+
+Na Final, todas as colunas usam `--color-groups 3`.
+
+- **`--segments` sobe o acerto de time em 5 pontos** nas duas partidas, sem
+  mexer na detecção. Um ID que atravessava a emenda levava para outra pessoa
+  os votos de time do dono anterior. A contagem de IDs sobe porque IDs deixam
+  de ser reaproveitados em pessoas diferentes.
+- **O filtro melhora a precisão e reduz os IDs em cerca de 8%.** O acerto de
+  time cai cerca de 1 ponto com ele, o que são 4 ou 5 caixas em 330: não dá
+  para dizer se é efeito real. Fica desligado por padrão.
+- **Preferir o rótulo de árbitro entre duplicatas importa.** Ficando com a
+  caixa mais confiante, o recall de árbitro caía para 81,7% na Etapa 2 e
+  16,4% na Final, porque a caixa `player` da mesma pessoa costuma ter
+  confiança maior.
+
+O Jogo8 da LPB não foi medido com `--segments`: a planilha de cortes desse
+vídeo não está no repositório.
 
 ### Correção de classes
 
@@ -300,13 +345,14 @@ Outros problemas:
 
 ## O que precisa de ajuste
 
-1. Manter a identidade de cada jogador ao longo do jogo: reiniciar o
-   rastreador a cada emenda do vídeo limpo e religar as pessoas entre os
-   trechos. Hoje isso invalida as estatísticas por jogador.
+1. Manter a identidade de cada jogador ao longo do jogo. O `--segments`
+   impede que um ID atravesse a emenda; falta reduzir a fragmentação dentro
+   dos trechos (35% a 65% de IDs a mais que o ideal) e religar as pessoas
+   entre os trechos. Hoje isso invalida as estatísticas por jogador.
 2. Melhorar a classe `referee` do detector. O `--color-groups 3` contorna o
    problema na separação de times, mas o árbitro continua contando como
    pessoa em quadra e entrando no minimapa.
-3. Subir o acerto de time, parado em cerca de 80% nas três partidas.
+3. Subir o acerto de time: 85% com `--segments` no Paulista, cerca de 80% sem.
 4. Separar reservas de jogadores em quadra, principalmente na LPB.
 5. Rever a regra de detecção de arremesso, que conta muito mais do que houve.
 6. Revisar o cálculo de velocidade: a máxima reportada é o teto do cálculo.
@@ -314,6 +360,8 @@ Outros problemas:
 
 ## Pendente
 
+- Anotar identidade em um trecho contínuo por partida, para medir trocas de
+  ID em vez de só contar IDs.
 - Testar as correções para o acerto de time (peso maior para votos recentes,
   não votar com caixas sobrepostas) contra as anotações já feitas.
 

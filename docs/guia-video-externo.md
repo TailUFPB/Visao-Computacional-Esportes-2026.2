@@ -58,8 +58,16 @@ uvx yt-dlp@latest -f "136/bv*[height<=720][vcodec^=avc1]" \
 Anote quanto da partida sobrou. No Paulista foram 54% e 35%; partida com pouco
 plano aberto rende pouco material.
 
-Limite conhecido: o vídeo limpo é uma colagem de pedaços, e cada emenda quebra
-as trilhas do rastreador.
+O vídeo limpo é uma colagem de pedaços, e em cada emenda as pessoas
+reaparecem em outro lugar. Gere a lista de emendas, para o pipeline reiniciar
+o rastreamento nelas (passo 4):
+
+```bash
+python Corte_videos/listar_emendas.py --csv Corte_videos/templates/cortes_internos_<liga>.csv \
+  --video videos/liga/limpas/PARTIDA.mp4
+```
+
+O resultado fica em `Corte_videos/emendas/PARTIDA.json`.
 
 ## 3. Calibrar a homografia
 
@@ -101,6 +109,12 @@ Abra `outputs/PARTIDA/stats/teams_check.png`. Cada linha deve ter um time só.
 - **Árbitros misturados aos times, ou um grupo só de árbitros:** rode com
   `--color-groups 3`. As cores são agrupadas em três, os dois maiores grupos
   viram os times e o terceiro fica sem time.
+- **`--segments Corte_videos/emendas/PARTIDA.json`:** reinicia o rastreamento
+  em cada emenda. Use sempre que o vídeo vier do `remover_trechos.py`: no
+  Paulista, subiu o acerto de time de 80% para 85%.
+- **`--filter-before-tracking`:** tira do rastreador quem está fora da área de
+  jogo e as caixas duplicadas. Melhora a precisão e reduz os IDs em cerca de
+  8%; opcional.
 - **`--roster-limit`:** aplica por frame o limite de 3 jogadores por time e 2
   árbitros. Quem excede troca de time se o outro tiver vaga; senão, é removido.
 
@@ -109,6 +123,7 @@ Depois o vídeo inteiro, já exportando o material da avaliação:
 ```bash
 uv run python main_3x3.py --video videos/liga/limpas/PARTIDA.mp4 \
   --calibration assets/calibration/PARTIDA.json \
+  --segments Corte_videos/emendas/PARTIDA.json \
   --team-names "Time claro,Time escuro" --dump-every 250
 ```
 
@@ -194,8 +209,9 @@ filtro de quadra, então o AP é calculado numa curva truncada.
 
 Valem para a LPB e para vídeos externos, e não se resolvem na preparação:
 
-- **Fragmentação de IDs:** centenas de IDs para 6 jogadores. Estatísticas por
-  jogador não são confiáveis.
+- **Fragmentação de IDs:** centenas de IDs para 6 jogadores, mesmo com
+  `--segments`: cada emenda gera IDs novos e o rastreador ainda perde trilhas
+  dentro dos trechos. Estatísticas por jogador não são confiáveis.
 - **Arremessos em excesso.**
 - **Velocidade máxima:** o valor reportado é o teto de 9 m/s do cálculo.
-- **Acerto de time em torno de 80%**, mesmo com uniformes bem diferentes.
+- **Acerto de time entre 80% e 85%**, mesmo com uniformes bem diferentes.

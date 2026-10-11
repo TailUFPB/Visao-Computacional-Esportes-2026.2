@@ -160,6 +160,11 @@ quadra inteira e confunde as metades na vista diagonal.
    `--color-groups 3`: os dois maiores grupos de cor viram os times e o
    terceiro fica sem time.
 
+   Se o vídeo é uma colagem de trechos (saída do `remover_trechos.py`), gere a
+   lista de emendas com `Corte_videos/listar_emendas.py` e passe em
+   `--segments`: o rastreamento é reiniciado em cada emenda, para um ID não
+   passar de uma pessoa a outra.
+
 Para trazer um vídeo de outra liga (download, corte, calibração, execução e
 avaliação contra anotação no CVAT), siga o
 [guia de vídeo externo](docs/guia-video-externo.md). O teste feito com o
