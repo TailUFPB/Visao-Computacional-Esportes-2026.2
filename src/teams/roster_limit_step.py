@@ -14,7 +14,8 @@ class RosterLimitStep(PipelineStep):
     """Aplica os limites do 3x3 em cada frame: 3 jogadores por time e 2 árbitros.
 
     Na ordem:
-    1. Duplicatas: duas caixas quase idênticas na mesma pessoa -> fica a mais confiante.
+    1. Duplicatas: duas caixas quase idênticas na mesma pessoa -> fica a de árbitro,
+       se houver; senão, a mais confiante.
     2. Times: mais de `max_per_team` no mesmo time -> os de voto de time mais fraco
        passam para o outro time enquanto ele tiver vaga (com 6 jogadores em quadra,
        o 4º de um time costuma ser um adversário classificado errado); sem vaga,
@@ -55,7 +56,7 @@ class RosterLimitStep(PipelineStep):
         people = sorted((i for i, d in enumerate(dets) if self._is_person(d)), key=lambda i: -dets[i][4])
 
         dropped, kept = set(), []
-        for i in people:
+        for i in sorted(people, key=lambda i: int(dets[i][5]) != REFEREE):  # estável: árbitros primeiro
             if any(self._iou(dets[i], dets[j]) >= self.duplicate_iou for j in kept):
                 dropped.add(i)
             else:
@@ -79,7 +80,7 @@ class RosterLimitStep(PipelineStep):
                 else:
                     dropped.add(weakest)
 
-        referees = [i for i in kept if team_of(i) == -1]  # `kept` já está por confiança de detecção
+        referees = sorted((i for i in kept if team_of(i) == -1), key=lambda i: -dets[i][4])
         dropped.update(referees[self.max_referees:])
         return dropped
 

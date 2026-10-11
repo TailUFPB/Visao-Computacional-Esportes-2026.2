@@ -60,6 +60,10 @@ def parse_args():
     parser.add_argument("--start-frame", type=int, default=0, help="Frame inicial (para testar um trecho)")
     parser.add_argument("--max-frames", type=int, default=None, help="Processa no máximo N frames")
     parser.add_argument("--show", action="store_true", help="Mostra o vídeo enquanto processa")
+    parser.add_argument("--segments", default=None,
+                        help="JSON de Corte_videos/listar_emendas.py: reinicia o rastreamento em cada emenda do vídeo limpo")
+    parser.add_argument("--filter-before-tracking", action="store_true",
+                        help="Tira do rastreador quem está fora da área de jogo e as caixas duplicadas da mesma pessoa")
     parser.add_argument("--dump-every", type=int, default=None,
                         help="A cada N frames, salva a imagem e as previsões em outputs/<video>/eval (para avaliar contra anotação)")
     parser.add_argument("--dump-dir", default=None, help="Pasta do --dump-every (padrão: outputs/<video>/eval)")
@@ -149,6 +153,8 @@ def main():
         from src.core import CourtFilterStep, DrawStep, PredictionDumpStep, VideoProcessor
         from src.detectors.players.classes import PLAYER_CLASS_IDS, REFEREE, TEAM_PLAYER_CLASS_IDS
         from src.detectors.players.detection_step import DetectionStep
+        from src.detectors.players.pre_track_filter import PreTrackFilter
+        from src.detectors.players.segment_reset_step import SegmentResetStep
         from src.detectors.players.rfdetr_detector import RFDETRDetector
         from src.homography import HalfCourtModel, StaticHomographyStep
         from src.pose import PoseEstimator
@@ -242,8 +248,19 @@ def main():
     )
     stats_step.defer_file_listing = True  # a lista de arquivos sai no resumo final, abaixo
 
+    if args.filter_before_tracking:
+        detector.pre_track_filter = PreTrackFilter(
+            play_area_px=court.play_area_px(margin_m=args.court_margin, depth_m=args.play_depth),
+            homography=homography_step.H,
+        )
+    segment_reset = []
+    if args.segments:
+        with open(args.segments, "r", encoding="utf-8") as f:
+            segment_reset = [SegmentResetStep(detector, json.load(f)["segment_starts"])]
+
     pipeline = [
         homography_step,
+        *segment_reset,
         DetectionStep(detector, use_tracking=True),
         court_filter,
         shooting_detection,

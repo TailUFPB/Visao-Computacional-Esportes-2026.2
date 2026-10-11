@@ -43,6 +43,8 @@ class RFDETRDetector(BaseDetector):
         self._class_id_map = canonical_class_map(getattr(self.model, "class_names", None) or {})
         self.class_names = CLASS_NAMES if self._class_id_map else getattr(self.model, "class_names", {0: "Player"})
         self.confidence = confidence
+        # Opcional: (caixas, confianças, ids de classes.py) -> máscara do que vai para o rastreador
+        self.pre_track_filter = None
 
         if optimize_inference:
             self.model.optimize_for_inference()
@@ -109,9 +111,25 @@ class RFDETRDetector(BaseDetector):
         if detections is None or len(detections) == 0:
             return []
 
+        if self.pre_track_filter is not None:
+            class_ids = np.array([self._class_id_map.get(int(c), int(c)) for c in detections.class_id])
+            detections = detections[self.pre_track_filter(detections.xyxy, detections.confidence, class_ids)]
+            if len(detections) == 0:
+                return []
+
         tracked_detections = self.tracker.update(detections, frame=image)
 
         return self._sv_detections_to_list(tracked_detections, include_track_ids=True)
+
+    def start_new_segment(self) -> None:
+        """Esquece as trilhas ativas sem zerar o contador de IDs.
+
+        Para emendas dentro do mesmo vídeo: os IDs seguintes continuam únicos,
+        o que o reset_tracker() não garante (ele recomeça do zero).
+        """
+        self.tracker.tracks = []
+        if self.tracker.cmc is not None:
+            self.tracker.cmc.reset()
 
     def reset_tracker(self) -> None:
         """Reinicia o estado interno do tracker (chamar entre vídeos distintos)."""

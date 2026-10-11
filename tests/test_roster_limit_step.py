@@ -80,6 +80,14 @@ def test_duplicate_boxes_on_the_same_person_keep_the_most_confident():
     assert track_ids(data) == [2, 3]
 
 
+def test_duplicate_labelled_referee_wins_over_a_more_confident_player_label():
+    data = frame([det(0, 0.9, PLAYER, 1), det(0.5, 0.6, REFEREE, 2)], [0, -1])
+
+    RosterLimitStep(TeamVoteManager()).process(data)
+
+    assert track_ids(data) == [2]
+
+
 def test_ball_and_other_classes_are_never_removed():
     data = frame([det(0, 0.3, BALL, 1), det(0, 0.9, PLAYER, 2)], [-1, 0])
 
