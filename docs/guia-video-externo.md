@@ -214,4 +214,5 @@ Valem para a LPB e para vídeos externos, e não se resolvem na preparação:
   dentro dos trechos. Estatísticas por jogador não são confiáveis.
 - **Arremessos em excesso.**
 - **Velocidade máxima:** o valor reportado é o teto de 9 m/s do cálculo.
-- **Acerto de time entre 80% e 85%**, mesmo com uniformes bem diferentes.
+- **Acerto de time entre 88% e 95%** com `--segments` e o `--vote-decay`
+  padrão; o que sobra vem principalmente de árbitro lido como jogador.

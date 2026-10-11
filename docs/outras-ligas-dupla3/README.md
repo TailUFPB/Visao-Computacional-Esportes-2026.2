@@ -21,7 +21,9 @@ a **classe árbitro**, que depende do uniforme e, na Etapa Final, derruba a
 de arremessos aparece igualmente na LPB, e a contagem alta de IDs vem
 principalmente das emendas do vídeo limpo. Reiniciar o rastreador em cada
 emenda (`--segments`) levou o acerto de time de 80% para 85% nas duas
-partidas do Paulista (ver "Emendas do vídeo limpo", abaixo).
+partidas do Paulista, e dar mais peso aos votos de time recentes
+(`--vote-decay`) levou a 95% na Etapa 2, 88% na Final e 91% na LPB (ver
+"Emendas do vídeo limpo" e "Voto de time", abaixo).
 
 | | LPB Jogo8 | Paulista Etapa 2 | Paulista Etapa Final |
 |---|---|---|---|
@@ -169,6 +171,33 @@ Na Final, todas as colunas usam `--color-groups 3`.
 
 O Jogo8 da LPB não foi medido com `--segments`: a planilha de cortes desse
 vídeo não está no repositório.
+
+### Voto de time (`--vote-decay`)
+
+O time de cada trilha era o mais votado em toda a vida dela. Gravando o
+palpite do classificador de cor frame a frame, vê-se que o voto acumulado
+piorava o resultado: o palpite sozinho, sem voto, acerta 93,7% na Etapa 2 e
+88,1% na Final. Quando um ID muda de pessoa, ou começa errado, o histórico
+antigo prende a trilha no time errado.
+
+Com `--vote-decay 0.95`, os votos anteriores da trilha são multiplicados por
+0,95 a cada voto novo, e a trilha se corrige em cerca de meio segundo.
+
+| Acerto de time | LPB Jogo8 | Etapa 2 (`--segments`) | Final (`--segments`, 3 grupos) |
+|---|---|---|---|
+| Voto acumulado (1,0) | 81,8% | 85,2% | 84,9% |
+| `--vote-decay 0.95` | **91,2%** | **95,2%** | **87,8%** |
+
+A detecção é idêntica nas duas linhas. O valor 0,95 foi escolhido por
+simulação nas duas partidas do Paulista (0,9 a 0,95 dão o mesmo acerto; abaixo
+disso o time passa a piscar: sem voto, troca de 6 a 8 vezes mais); a LPB não
+entrou na escolha e serve de conferência. Na Final o ganho é menor porque o
+limite lá é o classificador, com árbitros lidos como jogador. O
+`main_3x3.py` passou a usar 0,95 por padrão.
+
+Não votar quando a caixa está coberta por outra pessoa (`--vote-max-overlap`)
+foi testado na mesma simulação e não deu ganho consistente: ajuda na Final com
+limiar 0,5 e atrapalha na Etapa 2. Fica como opção, desligada.
 
 ### Correção de classes
 
@@ -352,7 +381,8 @@ Outros problemas:
 2. Melhorar a classe `referee` do detector. O `--color-groups 3` contorna o
    problema na separação de times, mas o árbitro continua contando como
    pessoa em quadra e entrando no minimapa.
-3. Subir o acerto de time: 85% com `--segments` no Paulista, cerca de 80% sem.
+3. Subir o acerto de time na Final (88%), onde o limite é a arbitragem lida
+   como jogador.
 4. Separar reservas de jogadores em quadra, principalmente na LPB.
 5. Rever a regra de detecção de arremesso, que conta muito mais do que houve.
 6. Revisar o cálculo de velocidade: a máxima reportada é o teto do cálculo.
@@ -362,8 +392,6 @@ Outros problemas:
 
 - Anotar identidade em um trecho contínuo por partida, para medir trocas de
   ID em vez de só contar IDs.
-- Testar as correções para o acerto de time (peso maior para votos recentes,
-  não votar com caixas sobrepostas) contra as anotações já feitas.
 
 O passo a passo para repetir o processo com outra liga está em
 [`docs/guia-video-externo.md`](../guia-video-externo.md).

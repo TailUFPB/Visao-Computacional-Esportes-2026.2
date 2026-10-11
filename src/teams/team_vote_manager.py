@@ -1,8 +1,13 @@
 from typing import Dict
 
 class TeamVoteManager:
-    """Responsável por manter o histórico de track_ids e estabilizar as previsões usando confiança."""
-    def __init__(self):
+    """Responsável por manter o histórico de track_ids e estabilizar as previsões usando confiança.
+
+    `decay` < 1 multiplica os votos antigos do track a cada voto novo, para os
+    recentes pesarem mais (1.0 = todos os votos valem igual, para sempre).
+    """
+    def __init__(self, decay: float = 1.0):
+        self.decay = decay
         self._team_by_track_id: Dict[int, int] = {}
         self._track_team_votes: Dict[int, Dict[int, float]] = {} 
 
@@ -24,6 +29,9 @@ class TeamVoteManager:
 
         # Acumula o voto com base na confiança
         votes = self._track_team_votes.setdefault(track_id, {})
+        if self.decay < 1.0:
+            for team_id in votes:
+                votes[team_id] *= self.decay
         votes[predicted_team_id] = votes.get(predicted_team_id, 0.0) + confidence
 
         # Determina o vencedor histórico

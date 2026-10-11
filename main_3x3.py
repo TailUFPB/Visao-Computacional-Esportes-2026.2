@@ -54,6 +54,10 @@ def parse_args():
     parser.add_argument("--roster-limit", action="store_true",
                         help="Regra rígida do 3x3 por frame: no máximo 3 jogadores por time e 2 árbitros "
                              "(quem sobra é removido). Pessoas sem time contam como arbitragem")
+    parser.add_argument("--vote-decay", type=float, default=0.95,
+                        help="Peso dos votos de time antigos a cada voto novo (1.0 = voto acumulado, sem esquecer)")
+    parser.add_argument("--vote-max-overlap", type=float, default=None,
+                        help="Jogador com mais que esta fração da caixa coberta por outra pessoa não vota no time")
     parser.add_argument("--team-names", default="Time claro,Time escuro",
                         help="Nomes dos times, na ordem: uniforme mais claro, mais escuro")
     parser.add_argument("--fashionclip", default="fashionclip_trained/best_model")
@@ -226,13 +230,14 @@ def main():
             classifier = TeamClassifierFashionCLIP(args.fashionclip)
             classifier.fit(crops=[])
 
-    vote_manager = TeamVoteManager()
+    vote_manager = TeamVoteManager(decay=args.vote_decay)
     team_assignment = TeamAssignmentStep(
         classifier=classifier,
         segmenter=segmenter,
         vote_manager=vote_manager,
         player_class_ids=list(TEAM_PLAYER_CLASS_IDS),
         team_names={i: n for i, n in enumerate(team_names)},
+        max_vote_overlap=args.vote_max_overlap,
     )
     shooting_detection = ShootingDetectionStep(
         pose_estimator=pose_estimator,
