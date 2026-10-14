@@ -70,6 +70,11 @@ class Clip:
     def clip_id(self) -> str:
         return f"{self.game_id}:{self.track_id}:{self.center_frame}"
 
+    def clear_outcome(self) -> None:
+        """Descarta o resultado (o clipe deixou de ser arremesso)."""
+        self.outcome, self.rim_frame, self.shot_type = OUTCOME_PENDING, NO_RIM_FRAME, ""
+        self.outcome_annotator = self.outcome_at = ""
+
 
 CLIP_COLUMNS = ["clip_id"] + [f.name for f in fields(Clip)]
 
@@ -106,6 +111,8 @@ def load_clips(path: Union[str, Path]) -> List[Clip]:
                 raise ValueError(f"{path}: outcome inválido {clip.outcome!r} em {clip.clip_id}")
             if clip.shot_type not in VALID_SHOT_TYPES:
                 raise ValueError(f"{path}: shot_type inválido {clip.shot_type!r} em {clip.clip_id}")
+            if clip.outcome and clip.label != LABEL_SHOT:
+                raise ValueError(f"{path}: outcome em clipe que não é arremesso: {clip.clip_id}")
             clips.append(clip)
     return clips
 

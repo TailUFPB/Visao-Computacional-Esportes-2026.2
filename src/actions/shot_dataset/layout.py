@@ -118,7 +118,7 @@ def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
 def dataset_fingerprint(layout: ShotDatasetLayout) -> str:
     """Hash curto do estado atual (clips + splits + caches), gravado junto ao modelo."""
     digest = hashlib.sha256()
-    for path in sorted(layout.tracks_dir.glob("*.npz")) + [layout.clips_csv, layout.splits_json]:
+    for path in sorted(layout.tracks_dir.glob("*.npz")) + [layout.clips_csv, layout.splits_json, layout.rims_json]:
         if path.exists():
             digest.update(path.name.encode())
             digest.update(_sha256(path).encode())

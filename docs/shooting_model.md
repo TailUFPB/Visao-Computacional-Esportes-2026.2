@@ -197,6 +197,9 @@ visível.
   não mudam.
 - Para revisar: `--outcome --relabel --game X`, ou `--outcome --clip <id>`.
   No fim, o terminal mostra acerto/erro/incerto/pendente e o FG% por jogo.
+- O resultado só vale em clipes `shot`: se um clipe é rotulado de novo
+  como não arremesso, ele perde o resultado. `shot_dataset.py status`
+  mostra o resultado por jogo e se o aro já foi marcado.
 
 ### 4. Treinar
 

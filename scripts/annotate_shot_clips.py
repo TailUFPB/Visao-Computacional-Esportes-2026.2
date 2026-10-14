@@ -139,7 +139,10 @@ def parse_args() -> argparse.Namespace:
                         help="No --outcome, quanto mostrar depois do release.")
     parser.add_argument("--speed", type=float, default=1.0, help="0.5 = câmera lenta.")
     parser.add_argument("--show-score", action="store_true")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.outcome and (args.label or args.rebound_review):
+        parser.error("--outcome só anota clipes 'shot'; não combine com --label nem --rebound-review.")
+    return args
 
 
 class ClipRenderer:
@@ -252,7 +255,9 @@ def _text_bar(image: np.ndarray, text: str, top: bool) -> None:
     cv2.putText(image, text, (10, y0 + 24), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255, 255, 255), 1)
 
 
-LABEL_FIELDS = ("label", "center_frame", "annotator", "labeled_at")
+# o resultado entra porque um clipe que deixa de ser shot perde o resultado
+LABEL_FIELDS = ("label", "center_frame", "annotator", "labeled_at",
+                "outcome", "rim_frame", "shot_type", "outcome_annotator", "outcome_at")
 
 
 def _snapshot(clip: Clip, fields: Tuple[str, ...] = LABEL_FIELDS) -> Dict[str, object]:
@@ -608,6 +613,8 @@ def main() -> int:
                 history.append((pos, clip, _snapshot(clip)))
                 if KEY_LABELS[key] == LABEL_SHOT:
                     clip.center_frame = frame_id
+                else:
+                    clip.clear_outcome()   # deixou de ser arremesso: o resultado não vale mais
                 clip.label = KEY_LABELS[key]
                 clip.annotator = args.annotator
                 clip.labeled_at = datetime.now(timezone.utc).isoformat(timespec="seconds")

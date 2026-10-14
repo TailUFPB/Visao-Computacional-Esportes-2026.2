@@ -12,6 +12,9 @@ from src.actions.shot_dataset import (
     LABEL_NO_SHOT,
     LABEL_SHOT,
     LABEL_UNSURE,
+    OUTCOME_MAKE,
+    OUTCOME_MISS,
+    SHOT_TYPE_FREE_THROW,
     CachedPoseEstimator,
     Clip,
     GameSplit,
@@ -227,6 +230,22 @@ def test_load_clips_rejects_unknown_label(tmp_path):
     path.write_text(path.read_text().replace(",rule,0.0,,", ",rule,0.0,talvez,"))
     with pytest.raises(ValueError):
         load_clips(path)
+
+
+# ----- Resultado (acerto/erro) -----
+
+def test_load_clips_rejects_outcome_outside_shot(tmp_path):
+    path = tmp_path / "clips.csv"
+    save_clips(path, [Clip("G", 1, 100, 70, 130, "rule", label=LABEL_NO_SHOT, outcome=OUTCOME_MISS)])
+    with pytest.raises(ValueError):
+        load_clips(path)
+
+
+def test_clear_outcome():
+    clip = Clip("G", 1, 100, 70, 130, "rule", label=LABEL_SHOT, outcome=OUTCOME_MAKE, rim_frame=120,
+                shot_type=SHOT_TYPE_FREE_THROW, outcome_annotator="ana", outcome_at="x")
+    clip.clear_outcome()
+    assert clip == Clip("G", 1, 100, 70, 130, "rule", label=LABEL_SHOT)
 
 
 # ----- Split por jogo -----
