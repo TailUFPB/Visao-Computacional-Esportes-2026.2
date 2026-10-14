@@ -4,6 +4,7 @@ data/shooting/                 (fora do git — ver docs/shooting_model.md)
 ├── tracks/<game_id>.npz       cache de detecção + track + pose por jogo
 ├── clips.csv                  candidatos e rótulos manuais
 ├── splits.json                jogos de treino e de validação
+├── rims.json                  região do aro por jogo (câmera parada), para anotar o resultado
 └── MANIFEST.json              versão congelada: hashes e contagens
 """
 
@@ -38,6 +39,10 @@ class ShotDatasetLayout:
     @property
     def splits_json(self) -> Path:
         return self.root / "splits.json"
+
+    @property
+    def rims_json(self) -> Path:
+        return self.root / "rims.json"
 
     @property
     def manifest_json(self) -> Path:
@@ -90,7 +95,7 @@ def make_game_split(game_ids: Sequence[str], val_fraction: float, seed: int = 0)
 def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
     """Congela uma versão do dataset: sha256 de cada arquivo + contagens de rótulos."""
     files = sorted(layout.tracks_dir.glob("*.npz")) + [
-        p for p in (layout.clips_csv, layout.splits_json) if p.exists()
+        p for p in (layout.clips_csv, layout.splits_json, layout.rims_json) if p.exists()
     ]
     clips = load_clips(layout.clips_csv)
     by_game: Dict[str, Counter] = {}
@@ -109,10 +114,34 @@ def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
     return manifest
 
 
+@dataclass(frozen=True)
+class RimRegion:
+    """Região do aro no vídeo (px): centro e meio lado do recorte quadrado.
+
+    A câmera é parada, então uma região por jogo basta. O detector quase não
+    acha o aro (rim) nos vídeos 360p, por isso ela é marcada à mão.
+    """
+    x: float
+    y: float
+    half_size: float
+
+
+def load_rims(path: Union[str, Path]) -> Dict[str, RimRegion]:
+    path = Path(path)
+    if not path.exists():
+        return {}
+    return {game: RimRegion(**region) for game, region in json.loads(path.read_text()).items()}
+
+
+def save_rims(path: Union[str, Path], rims: Dict[str, RimRegion]) -> None:
+    data = {game: vars(region) for game, region in sorted(rims.items())}
+    Path(path).write_text(json.dumps(data, indent=2) + "\n")
+
+
 def dataset_fingerprint(layout: ShotDatasetLayout) -> str:
     """Hash curto do estado atual (clips + splits + caches), gravado junto ao modelo."""
     digest = hashlib.sha256()
-    for path in sorted(layout.tracks_dir.glob("*.npz")) + [layout.clips_csv, layout.splits_json]:
+    for path in sorted(layout.tracks_dir.glob("*.npz")) + [layout.clips_csv, layout.splits_json, layout.rims_json]:
         if path.exists():
             digest.update(path.name.encode())
             digest.update(_sha256(path).encode())

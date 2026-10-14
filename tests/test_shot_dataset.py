@@ -12,21 +12,29 @@ from src.actions.shot_dataset import (
     LABEL_NO_SHOT,
     LABEL_SHOT,
     LABEL_UNSURE,
+    OUTCOME_MAKE,
+    OUTCOME_MISS,
+    OUTCOME_PENDING,
+    OUTCOME_UNSURE,
+    SHOT_TYPE_FREE_THROW,
     CachedPoseEstimator,
     Clip,
     GameSplit,
     GameTracks,
     MiningConfig,
+    RimRegion,
     ShotEvent,
     TrackRecorderStep,
     detect_events,
     load_clips,
+    load_rims,
     make_game_split,
     match_events,
     merge_new_clips,
     mine_candidates,
     replay_game,
     save_clips,
+    save_rims,
 )
 from src.core.frame_data import FrameData
 
@@ -227,6 +235,53 @@ def test_load_clips_rejects_unknown_label(tmp_path):
     path.write_text(path.read_text().replace(",rule,0.0,,", ",rule,0.0,talvez,"))
     with pytest.raises(ValueError):
         load_clips(path)
+
+
+# ----- Resultado (acerto/erro) -----
+
+def test_outcome_roundtrip(tmp_path):
+    path = tmp_path / "clips.csv"
+    shot = Clip("G", 1, 100, 70, 130, "rule", label=LABEL_SHOT, outcome=OUTCOME_MAKE,
+                rim_frame=130, shot_type=SHOT_TYPE_FREE_THROW, outcome_annotator="ana")
+    unsure = Clip("G", 2, 200, 170, 230, "rule", label=LABEL_SHOT, outcome=OUTCOME_UNSURE)
+    pending = Clip("G", 3, 300, 270, 330, "rule", label=LABEL_NO_SHOT)
+    save_clips(path, [shot, unsure, pending])
+    assert load_clips(path) == [shot, unsure, pending]
+    assert load_clips(path)[1].rim_frame is None
+
+
+def test_load_clips_without_outcome_columns(tmp_path):
+    """CSVs anteriores à task de acerto/erro continuam carregando (resultado pendente)."""
+    path = tmp_path / "clips.csv"
+    path.write_text(
+        "clip_id,game_id,track_id,center_frame,start_frame,end_frame,source,rule_score,label,annotator,labeled_at,notes\n"
+        "G:1:100,G,1,100,70,130,rule,0.8,shot,ana,,\n"
+    )
+    (clip,) = load_clips(path)
+    assert clip.label == LABEL_SHOT
+    assert clip.outcome == OUTCOME_PENDING and clip.rim_frame is None and clip.shot_type == ""
+
+
+def test_load_clips_rejects_outcome_outside_shot(tmp_path):
+    path = tmp_path / "clips.csv"
+    save_clips(path, [Clip("G", 1, 100, 70, 130, "rule", label=LABEL_NO_SHOT, outcome=OUTCOME_MISS)])
+    with pytest.raises(ValueError):
+        load_clips(path)
+
+
+def test_clear_outcome():
+    clip = Clip("G", 1, 100, 70, 130, "rule", label=LABEL_SHOT, outcome=OUTCOME_MAKE, rim_frame=120,
+                shot_type=SHOT_TYPE_FREE_THROW, outcome_annotator="ana", outcome_labeled_at="x")
+    clip.clear_outcome()
+    assert clip == Clip("G", 1, 100, 70, 130, "rule", label=LABEL_SHOT)
+
+
+def test_rims_roundtrip(tmp_path):
+    path = tmp_path / "rims.json"
+    assert load_rims(path) == {}
+    rims = {"G2": RimRegion(10.0, 20.5, 43.2), "G1": RimRegion(300.0, 80.0, 30.0)}
+    save_rims(path, rims)
+    assert load_rims(path) == rims
 
 
 # ----- Split por jogo -----

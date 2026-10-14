@@ -23,6 +23,16 @@ LABEL_UNSURE = "unsure"     # troca de ID no meio do clipe, jogador cortado, etc
 LABEL_PENDING = ""
 VALID_LABELS = {LABEL_SHOT, LABEL_NO_SHOT, LABEL_UNSURE, LABEL_PENDING}
 
+# Resultado do arremesso (só em clipes label=shot)
+OUTCOME_MAKE = "make"
+OUTCOME_MISS = "miss"
+OUTCOME_UNSURE = "unsure"   # aro ou bola escondidos, corte antes do fim do lance
+OUTCOME_PENDING = ""
+VALID_OUTCOMES = {OUTCOME_MAKE, OUTCOME_MISS, OUTCOME_UNSURE, OUTCOME_PENDING}
+
+SHOT_TYPE_FREE_THROW = "free_throw"
+VALID_SHOT_TYPES = {"", SHOT_TYPE_FREE_THROW}
+
 # Origem do candidato (combinadas com "+" quando coincidem)
 SOURCE_RULE = "rule"        # pico do score da regra
 SOURCE_PRIOR = "prior"      # detector marcou jump-shot/layup-dunk
@@ -43,10 +53,21 @@ class Clip:
     annotator: str = ""
     labeled_at: str = ""
     notes: str = ""
+    # Resultado (task de acerto/erro). Anotado à parte: não mexe nos campos acima.
+    outcome: str = OUTCOME_PENDING
+    rim_frame: Optional[int] = None    # frame em que a bola chega ao aro (entra, ou bate e sai)
+    shot_type: str = ""                # "" ou free_throw
+    outcome_annotator: str = ""
+    outcome_labeled_at: str = ""
 
     @property
     def clip_id(self) -> str:
         return f"{self.game_id}:{self.track_id}:{self.center_frame}"
+
+    def clear_outcome(self) -> None:
+        """Descarta o resultado (o clipe deixou de ser arremesso)."""
+        self.outcome, self.rim_frame, self.shot_type = OUTCOME_PENDING, None, ""
+        self.outcome_annotator = self.outcome_labeled_at = ""
 
 
 CLIP_COLUMNS = ["clip_id"] + [f.name for f in fields(Clip)]
@@ -71,9 +92,21 @@ def load_clips(path: Union[str, Path]) -> List[Clip]:
                 annotator=row.get("annotator", ""),
                 labeled_at=row.get("labeled_at", ""),
                 notes=row.get("notes", ""),
+                # Colunas de resultado: ausentes nos CSVs anteriores à task de acerto/erro
+                outcome=(row.get("outcome") or "").strip(),
+                rim_frame=int(row["rim_frame"]) if row.get("rim_frame") else None,
+                shot_type=(row.get("shot_type") or "").strip(),
+                outcome_annotator=row.get("outcome_annotator") or "",
+                outcome_labeled_at=row.get("outcome_labeled_at") or "",
             )
             if clip.label not in VALID_LABELS:
                 raise ValueError(f"{path}: label inválido {clip.label!r} em {clip.clip_id}")
+            if clip.outcome not in VALID_OUTCOMES:
+                raise ValueError(f"{path}: outcome inválido {clip.outcome!r} em {clip.clip_id}")
+            if clip.shot_type not in VALID_SHOT_TYPES:
+                raise ValueError(f"{path}: shot_type inválido {clip.shot_type!r} em {clip.clip_id}")
+            if clip.outcome and clip.label != LABEL_SHOT:
+                raise ValueError(f"{path}: outcome em clipe que não é arremesso: {clip.clip_id}")
             clips.append(clip)
     return clips
 

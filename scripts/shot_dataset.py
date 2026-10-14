@@ -25,11 +25,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.actions.learned_shooting_classifier import create_shooting_state_manager
 from src.actions.shot_dataset import (
+    LABEL_SHOT,
     GameSplit,
     GameTracks,
     MiningConfig,
     ShotDatasetLayout,
     load_clips,
+    load_rims,
     make_game_split,
     merge_new_clips,
     mine_candidates,
@@ -102,6 +104,14 @@ def cmd_status(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
     for source in sorted({c.source for c in clips}):
         counts = Counter(c.label for c in clips if c.source == source)
         print(f"{source:<24}{'':<7}" + "".join(f"{counts[l]:>10}" for l in labels))
+    outcomes = ("make", "miss", "unsure", "")
+    rims = load_rims(layout.rims_json)
+    print(f"\n{'resultado (só shot)':<24}{'aro':<7}" + "".join(f"{(o or 'pendente'):>10}" for o in outcomes))
+    for game_id in sorted({c.game_id for c in clips if c.label == LABEL_SHOT}):
+        counts = Counter(c.outcome for c in clips if c.game_id == game_id and c.label == LABEL_SHOT)
+        print(f"{game_id:<24}{('ok' if game_id in rims else '-'):<7}"
+              + "".join(f"{counts[o]:>10}" for o in outcomes))
+
     if split is None:
         print("\n[!] sem splits.json — rode `shot_dataset.py split`.")
     return 0
