@@ -103,7 +103,8 @@ def load_clips(path: Union[str, Path]) -> List[Clip]:
                 rim_frame=int(row.get("rim_frame") or NO_RIM_FRAME),
                 shot_type=(row.get("shot_type") or "").strip(),
                 outcome_annotator=row.get("outcome_annotator") or "",
-                outcome_at=row.get("outcome_at") or "",
+                # outcome_labeled_at: nome da coluna na primeira versão do --outcome
+                outcome_at=row.get("outcome_at") or row.get("outcome_labeled_at") or "",
             )
             if clip.label not in VALID_LABELS:
                 raise ValueError(f"{path}: label inválido {clip.label!r} em {clip.clip_id}")

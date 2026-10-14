@@ -35,7 +35,15 @@ def load_rims(path: Union[str, Path]) -> Dict[str, RimPosition]:
     if not path.exists():
         return {}
     data = json.loads(path.read_text(encoding="utf-8"))
-    return {game_id: RimPosition(**rim) for game_id, rim in data.items()}
+    return {game_id: _from_json(rim) for game_id, rim in data.items()}
+
+
+def _from_json(rim: dict) -> RimPosition:
+    if "half_size" in rim:
+        # primeira versão do --outcome: {x, y, half_size} do recorte quadrado.
+        # O recorte da anotação tem 8 larguras de aro de lado (2 * half_size).
+        return RimPosition(float(rim["x"]), float(rim["y"]), 2 * float(rim["half_size"]) / 8, "manual")
+    return RimPosition(**rim)
 
 
 def save_rims(path: Union[str, Path], rims: Dict[str, RimPosition]) -> None:

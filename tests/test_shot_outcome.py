@@ -105,3 +105,24 @@ def test_rims_round_trip(tmp_path):
     rims = {"G": RimPosition(480.0, 92.0, 20.0, "manual")}
     save_rims(path, rims)
     assert load_rims(path) == rims
+
+
+# ----- formato da primeira versão do --outcome (Pedro) -----
+
+def test_loads_first_version_formats(tmp_path):
+    csv_path = tmp_path / "clips.csv"
+    csv_path.write_text(
+        "clip_id,game_id,track_id,center_frame,start_frame,end_frame,source,rule_score,label,annotator,"
+        "labeled_at,notes,outcome,rim_frame,shot_type,outcome_annotator,outcome_labeled_at\n"
+        "G:1:100,G,1,100,70,130,rule,0.8,shot,ana,,,make,140,,pedro,2026-10-14T10:00:00+00:00\n"
+        "G:2:300,G,2,300,270,330,rule,0.8,shot,ana,,,unsure,,,pedro,2026-10-14T10:01:00+00:00\n"
+    )
+    made, unsure = load_clips(csv_path)
+    assert (made.outcome, made.rim_frame, made.outcome_at) == (OUTCOME_MAKE, 140, "2026-10-14T10:00:00+00:00")
+    assert unsure.rim_frame == NO_RIM_FRAME
+
+    rims_path = tmp_path / "rims.json"
+    rims_path.write_text('{"G": {"x": 480.0, "y": 92.0, "half_size": 80.0}}')
+    assert load_rims(rims_path)["G"] == RimPosition(480.0, 92.0, 20.0, "manual")
+    save_rims(rims_path, load_rims(rims_path))      # regrava no formato atual
+    assert "width" in rims_path.read_text()
