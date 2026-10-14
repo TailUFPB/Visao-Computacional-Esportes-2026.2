@@ -11,7 +11,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Dict, List, Sequence, Tuple
 
-from .clips import LABEL_NO_SHOT, LABEL_SHOT, LABEL_UNSURE, Clip, find_nearby
+from .clips import LABEL_SHOT, LABEL_UNSURE, NEGATIVE_LABELS, Clip, find_nearby
 from .replay import ReplayResult
 from .tracks import GameTracks
 
@@ -30,12 +30,14 @@ def detect_events(
     enter_score: float,
     exit_score: float,
     stale_after_frames: int = 60,
+    refractory_frames: int = 0,
 ) -> List[ShotEvent]:
     """Reaplica a histerese do ShootingStateManager sobre os scores do replay.
 
     Os scores não dependem dos limiares, então um único replay serve para
     varrer vários (enter, exit). Só observações avaliadas mudam o estado;
-    um buraco maior que stale_after_frames zera o track, como o prune_stale.
+    um buraco maior que stale_after_frames zera o track, como o prune_stale;
+    refractory_frames impede reentrar logo após sair, como no manager.
     """
     events: List[ShotEvent] = []
     for track_id in np.unique(tracks.track_ids[replay.evaluated]):
@@ -43,20 +45,26 @@ def detect_events(
         idxs = idxs[np.argsort(tracks.frame_ids[idxs], kind="stable")]
         frames, scores = tracks.frame_ids[idxs], replay.scores[idxs]
 
-        on, last_frame, start, peak = False, None, 0, 0.0
+        on, last_frame, start, peak, last_exit = False, None, 0, 0.0, None
         for frame, score in zip(frames.tolist(), scores.tolist()):
-            if on and frame - last_frame > stale_after_frames:
-                events.append(ShotEvent(tracks.game_id, int(track_id), start, peak))
-                on = False
+            if last_frame is not None and frame - last_frame > stale_after_frames:
+                if on:
+                    events.append(ShotEvent(tracks.game_id, int(track_id), start, peak))
+                on, last_exit = False, None
             last_frame = frame
 
             was_on = on
-            on = score > exit_score if was_on else score >= enter_score
+            if was_on:
+                on = score > exit_score
+            else:
+                refractory = last_exit is not None and frame - last_exit < refractory_frames
+                on = score >= enter_score and not refractory
             if on and not was_on:
                 start, peak = frame, score
             elif on:
                 peak = max(peak, score)
             elif was_on:
+                last_exit = frame
                 events.append(ShotEvent(tracks.game_id, int(track_id), start, peak))
         if on:
             events.append(ShotEvent(tracks.game_id, int(track_id), start, peak))
@@ -71,6 +79,8 @@ class EventMetrics:
     fn: int = 0
     ignored: int = 0           # caiu num clipe "unsure"
     unlabeled_events: List[ShotEvent] = field(default_factory=list)
+    missed_shots: List[Clip] = field(default_factory=list)           # os FN (para diagnóstico)
+    confirmed_events: List[ShotEvent] = field(default_factory=list)  # os FP confirmados
 
     @property
     def fp(self) -> int:
@@ -134,9 +144,10 @@ def match_events(
             used_preds.add(pi)
         metrics.tp += len(used_shots)
         metrics.fn += len(shots) - len(used_shots)
+        metrics.missed_shots.extend(s for si, s in enumerate(shots) if si not in used_shots)
         unmatched.extend(p for pi, p in enumerate(preds) if pi not in used_preds)
 
-    labeled = [c for c in clips if c.label in (LABEL_NO_SHOT, LABEL_UNSURE, LABEL_SHOT)]
+    labeled = [c for c in clips if c.label in (*NEGATIVE_LABELS, LABEL_UNSURE, LABEL_SHOT)]
     for event in unmatched:
         near = find_nearby(labeled, event.game_id, event.track_id, event.frame_id, tolerance_frames)
         if near is None:
@@ -145,6 +156,7 @@ def match_events(
         elif near.label == LABEL_UNSURE:
             metrics.ignored += 1
         else:
-            # no_shot, ou previsão duplicada sobre um arremesso já casado
+            # no_shot/rebound, ou previsão duplicada sobre um arremesso já casado
             metrics.fp_confirmed += 1
+            metrics.confirmed_events.append(event)
     return metrics

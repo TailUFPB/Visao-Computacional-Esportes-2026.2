@@ -8,7 +8,7 @@ pipeline — o que o modelo vê no treino é o que ele vê em produção.
 import numpy as np
 
 from dataclasses import dataclass, field
-from typing import Dict, Iterable, List, Optional, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 from ...core.frame_data import FrameData
 from ..pose_features import PoseFeatures
@@ -35,6 +35,7 @@ def replay_game(
     min_crop_height_px: int = 64,
     crop_padding: float = 0.15,
     window_requests: Optional[Iterable[WindowKey]] = None,
+    on_frame: Optional[Callable[[int, int], None]] = None,
 ) -> ReplayResult:
     """Roda o ShootingDetectionStep frame a frame sobre o cache.
 
@@ -43,6 +44,8 @@ def replay_game(
             por jogo — ele guarda estado entre frames).
         window_requests: (track_id, frame_id) cujas janelas devem ser
             devolvidas (para montar o dataset de treino).
+        on_frame: chamado após cada frame com (frames feitos, total) —
+            para barra de progresso.
     """
     pose_estimator = CachedPoseEstimator()
     step = ShootingDetectionStep(
@@ -62,7 +65,8 @@ def replay_game(
         evaluated=np.zeros(n, dtype=bool),
     )
 
-    for frame_id, idxs in sorted(tracks.indices_by_frame().items()):
+    frames = sorted(tracks.indices_by_frame().items())
+    for done, (frame_id, idxs) in enumerate(frames, start=1):
         pose_estimator.set_frame(tracks.boxes[idxs], tracks.keypoints[idxs])
         detections = [
             [*tracks.boxes[i].tolist(), float(tracks.confidences[i]),
@@ -79,5 +83,7 @@ def replay_game(
                 result.evaluated[i] = True
                 if (track_id, frame_id) in requested:
                     result.windows[(track_id, frame_id)] = state_manager.get_window(track_id)
+        if on_frame is not None:
+            on_frame(done, len(frames))
 
     return result

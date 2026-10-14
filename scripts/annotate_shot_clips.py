@@ -1,11 +1,13 @@
-"""Rotulagem manual dos clipes candidatos (arremesso / não arremesso).
+"""Rotulagem manual dos clipes candidatos (arremesso / não arremesso / rebote).
 
 Mostra cada clipe pendente de clips.csv em loop: o jogador alvo em
 amarelo (com esqueleto) no frame inteiro e ampliado ao lado. A borda fica
 vermelha no instante central do candidato.
 
 A pergunta é: ESTE jogador (caixa amarela) tenta um arremesso neste
-clipe? Passe, rebote, toco e bandeja abortada são "não". Troca de ID no
+clipe? Passe, toco e bandeja abortada são "não"; rebote (o jogador disputa
+ou pega a bola depois de um arremesso) é "rebote", também um "não" para o
+modelo de arremesso, mas separado para medir e contar. Troca de ID no
 meio do clipe ou jogador cortado/escondido no instante do arremesso é
 "incerto". A origem do candidato e o score da regra ficam escondidos para
 não influenciar o rótulo (use --show-score só para depurar).
@@ -16,7 +18,7 @@ centro do clipe — é nele que o treino ancora as janelas positivas e a
 avaliação mede o acerto no tempo.
 
 Teclas:
-    a  arremesso (2x)     n  não arremesso      u  incerto
+    a  arremesso (2x)     n  não arremesso      e  rebote      u  incerto
     espaço  pausa         , .  frame anterior/seguinte (pausado)
     z  desfaz o último rótulo (repetível) e volta àquele clipe
     r  recomeça o clipe   b  volta ao clipe anterior       p  pula (mantém o rótulo atual)
@@ -30,11 +32,18 @@ Uso:
     uv run python scripts/annotate_shot_clips.py --annotator maria --game LPB1_Jogo11 --speed 0.5
     uv run python scripts/annotate_shot_clips.py --annotator maria --game LPB1_Jogo1 --label shot   # revisa os arremessos
     uv run python scripts/annotate_shot_clips.py --annotator maria --clip LPB1_Jogo1:107:648        # revisa um clipe
+    uv run python scripts/annotate_shot_clips.py --annotator maria --rebound-review                 # separa os rebotes
+
+--rebound-review revisa os clipes "não" com chance de serem rebote: os que
+caem de 0,5 a 4 s depois de um arremesso de outro jogador e os que
+receberam um falso positivo do modelo (de --false-events, o relatório do
+analyze_shooting_errors.py).
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -49,6 +58,7 @@ import numpy as np
 from src.actions.shot_dataset import (
     LABEL_NO_SHOT,
     LABEL_PENDING,
+    LABEL_REBOUND,
     LABEL_SHOT,
     LABEL_UNSURE,
     VALID_LABELS,
@@ -56,16 +66,17 @@ from src.actions.shot_dataset import (
     GameTracks,
     ShotDatasetLayout,
     load_clips,
+    rebound_review_queue,
     save_clips,
 )
 from src.core.coco_skeleton import COCO_SKELETON_EDGES
 
-KEY_LABELS = {ord("a"): LABEL_SHOT, ord("n"): LABEL_NO_SHOT, ord("u"): LABEL_UNSURE}
+KEY_LABELS = {ord("a"): LABEL_SHOT, ord("n"): LABEL_NO_SHOT, ord("e"): LABEL_REBOUND, ord("u"): LABEL_UNSURE}
 TARGET_COLOR = (0, 255, 255)
 OTHER_COLOR = (160, 160, 160)
 CENTER_COLOR = (0, 0, 255)
 DISPLAY_WIDTH = 1280
-RELEASE_HINT = "ARREMESSO: , . ate o release (bola saindo da mao) e aperte [a] | [n] [u] mudam o rotulo"
+RELEASE_HINT = "ARREMESSO: , . ate o release (bola saindo da mao) e aperte [a] | [n] [e] [u] mudam o rotulo"
 ZOOM_PANEL = 360       # lado (px) do painel com o jogador ampliado
 
 
@@ -77,10 +88,14 @@ def parse_args() -> argparse.Namespace:
                         help="Procura o vídeo por nome aqui, se o caminho gravado no cache não existir.")
     parser.add_argument("--game", default=None, help="Só clipes deste jogo.")
     parser.add_argument("--relabel", action="store_true", help="Inclui clipes já rotulados.")
-    parser.add_argument("--label", choices=(LABEL_SHOT, LABEL_NO_SHOT, LABEL_UNSURE), default=None,
+    parser.add_argument("--label", choices=(LABEL_SHOT, LABEL_NO_SHOT, LABEL_REBOUND, LABEL_UNSURE), default=None,
                         help="Revisa só os clipes com este rótulo (ex.: shot, para conferir os releases).")
     parser.add_argument("--clip", nargs="+", default=None,
                         help="Revisa só estes clipes (clip_id, ex.: LPB1_Jogo1:107:648).")
+    parser.add_argument("--rebound-review", action="store_true",
+                        help="Revisa os clipes 'não' que podem ser rebote (ver acima).")
+    parser.add_argument("--false-events", type=Path, default=Path("outputs/shooting/error_analysis.json"),
+                        help="Relatório com os falsos positivos do modelo (usado por --rebound-review).")
     parser.add_argument("--speed", type=float, default=1.0, help="0.5 = câmera lenta.")
     parser.add_argument("--show-score", action="store_true")
     return parser.parse_args()
@@ -194,6 +209,15 @@ def resolve_video(tracks: GameTracks, video_dir: Optional[Path]) -> Path:
     raise FileNotFoundError(f"Vídeo de {tracks.game_id} não encontrado: {path} (use --video-dir)")
 
 
+def _load_false_events(path: Path) -> List[Tuple[str, int, int]]:
+    """(jogo, track, frame) dos falsos positivos do analyze_shooting_errors.py; vazio sem relatório."""
+    if not path.exists():
+        print(f"[!] {path} não existe: a fila usa só a janela depois dos arremessos.")
+        return []
+    report = json.loads(path.read_text(encoding="utf-8"))
+    return [(e["game_id"], int(e["track_id"]), int(e["frame_id"])) for e in report.get("false_events", [])]
+
+
 def main() -> int:
     args = parse_args()
     layout = ShotDatasetLayout(args.dataset_dir)
@@ -204,6 +228,10 @@ def main() -> int:
             print(f"ERROR: clipes não encontrados: {sorted(unknown)}", file=sys.stderr)
             return 1
         queue = [c for c in clips if c.clip_id in args.clip]
+    elif args.rebound_review:
+        queue = rebound_review_queue(clips, _load_false_events(args.false_events))
+        if args.game:
+            queue = [c for c in queue if c.game_id == args.game]
     else:
         wanted = {args.label} if args.label else ({LABEL_PENDING} if not args.relabel else VALID_LABELS)
         queue = [
@@ -262,7 +290,7 @@ def main() -> int:
         extra = f" | regra {clip.rule_score:.2f} ({clip.source})" if args.show_score else ""
         current = f" | atual: {clip.label}" if clip.label else ""
         header = (f"{pos + 1}/{len(queue)} {clip.clip_id}{current}{extra}"
-                  "  [a]rremesso [n]ao [u]ncerto [p]ula [z]desfaz  espaco , . r b q")
+                  "  [a]rremesso [n]ao r[e]bote [u]ncerto [p]ula [z]desfaz  espaco , . r b q")
         delay = max(1, int(1000 / (tracks.fps * args.speed)))
 
         i, paused, marking_release, action = 0, False, False, None

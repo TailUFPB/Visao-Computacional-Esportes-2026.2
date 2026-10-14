@@ -21,8 +21,13 @@ from pathlib import Path
 # scripts/ esta fora do PYTHONPATH default — adiciona a raiz do projeto.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from src.core.console import silence_library_noise
+
+silence_library_noise()
+
 import numpy as np
 import sklearn
+from rich.table import Table
 
 from src.actions.learned_shooting_classifier import DEFAULT_SHOOTING_MODEL_PATH, ShootingModelBundle
 from src.actions.shot_dataset import GameSplit, ShotDatasetLayout, dataset_fingerprint, load_clips
@@ -31,6 +36,17 @@ from src.actions.shot_dataset.training import (
     train_shooting_gbm,
     tune_event_threshold,
 )
+from src.core.console import console, info, step
+from src.core.progress import game_progress, progress_bar
+
+
+def _metrics_table(title: str, metrics: dict) -> Table:
+    table = Table(title=title, title_justify="left", title_style="bold", min_width=48)
+    table.add_column("métrica", style="dim")
+    table.add_column("valor", justify="right")
+    for key, value in metrics.items():
+        table.add_row(key, f"{value:.4f}" if isinstance(value, float) else str(value))
+    return table
 
 
 def parse_args() -> argparse.Namespace:
@@ -45,6 +61,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--cv-folds", type=int, default=5)
     parser.add_argument("--tolerance", type=float, default=1.0,
                         help="Segundos (casamento por evento na escolha do limiar, igual à avaliação).")
+    parser.add_argument("--refractory", type=int, default=45,
+                        help="Frames sem novo disparo do mesmo track após um arremesso (~1,5 s).")
     parser.add_argument("--seed", type=int, default=0)
     return parser.parse_args()
 
@@ -53,41 +71,53 @@ def main() -> int:
     args = parse_args()
     layout = ShotDatasetLayout(args.dataset_dir)
     if not layout.splits_json.exists():
-        print("ERROR: sem splits.json — rode `scripts/shot_dataset.py split`.", file=sys.stderr)
+        console.print("[bold red]✘[/] sem splits.json — rode `scripts/shot_dataset.py split`.")
         return 1
     split = GameSplit.load(layout.splits_json)
     split.check_covers(layout.game_ids())
     clips = load_clips(layout.clips_csv)
 
-    dataset = build_window_dataset(
-        layout, clips, split.train,
-        window_size=args.window,
-        jitter_frames=args.jitter,
-        negative_stride=args.negative_stride,
-        min_crop_height_px=args.min_crop_height,
-    )
-    print(f"[*] jogos de treino: {split.train}")
-    print(f"[*] janelas: {len(dataset.y)} ({int(dataset.y.sum())} de arremesso), "
-          f"{len(set(dataset.clip_ids))} clipes, {len(dataset.dropped_clips)} sem janela completa")
+    console.rule("[bold]Treino do modelo de arremesso")
+    info("dataset", str(args.dataset_dir))
+    info("treino", f"{len(split.train)} jogos: {', '.join(split.train)}")
+    info("validação", f"{len(split.val)} jogos: {', '.join(split.val)}")
+    info("janela", f"{args.window} frames")
+
+    with step("Montando janelas dos clipes", spinner=False), game_progress("janelas") as on_progress:
+        dataset = build_window_dataset(
+            layout, clips, split.train,
+            window_size=args.window,
+            jitter_frames=args.jitter,
+            negative_stride=args.negative_stride,
+            min_crop_height_px=args.min_crop_height,
+            on_progress=on_progress,
+        )
+    info("janelas", f"{len(dataset.y)} ({int(dataset.y.sum())} de arremesso)")
+    info("clipes", f"{len(set(dataset.clip_ids))}, {len(dataset.dropped_clips)} sem janela completa")
 
     wrist_max = dataset.X[:, dataset.feature_names.index("wrist_rel_max")]
     gated = int(((wrist_max < 0.0) | np.isnan(wrist_max))[dataset.y == 1].sum())
-    print(f"[*] janelas de arremesso descartadas pelo filtro do punho: {gated}/{int(dataset.y.sum())}")
+    info("filtro punho", f"{gated}/{int(dataset.y.sum())} janelas de arremesso descartadas", "yellow" if gated else "white")
 
-    model, report = train_shooting_gbm(dataset, n_splits=args.cv_folds, seed=args.seed)
+    with step("Validação cruzada por jogo + modelo final", spinner=False), progress_bar("folds") as progress:
+        task = progress.add_task("", total=None)
+        model, report = train_shooting_gbm(
+            dataset, n_splits=args.cv_folds, seed=args.seed,
+            on_fold=lambda done, total: progress.update(task, completed=done, total=total),
+        )
     event_cv = {}
     if report.cv:
-        print("[*] validação cruzada por jogo (nível de janela):")
-        for key, value in report.cv.items():
-            print(f"    {key:<22} {value}")
-        print("[*] escolhendo o limiar por evento nos jogos de treino (fora da amostra)...")
-        report.enter_score, report.exit_score, event_cv = tune_event_threshold(
-            layout, clips, report.fold_models, args.window, args.min_crop_height, args.tolerance,
-        )
-        print(f"    por evento no limiar escolhido: {event_cv}")
+        console.print(_metrics_table("Validação cruzada (nível de janela)", report.cv))
+        with (step("Escolhendo o limiar por evento (fora da amostra)", spinner=False),
+              game_progress("limiar") as on_progress):
+            report.enter_score, report.exit_score, event_cv = tune_event_threshold(
+                layout, clips, report.fold_models, args.window, args.min_crop_height, args.tolerance,
+                on_progress=on_progress, refractory_frames=args.refractory,
+            )
+        console.print(_metrics_table("Por evento no limiar escolhido", event_cv))
     else:
-        print("[!] < 2 jogos de treino: sem validação cruzada, limiar padrão 0.5.")
-    print(f"[*] histerese: enter={report.enter_score} exit={report.exit_score}")
+        console.print("[yellow]![/] < 2 jogos de treino: sem validação cruzada, limiar padrão 0.5.")
+    info("histerese", f"enter={report.enter_score} exit={report.exit_score} refratário={args.refractory}", "bold")
 
     metadata = {
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -108,9 +138,10 @@ def main() -> int:
         enter_score=report.enter_score,
         exit_score=report.exit_score,
         metadata=metadata,
+        refractory_frames=args.refractory,
     ).save(args.output)
     args.output.with_suffix(".json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n")
-    print(f"[*] modelo salvo em {args.output} (+ {args.output.with_suffix('.json').name})")
+    console.print(f"[bold green]✔[/] Modelo salvo em {args.output} [dim](+ {args.output.with_suffix('.json').name})[/]")
     return 0
 
 

@@ -13,17 +13,20 @@ class ShootingStateManager:
         enter_score: float = 0.6,
         exit_score: float = 0.35,
         stale_after_frames: int = 60,
+        refractory_frames: int = 0,     # após sair do estado, o track não reentra por N frames
     ):
         self.classifier = classifier
         self.window_size = window_size
         self.enter_score = enter_score
         self.exit_score = exit_score
         self.stale_after_frames = stale_after_frames
+        self.refractory_frames = refractory_frames
 
         self._windows: Dict[int, Deque[Tuple[PoseFeatures, bool]]] = {}
         self._state: Dict[int, bool] = {}
         self._last_score: Dict[int, float] = {}
         self._last_seen_frame: Dict[int, int] = {}
+        self._last_exit_frame: Dict[int, int] = {}
 
     def register_and_classify(
         self, track_id: int, features: PoseFeatures, detector_prior: bool, frame_id: int
@@ -42,12 +45,18 @@ class ShootingStateManager:
         )
         self._last_score[track_id] = score
 
-        # Histerese: liga em enter_score, só desliga abaixo de exit_score
+        # Histerese: liga em enter_score, só desliga abaixo de exit_score.
+        # Refratário: logo após um arremesso o mesmo track não dispara de novo
+        # (o score oscila em torno do limiar e geraria um evento duplicado).
         currently_on = self._state.get(track_id, False)
         if currently_on:
             is_shooting = score > self.exit_score
+            if not is_shooting:
+                self._last_exit_frame[track_id] = frame_id
         else:
-            is_shooting = score >= self.enter_score
+            last_exit = self._last_exit_frame.get(track_id)
+            refractory = last_exit is not None and frame_id - last_exit < self.refractory_frames
+            is_shooting = score >= self.enter_score and not refractory
         self._state[track_id] = is_shooting
 
         return is_shooting, score
@@ -77,3 +86,4 @@ class ShootingStateManager:
             self._state.pop(track_id, None)
             self._last_score.pop(track_id, None)
             self._last_seen_frame.pop(track_id, None)
+            self._last_exit_frame.pop(track_id, None)

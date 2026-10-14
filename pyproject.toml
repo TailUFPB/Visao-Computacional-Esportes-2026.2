@@ -23,6 +23,7 @@ dependencies = [
     "supervision>=0.21.0",
     "scipy>=1.13.0",
     "trackers==2.4.0",
+    "rich>=13.0.0",
 ]
 
 [dependency-groups]

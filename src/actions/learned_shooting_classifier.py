@@ -32,6 +32,7 @@ class ShootingModelBundle:
     enter_score: float           # histerese escolhida na validação cruzada
     exit_score: float
     metadata: Dict[str, Any] = field(default_factory=dict)
+    refractory_frames: int = 0   # bundles antigos não têm: sem refratário
 
     def save(self, path: Union[str, Path]) -> None:
         path = Path(path)
@@ -120,6 +121,7 @@ def create_shooting_state_manager(
     window_size: Optional[int] = None,
     enter_score: Optional[float] = None,
     exit_score: Optional[float] = None,
+    refractory_frames: Optional[int] = None,
 ) -> ShootingStateManager:
     """Monta o ShootingStateManager com o modelo aprendido ou, sem ele, com a regra.
 
@@ -128,13 +130,13 @@ def create_shooting_state_manager(
     do modelo, a menos que sejam sobrescritas explicitamente.
     """
     classifier: BaseShootingClassifier
-    defaults = (RULE_WINDOW_SIZE, RULE_ENTER_SCORE, RULE_EXIT_SCORE)
+    defaults = (RULE_WINDOW_SIZE, RULE_ENTER_SCORE, RULE_EXIT_SCORE, 0)
 
     if model_path is not None and Path(model_path).exists():
         try:
             bundle = ShootingModelBundle.load(model_path)
             classifier = LearnedShootingClassifier.from_bundle(bundle)
-            defaults = (bundle.window_size, bundle.enter_score, bundle.exit_score)
+            defaults = (bundle.window_size, bundle.enter_score, bundle.exit_score, bundle.refractory_frames)
             print(f"[shooting] modelo aprendido: {model_path}")
         except (ValueError, OSError, KeyError, TypeError) as exc:
             print(f"[shooting] AVISO: modelo {model_path} inválido ({exc}); usando a regra.")
@@ -149,4 +151,5 @@ def create_shooting_state_manager(
         window_size=window_size if window_size is not None else defaults[0],
         enter_score=enter_score if enter_score is not None else defaults[1],
         exit_score=exit_score if exit_score is not None else defaults[2],
+        refractory_frames=refractory_frames if refractory_frames is not None else defaults[3],
     )

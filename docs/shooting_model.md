@@ -77,6 +77,16 @@ uv run python scripts/extract_shot_tracks.py \
   minuto de processamento.
 - Velocidade medida: ~7 fps num Apple M5 sem CUDA, ou seja, ~35 min por
   jogo de 8 min. Rode em segundo plano.
+- **Vários jogos de uma vez:** `--queue fila.txt` (um `GAME_ID=VIDEO` por
+  linha) ou `--job GAME_ID=VIDEO` repetido, com `--debug-dir
+  outputs/shooting` para o vídeo de IDs de cada jogo. Os modelos carregam
+  uma vez, jogos com cache são pulados e a tela mostra a fila, uma barra por
+  jogo com fps e um resumo no fim.
+- **GPU NVIDIA no Windows:** o `uv.lock` traz o torch de CPU (~2 fps num
+  Ryzen 7). Para usar CUDA (~10 fps numa RTX 4050) sem mexer no lock:
+  `uv pip install --reinstall torch==2.8.0 torchvision==0.23.0 --index-url
+  https://download.pytorch.org/whl/cu126` e rode com `uv run --no-sync`
+  (sem isso o `uv` volta o torch de CPU). A tela mostra o dispositivo usado.
 - O `--debug-video` desenha os IDs de track **desta** extração. É o que você
   usa para adicionar à mão arremessos que nenhum candidato pegou (passo 3).
 
@@ -109,16 +119,22 @@ uv run python scripts/annotate_shot_clips.py --annotator seu_nome
 ```
 
 Cada clipe tem ~2 s, com o jogador alvo em amarelo e ampliado ao lado.
-Teclas: `a` arremesso, `n` não arremesso, `u` incerto, `p` pula (mantém o
+Teclas: `a` arremesso, `n` não arremesso, `e` rebote, `u` incerto, `p` pula (mantém o
 rótulo), `z` desfaz o último rótulo, espaço pausa, `,` e `.` avançam frame
 a frame, `b` volta, `q` sai. Tudo é salvo a cada rótulo, e o terminal
 lista cada rótulo com o id do clipe.
 
 Para revisar: `--label shot` mostra só os clipes com aquele rótulo, e
-`--clip <id> [<id> ...]` mostra só os clipes indicados.
+`--clip <id> [<id> ...]` mostra só os clipes indicados. `--rebound-review`
+mostra os clipes `n` que podem ser rebote: os que caem de 0,5 a 4 s depois
+de um arremesso de outro jogador e os que receberam um falso positivo do
+modelo (lidos de `outputs/shooting/error_analysis.json`).
 
 - **Critério:** *este* jogador (caixa amarela) tenta um arremesso no
-  clipe? Passe, rebote, toco e finta são `n`. Troca de ID no meio do
+  clipe? Passe, toco e finta são `n`. Rebote (disputar ou pegar a bola
+  depois de um arremesso) é `e`: para o modelo de arremesso ele é um
+  negativo igual ao `n`, mas fica separado para medir quanto confunde o
+  modelo e, no futuro, contar rebotes. Troca de ID no meio do
   clipe, ou jogador escondido no instante do arremesso, é `u`.
 - **Arremesso pede o release:** o primeiro `a` pausa o vídeo. Ajuste com
   `,` e `.` até o frame em que a bola sai da mão e aperte `a` de novo.
@@ -186,6 +202,31 @@ uv run python scripts/eval_shooting_events.py --sweep
   jogos de validação.
 - Resultado em `outputs/shooting/eval_events.json`.
 
+### 5b. Diagnosticar os erros
+
+```bash
+uv run python scripts/analyze_shooting_errors.py
+```
+
+Responde **onde** o modelo perde antes de mexer nele. Para cada arremesso
+perdido, aponta a primeira causa que vale, nesta ordem:
+
+| Causa | Significa | Onde atacar |
+|---|---|---|
+| `track_absent` | o track rotulado não aparece perto do release | tracker (troca de ID) |
+| `small_player` | aparece, mas o crop tem menos de `min_crop_height_px` | pose / resolução |
+| `short_track` | menos frames avaliados que a janela até o release | janela parcial / tracker |
+| `fired_outside_tolerance` | passou do enter, mas a borda de subida caiu longe do release | histerese |
+| `low_valid_pose` / `wrist_gate` | o modelo nem rodou (pose ruim, punho nunca acima do ombro) | pose / filtro |
+| `low_score` | o modelo rodou e deu score abaixo do enter | features / modelo |
+
+A coluna `outro_track` marca quando outro track disparou no mesmo lugar
+(IoU ≥ 0,5), o sinal de troca de ID. Os falsos positivos são separados em
+`duplicate`, `id_switch_twin` (o gêmeo de uma troca de ID), `no_shot` e
+`unlabeled`, e contados pela classe do detector no disparo. No fim, sai a
+importância por permutação das features nas janelas do split (queda de
+average precision). Resultado em `outputs/shooting/error_analysis.json`.
+
 ### 6. Usar no pipeline
 
 ```bash
@@ -206,7 +247,8 @@ treino nem na escolha do limiar. Tolerância de 1 s, mesmo track.
 |---|---|---|---|---|
 | Regra (baseline) | 24 / 0,6 / 0,35 | 0,33 | 0,25 (14/55) | 0,29 |
 | Modelo v2 (4 jogos de treino) | 30 / 0,9 / 0,525 | 0,65 | 0,40 (22/55) | 0,49 |
-| **Modelo v3** (6 jogos de treino) | 30 / 0,9 / 0,525 | **0,70** | **0,58** (32/55) | **0,63** |
+| Modelo v3 (6 jogos de treino) | 30 / 0,9 / 0,525 | 0,70 | 0,58 (32/55) | 0,63 |
+| **Modelo v3 + refratário** | 30 / 0,9 / 0,525 / 45 | **0,74** | **0,58** (32/55) | **0,65** |
 
 - No ponto de operação, **todos os disparos dos três métodos estão
   rotulados**, então a precisão é exata.
@@ -218,8 +260,16 @@ treino nem na escolha do limiar. Tolerância de 1 s, mesmo track.
 - Histórico: o v1 (treinado só com candidatos da regra) disparava muito em
   trechos que nunca tinha visto. A rodada de "ensinar com os erros" (v2) e
   mais 2 jogos de treino (v3) é que levaram ao resultado acima.
-- O v3 é o `models/shooting/shot_gbm.joblib` (padrão do pipeline). Os
-  arquivos `_v0` a `_v3` ficam ao lado para comparação.
+- **Refratário (out/2026).** Depois que um track sai do estado de
+  arremesso, ele não dispara de novo por 45 frames (~1,5 s;
+  `refractory_frames` no `ShootingStateManager` e no `detect_events`).
+  O score oscila em volta do limiar no fim do arremesso e gerava um
+  segundo evento: o refratário tirou os 3 falsos positivos duplicados
+  da validação sem perder nenhum acerto. O valor fica salvo no bundle
+  (`refractory_frames`) e `train_shooting_model.py --refractory` o
+  ajusta; bundles antigos carregam com 0.
+- O v3 + refratário é o `models/shooting/shot_gbm.joblib` (padrão do
+  pipeline). Os arquivos `_v0` a `_v3` ficam ao lado para comparação.
 - Limitação: todos os jogos de validação são 360p do mesmo torneio. Para
   medir a generalização, inclua jogos de outros torneios e em 720p.
 
@@ -277,6 +327,20 @@ dataset em que foi treinado (`dataset_fingerprint` no `.json` ao lado do
   entregam as janelas brutas (`ReplayResult.windows`); falta só o modelo.
   Critério para adotar: ganho de F1 por evento no mesmo split de
   validação.
+- **Features da bola: testadas e não adotadas (out/2026).** Distância
+  bola–punho (série com as 6 estatísticas), fração de frames com bola
+  perto do punho, altura da bola, confiança dos keypoints do braço e
+  altura do outro punho (47 features). No cache, perto do release a bola
+  fica a 0,82 torso do punho nos arremessos contra 3,38 nos `no_shot`, e
+  as features da bola viraram a 2ª e a 4ª mais importantes. Na validação
+  os `no_shot` caíram de 11 para 3, mas o limiar escolhido no treino subiu
+  para 0,95 e o recall caiu (28/55): F1 0,615 contra 0,653 do v3 +
+  refratário. Vale retestar com mais jogos de treino ou com uma escolha de
+  limiar mais estável. A bola só é detectada em ~9% dos frames no 360p
+  (19% no 720p).
+- **Aro como feature: indisponível no cache.** O RF-DETR quase nunca
+  detecta o aro com `--conf 0.5` (12 detecções num jogo inteiro). Exigiria
+  reextrair os vídeos com outro limiar ou marcar o aro à mão.
 - **Posse de bola como feature.** O detector tem `player-in-possession`,
   e quem arremessa quase sempre estava com a bola no instante anterior.
   Seria uma mudança pequena no prior do `ShootingStateManager`: guardar a

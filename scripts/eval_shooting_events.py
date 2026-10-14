@@ -28,6 +28,10 @@ from typing import Dict, List
 # scripts/ esta fora do PYTHONPATH default — adiciona a raiz do projeto.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from src.core.console import silence_library_noise
+
+silence_library_noise()
+
 import numpy as np
 
 from src.actions.learned_shooting_classifier import (
@@ -52,6 +56,9 @@ from src.actions.shot_dataset import (
     save_clips,
 )
 
+from src.core.console import step
+from src.core.progress import game_progress
+
 SWEEP_ENTER = np.round(np.arange(0.2, 0.95, 0.05), 2)
 
 
@@ -64,6 +71,8 @@ def parse_args() -> argparse.Namespace:
                         help="Avalia só estes jogos do split (ex.: os que já estão anotados).")
     parser.add_argument("--tolerance", type=float, default=1.0, help="Segundos.")
     parser.add_argument("--min-crop-height", type=int, default=64)
+    parser.add_argument("--refractory", type=int, default=None,
+                        help="Refratário do modelo em frames (padrão: o salvo no modelo).")
     parser.add_argument("--sweep", action="store_true", help="Tabela precision/recall por limiar.")
     parser.add_argument("--export-unlabeled", action="store_true",
                         help="Acrescenta as previsões sem rótulo em clips.csv (source=eval-<método>).")
@@ -71,11 +80,12 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def evaluate(scored, clips: List[Clip], enter: float, exit_: float, tolerance_s: float) -> EventMetrics:
+def evaluate(scored, clips: List[Clip], enter: float, exit_: float, tolerance_s: float,
+             refractory: int = 0) -> EventMetrics:
     """Soma as métricas de todos os jogos para um par (enter, exit)."""
     total = EventMetrics()
     for tracks, replay in scored:
-        events = detect_events(tracks, replay, enter, exit_)
+        events = detect_events(tracks, replay, enter, exit_, refractory_frames=refractory)
         m = match_events(events, [c for c in clips if c.game_id == tracks.game_id],
                          tolerance_frames=int(round(tolerance_s * tracks.fps)))
         total.tp += m.tp
@@ -118,27 +128,33 @@ def main() -> int:
     if pending:
         print(f"[!] {pending} clipes pendentes nos jogos avaliados — anote antes de confiar no resultado.")
 
+    refractory = bundle.refractory_frames if args.refractory is None else args.refractory
     methods = {
-        "regra": (lambda: create_shooting_state_manager(model_path=None), RULE_ENTER_SCORE, RULE_EXIT_SCORE),
-        "modelo": (lambda: create_shooting_state_manager(args.model), bundle.enter_score, bundle.exit_score),
+        "regra": (lambda: create_shooting_state_manager(model_path=None), RULE_ENTER_SCORE, RULE_EXIT_SCORE, 0),
+        "modelo": (lambda: create_shooting_state_manager(args.model), bundle.enter_score, bundle.exit_score,
+                   refractory),
     }
     report: Dict = {"split": args.split, "games": games, "tolerance_s": args.tolerance, "methods": {}}
     print(f"[*] jogos ({args.split}): {games}\n")
 
-    for name, (make_manager, enter, exit_) in methods.items():
+    for name, (make_manager, enter, exit_, refr) in methods.items():
         scored = []
-        for game_id in games:
-            tracks = GameTracks.load(layout.tracks_path(game_id))
-            scored.append((tracks, replay_game(tracks, make_manager(), min_crop_height_px=args.min_crop_height)))
+        with step(f"Reprocessando os jogos com: {name}", spinner=False), game_progress(name) as on_progress:
+            for game_id in games:
+                tracks = GameTracks.load(layout.tracks_path(game_id))
+                scored.append((tracks, replay_game(
+                    tracks, make_manager(), min_crop_height_px=args.min_crop_height,
+                    on_frame=lambda done, total, g=game_id: on_progress(g, done, total),
+                )))
 
-        metrics = evaluate(scored, clips, enter, exit_, args.tolerance)
+        metrics = evaluate(scored, clips, enter, exit_, args.tolerance, refr)
         print_metrics(name, metrics, enter, exit_)
-        entry = {"enter": enter, "exit": exit_, **metrics.as_dict()}
+        entry = {"enter": enter, "exit": exit_, "refractory": refr, **metrics.as_dict()}
 
         ratio = exit_ / enter
         sweep = []
         for sweep_enter in SWEEP_ENTER:
-            m = evaluate(scored, clips, float(sweep_enter), float(sweep_enter * ratio), args.tolerance)
+            m = evaluate(scored, clips, float(sweep_enter), float(sweep_enter * ratio), args.tolerance, refr)
             sweep.append({"enter": float(sweep_enter), **m.as_dict()})
             if args.sweep:
                 print_metrics("", m, float(sweep_enter), round(float(sweep_enter * ratio), 3))

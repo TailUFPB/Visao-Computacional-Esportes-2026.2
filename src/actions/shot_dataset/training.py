@@ -3,7 +3,7 @@
 import numpy as np
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import average_precision_score, roc_auc_score
@@ -13,11 +13,14 @@ from ..learned_shooting_classifier import LearnedShootingClassifier
 from ..rule_based_shooting_classifier import RuleBasedShootingClassifier
 from ..shooting_state_manager import ShootingStateManager
 from ..window_features import WindowFeatureBuilder
-from .clips import LABEL_NO_SHOT, LABEL_SHOT, Clip
+from .clips import LABEL_SHOT, NEGATIVE_LABELS, Clip
 from .events import EventMetrics, detect_events, match_events
 from .layout import ShotDatasetLayout
 from .replay import replay_game
 from .tracks import GameTracks
+
+# (jogo, frames feitos, total) — chamado a cada frame do replay, para barra de progresso
+GameProgress = Callable[[str, int, int], None]
 
 # Histerese: exit proporcional ao enter, na mesma razão da regra (0.35 / 0.6)
 EXIT_TO_ENTER_RATIO = 0.35 / 0.6
@@ -47,6 +50,7 @@ def build_window_dataset(
     negative_stride: int = 3,
     min_crop_height_px: int = 64,
     builder: Optional[WindowFeatureBuilder] = None,
+    on_progress: Optional[GameProgress] = None,
 ) -> WindowDataset:
     """Janelas rotuladas a partir dos clipes.
 
@@ -66,7 +70,7 @@ def build_window_dataset(
     rows, labels, groups, clip_ids, dropped = [], [], [], [], []
 
     for game_id in game_ids:
-        game_clips = [c for c in clips if c.game_id == game_id and c.label in (LABEL_SHOT, LABEL_NO_SHOT)]
+        game_clips = [c for c in clips if c.game_id == game_id and c.label in (LABEL_SHOT, *NEGATIVE_LABELS)]
         if not game_clips:
             continue
         releases = [(c.track_id, c.center_frame) for c in game_clips if c.label == LABEL_SHOT]
@@ -81,6 +85,7 @@ def build_window_dataset(
             ShootingStateManager(RuleBasedShootingClassifier(), window_size=window_size),
             min_crop_height_px=min_crop_height_px,
             window_requests=requests,
+            on_frame=_bind_game(on_progress, game_id),
         )
         for clip in game_clips:
             windows = [replay.windows.get((clip.track_id, end)) for end in ends[clip.clip_id]]
@@ -144,8 +149,13 @@ class TrainReport:
     fold_models: Dict[str, Any] = field(default_factory=dict)
 
 
-def train_shooting_gbm(dataset: WindowDataset, n_splits: int = 5, seed: int = 0):
+def train_shooting_gbm(
+    dataset: WindowDataset, n_splits: int = 5, seed: int = 0,
+    on_fold: Optional[Callable[[int, int], None]] = None,
+):
     """Validação cruzada agrupada por jogo (escolhe o limiar) + ajuste final em tudo.
+
+    on_fold é chamado após cada fold com (folds feitos, total).
 
     Returns:
         (modelo ajustado, TrainReport)
@@ -164,13 +174,16 @@ def train_shooting_gbm(dataset: WindowDataset, n_splits: int = 5, seed: int = 0)
 
     if len(games) >= 2:
         oof = np.zeros(len(dataset.y), dtype=np.float64)
-        for train_idx, test_idx in GroupKFold(n_splits=min(n_splits, len(games))).split(
+        n_folds = min(n_splits, len(games))
+        for fold, (train_idx, test_idx) in enumerate(GroupKFold(n_splits=n_folds).split(
             dataset.X, dataset.y, dataset.groups
-        ):
+        ), start=1):
             model = make_gbm(seed).fit(dataset.X[train_idx], dataset.y[train_idx])
             oof[test_idx] = model.predict_proba(dataset.X[test_idx])[:, 1]
             for game in np.unique(dataset.groups[test_idx]):
                 report.fold_models[str(game)] = model
+            if on_fold is not None:
+                on_fold(fold, n_folds)
 
         threshold, f1 = best_f1_threshold(dataset.y, oof)
         report.enter_score = threshold
@@ -194,6 +207,8 @@ def tune_event_threshold(
     window_size: int,
     min_crop_height_px: int = 64,
     tolerance_s: float = 1.0,
+    on_progress: Optional[GameProgress] = None,
+    refractory_frames: int = 0,
 ) -> Tuple[float, float, Dict[str, float]]:
     """Escolhe o limiar de entrada pelo F1 POR EVENTO, no jogo inteiro, fora da amostra.
 
@@ -210,13 +225,17 @@ def tune_event_threshold(
         tracks = GameTracks.load(layout.tracks_path(game_id))
         classifier = LearnedShootingClassifier(model, min_window_frames=window_size)
         manager = ShootingStateManager(classifier, window_size=window_size)
-        scored.append((tracks, replay_game(tracks, manager, min_crop_height_px=min_crop_height_px)))
+        scored.append((tracks, replay_game(
+            tracks, manager, min_crop_height_px=min_crop_height_px,
+            on_frame=_bind_game(on_progress, game_id),
+        )))
 
     results = []
     for enter in EVENT_SWEEP:
         total = EventMetrics()
         for tracks, replay in scored:
-            events = detect_events(tracks, replay, float(enter), float(enter * EXIT_TO_ENTER_RATIO))
+            events = detect_events(tracks, replay, float(enter), float(enter * EXIT_TO_ENTER_RATIO),
+                                   refractory_frames=refractory_frames)
             m = match_events(events, [c for c in clips if c.game_id == tracks.game_id],
                              tolerance_frames=int(round(tolerance_s * tracks.fps)))
             total.tp, total.fn = total.tp + m.tp, total.fn + m.fn
@@ -248,6 +267,12 @@ def best_f1_threshold(y: np.ndarray, scores: np.ndarray) -> tuple:
     f1s = np.asarray(f1s)
     best = np.flatnonzero(f1s >= f1s.max() - 1e-9)
     return float(thresholds[best[len(best) // 2]]), float(f1s.max())
+
+
+def _bind_game(on_progress: Optional[GameProgress], game_id: str):
+    if on_progress is None:
+        return None
+    return lambda done, total: on_progress(game_id, done, total)
 
 
 def _safe_metric(fn, y, scores) -> float:

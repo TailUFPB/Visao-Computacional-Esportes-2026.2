@@ -11,7 +11,7 @@ import os
 
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
-from typing import Iterable, List, Optional, Union
+from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from ...detectors.players.classes import SHOOTING_CLASS_IDS
 from .replay import ReplayResult
@@ -20,8 +20,11 @@ from .tracks import GameTracks
 LABEL_SHOT = "shot"
 LABEL_NO_SHOT = "no_shot"
 LABEL_UNSURE = "unsure"     # troca de ID no meio do clipe, jogador cortado, etc.
+LABEL_REBOUND = "rebound"   # não arremesso: disputa/pega a bola depois de um arremesso
 LABEL_PENDING = ""
-VALID_LABELS = {LABEL_SHOT, LABEL_NO_SHOT, LABEL_UNSURE, LABEL_PENDING}
+VALID_LABELS = {LABEL_SHOT, LABEL_NO_SHOT, LABEL_UNSURE, LABEL_REBOUND, LABEL_PENDING}
+# Negativos do modelo de arremesso (o rebote é separado só para medir e, no futuro, contar)
+NEGATIVE_LABELS = (LABEL_NO_SHOT, LABEL_REBOUND)
 
 # Origem do candidato (combinadas com "+" quando coincidem)
 SOURCE_RULE = "rule"        # pico do score da regra
@@ -113,6 +116,39 @@ def find_nearby(
         if dist < best_dist:
             best, best_dist = clip, dist
     return best
+
+
+def rebound_review_queue(
+    clips: Sequence[Clip],
+    false_events: Iterable[Tuple[str, int, int]] = (),
+    fps: float = 30.0,
+    min_after_s: float = 0.5,
+    max_after_s: float = 4.0,
+    tolerance_frames: int = 30,
+) -> List[Clip]:
+    """Clipes negativos a revisar como possível rebote.
+
+    - centro de 0,5 a 4 s depois do release de um arremesso rotulado de
+      OUTRO jogador no mesmo jogo (janela típica de rebote);
+    - clipes onde caiu um falso positivo do modelo (game_id, track_id, frame).
+    """
+    negatives = [c for c in clips if c.label in NEGATIVE_LABELS]
+    releases: Dict[str, List[Tuple[int, int]]] = {}
+    for c in clips:
+        if c.label == LABEL_SHOT:
+            releases.setdefault(c.game_id, []).append((c.center_frame, c.track_id))
+    lo, hi = min_after_s * fps, max_after_s * fps
+
+    queue = {
+        c.clip_id: c for c in negatives
+        if any(lo <= c.center_frame - frame <= hi and track != c.track_id
+               for frame, track in releases.get(c.game_id, ()))
+    }
+    for game_id, track_id, frame in false_events:
+        near = find_nearby(negatives, game_id, track_id, frame, tolerance_frames)
+        if near is not None:
+            queue[near.clip_id] = near
+    return sorted(queue.values(), key=lambda c: (c.game_id, c.center_frame, c.track_id))
 
 
 @dataclass(frozen=True)
