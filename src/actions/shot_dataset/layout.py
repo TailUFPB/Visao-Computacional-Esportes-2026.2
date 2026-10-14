@@ -4,6 +4,7 @@ data/shooting/                 (fora do git — ver docs/shooting_model.md)
 ├── tracks/<game_id>.npz       cache de detecção + track + pose por jogo
 ├── clips.csv                  candidatos e rótulos manuais
 ├── splits.json                jogos de treino e de validação
+├── rims.json                  posição do aro por jogo (câmera parada)
 └── MANIFEST.json              versão congelada: hashes e contagens
 """
 
@@ -38,6 +39,10 @@ class ShotDatasetLayout:
     @property
     def splits_json(self) -> Path:
         return self.root / "splits.json"
+
+    @property
+    def rims_json(self) -> Path:
+        return self.root / "rims.json"
 
     @property
     def manifest_json(self) -> Path:
@@ -90,7 +95,7 @@ def make_game_split(game_ids: Sequence[str], val_fraction: float, seed: int = 0)
 def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
     """Congela uma versão do dataset: sha256 de cada arquivo + contagens de rótulos."""
     files = sorted(layout.tracks_dir.glob("*.npz")) + [
-        p for p in (layout.clips_csv, layout.splits_json) if p.exists()
+        p for p in (layout.clips_csv, layout.splits_json, layout.rims_json) if p.exists()
     ]
     clips = load_clips(layout.clips_csv)
     by_game: Dict[str, Counter] = {}
@@ -104,6 +109,7 @@ def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
         "files": {str(p.relative_to(layout.root)): _sha256(p) for p in files},
         "labels": dict(Counter(c.label or "pending" for c in clips)),
         "labels_by_game": {g: dict(c) for g, c in sorted(by_game.items())},
+        "outcomes": dict(Counter(c.outcome or "pending" for c in clips if c.label == "shot")),
     }
     layout.manifest_json.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     return manifest

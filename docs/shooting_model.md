@@ -149,6 +149,55 @@ modelo (lidos de `outputs/shooting/error_analysis.json`).
   `label=shot`, o `track_id` do vídeo de debug e o frame do release.
 - Acompanhe o progresso com `uv run python scripts/shot_dataset.py status`.
 
+### 3b. Anotar o resultado (acerto/erro)
+
+```bash
+uv run python scripts/annotate_shot_clips.py --annotator seu_nome --outcome --game LPB1_Jogo1 LPB1_Jogo2
+```
+
+Passa pelos clipes `label=shot` que ainda não têm resultado e mostra de
+0,3 s antes do release até 3 s depois (`--outcome-seconds`). O painel da
+direita tem o **aro ampliado** em cima e o arremessador embaixo. As barras
+de texto ficam fora da imagem, para o placar da transmissão continuar
+visível.
+
+| Tecla | Ação |
+|---|---|
+| `m` (2x) | acertou |
+| `e` (2x) | errou (no modo `--outcome`, `e` é *errou*, não rebote) |
+| `n` (depois do 1º `m`/`e`) | a bola não chegou ao aro (air ball, toco) |
+| `u` | incerto |
+| `l` | liga/desliga lance livre (`shot_type=free_throw`) |
+| `k` | remarca o aro com um clique |
+| `Esc` | cancela a marcação do frame do aro |
+| `z` `,` `.` espaço `r` `b` `p` `q` | como na anotação de arremesso |
+
+- **Frame do aro:** o primeiro `m`/`e` pausa. Ajuste com `,` e `.` até o
+  frame em que a bola chega ao aro (entra, ou bate e sai) e aperte `m`/`e`
+  de novo. Esse frame (`rim_frame`) é a âncora da avaliação de
+  acerto/erro. A borda fica vermelha no release e verde no `rim_frame`.
+  A ferramenta só aceita a confirmação depois de pelo menos um `,`/`.` e
+  num frame depois do release. Marcado com o vídeo rodando, o frame saía
+  em média 0,9 s atrasado e variava de −1 a +2,7 s.
+- **Critério:** é `make` se a bola passa pela cesta. Se o aro ou a bola
+  estão escondidos, ou o vídeo corta antes, é `unsure`. Na dúvida, confira
+  o placar.
+- **Aro por jogo:** a câmera é parada e o 3x3 tem uma cesta só, então a
+  posição do aro é um ponto por jogo em `data/shooting/rims.json`. Na
+  primeira vez em cada jogo, a ferramenta pede um clique no centro do aro
+  (`+`/`-` ajustam a largura, Enter confirma). O palpite inicial é a
+  mediana das poucas detecções `rim` do cache. Se a câmera mudar no meio
+  do jogo, use `k`.
+- **Duplicatas:** se outro clipe `shot` do mesmo jogo tem o release a ±15
+  frames (troca de ID no mesmo arremesso), o cabeçalho mostra
+  `DUPLICATA?`. Anote os dois igual; a avaliação conta um só.
+- Colunas novas em `clips.csv`: `outcome` (`make`/`miss`/`unsure`/vazio),
+  `rim_frame` (-1 se não marcado), `shot_type`, `outcome_annotator` e
+  `outcome_at`. CSVs antigos carregam sem elas, e os rótulos de arremesso
+  não mudam.
+- Para revisar: `--outcome --relabel --game X`, ou `--outcome --clip <id>`.
+  No fim, o terminal mostra acerto/erro/incerto/pendente e o FG% por jogo.
+
 ### 4. Treinar
 
 ```bash
@@ -338,6 +387,15 @@ dataset em que foi treinado (`dataset_fingerprint` no `.json` ao lado do
   refratário. Vale retestar com mais jogos de treino ou com uma escolha de
   limiar mais estável. A bola só é detectada em ~9% dos frames no 360p
   (19% no 720p).
+- **Bola e aro do RF-DETR para acerto/erro (out/2026).** Rodei o detector
+  com `conf 0.05` em release → release + 3 s nos 18 arremessos do
+  LPB1_Jogo4 (1620 frames): `ball-in-basket` aparece, mas **nunca passa
+  de 0,22** de confiança (50 detecções ≥ 0,1 e 1 ≥ 0,2). Os `rim` ficam em
+  366 ≥ 0,1 e 24 ≥ 0,3, e em 5 dos 18 arremessos a confiança máxima do aro
+  não passa de 0,1. Com isso a regra "ball-in-basket perto do aro" não
+  tem sinal neste detector. A posição do aro passou a ser marcada à mão
+  por jogo (`rims.json`, ver 3b), e a bola (579 detecções ≥ 0,3 nos 1620
+  frames) é o sinal disponível.
 - **Aro como feature: indisponível no cache.** O RF-DETR quase nunca
   detecta o aro com `--conf 0.5` (12 detecções num jogo inteiro). Exigiria
   reextrair os vídeos com outro limiar ou marcar o aro à mão.

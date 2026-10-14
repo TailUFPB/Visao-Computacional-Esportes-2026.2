@@ -3,6 +3,10 @@
 Um clipe é uma janela curta (~2 s) de UM jogador rastreado. O mesmo CSV
 guarda candidatos pendentes e rótulos manuais: a mineração só acrescenta
 linhas novas, a anotação só preenche label/annotator/labeled_at.
+
+Nos clipes label=shot, a anotação de resultado (--outcome) preenche
+outcome/rim_frame/shot_type/outcome_annotator/outcome_at, sem mexer no
+rótulo de arremesso.
 """
 
 import csv
@@ -26,6 +30,16 @@ VALID_LABELS = {LABEL_SHOT, LABEL_NO_SHOT, LABEL_UNSURE, LABEL_REBOUND, LABEL_PE
 # Negativos do modelo de arremesso (o rebote é separado só para medir e, no futuro, contar)
 NEGATIVE_LABELS = (LABEL_NO_SHOT, LABEL_REBOUND)
 
+# Resultado do arremesso (só em label=shot)
+OUTCOME_MAKE = "make"
+OUTCOME_MISS = "miss"
+OUTCOME_UNSURE = "unsure"   # aro ou bola escondidos, ou o vídeo corta antes
+OUTCOME_PENDING = ""
+VALID_OUTCOMES = {OUTCOME_MAKE, OUTCOME_MISS, OUTCOME_UNSURE, OUTCOME_PENDING}
+SHOT_TYPE_FREE_THROW = "free_throw"
+VALID_SHOT_TYPES = {"", SHOT_TYPE_FREE_THROW}
+NO_RIM_FRAME = -1           # não marcado, ou a bola não chegou ao aro (air ball, toco)
+
 # Origem do candidato (combinadas com "+" quando coincidem)
 SOURCE_RULE = "rule"        # pico do score da regra
 SOURCE_PRIOR = "prior"      # detector marcou jump-shot/layup-dunk
@@ -46,6 +60,11 @@ class Clip:
     annotator: str = ""
     labeled_at: str = ""
     notes: str = ""
+    outcome: str = OUTCOME_PENDING
+    rim_frame: int = NO_RIM_FRAME   # frame em que a bola chega ao aro (entra, ou bate e sai)
+    shot_type: str = ""             # "" ou free_throw
+    outcome_annotator: str = ""
+    outcome_at: str = ""
 
     @property
     def clip_id(self) -> str:
@@ -74,9 +93,19 @@ def load_clips(path: Union[str, Path]) -> List[Clip]:
                 annotator=row.get("annotator", ""),
                 labeled_at=row.get("labeled_at", ""),
                 notes=row.get("notes", ""),
+                # colunas de resultado: CSVs antigos não têm
+                outcome=(row.get("outcome") or "").strip(),
+                rim_frame=int(row.get("rim_frame") or NO_RIM_FRAME),
+                shot_type=(row.get("shot_type") or "").strip(),
+                outcome_annotator=row.get("outcome_annotator") or "",
+                outcome_at=row.get("outcome_at") or "",
             )
             if clip.label not in VALID_LABELS:
                 raise ValueError(f"{path}: label inválido {clip.label!r} em {clip.clip_id}")
+            if clip.outcome not in VALID_OUTCOMES:
+                raise ValueError(f"{path}: outcome inválido {clip.outcome!r} em {clip.clip_id}")
+            if clip.shot_type not in VALID_SHOT_TYPES:
+                raise ValueError(f"{path}: shot_type inválido {clip.shot_type!r} em {clip.clip_id}")
             clips.append(clip)
     return clips
 
@@ -149,6 +178,21 @@ def rebound_review_queue(
         if near is not None:
             queue[near.clip_id] = near
     return sorted(queue.values(), key=lambda c: (c.game_id, c.center_frame, c.track_id))
+
+
+def same_shot_twins(clips: Sequence[Clip], tolerance_frames: int = 15) -> Dict[str, List[str]]:
+    """clip_id -> outros clipes shot do mesmo jogo com release a ±tolerance (troca de ID).
+
+    O mesmo arremesso rotulado em dois tracks conta duas vezes no aproveitamento.
+    """
+    shots = [c for c in clips if c.label == LABEL_SHOT]
+    twins: Dict[str, List[str]] = {}
+    for i, a in enumerate(shots):
+        for b in shots[i + 1:]:
+            if a.game_id == b.game_id and abs(a.center_frame - b.center_frame) <= tolerance_frames:
+                twins.setdefault(a.clip_id, []).append(b.clip_id)
+                twins.setdefault(b.clip_id, []).append(a.clip_id)
+    return twins
 
 
 @dataclass(frozen=True)
