@@ -17,6 +17,7 @@ from src.actions.shot_dataset import (
     guess_rim,
     load_clips,
     load_rims,
+    merge_outcomes,
     same_shot_twins,
     save_clips,
     save_rims,
@@ -126,3 +127,30 @@ def test_loads_first_version_formats(tmp_path):
     assert load_rims(rims_path)["G"] == RimPosition(480.0, 92.0, 20.0, "manual")
     save_rims(rims_path, load_rims(rims_path))      # regrava no formato atual
     assert "width" in rims_path.read_text()
+
+
+# ----- junção dos resultados de duas cópias -----
+
+def test_merge_outcomes_fills_only_pending():
+    ours = [
+        clip(1, 100, outcome=OUTCOME_MAKE, rim_frame=140),     # já anotado aqui, igual lá
+        clip(2, 300, outcome=OUTCOME_MISS, rim_frame=330),     # já anotado aqui, diferente lá
+        clip(3, 500),                                          # pendente aqui
+        clip(4, 700),                                          # pendente; lá o release foi ajustado
+        clip(5, 900, label=LABEL_NO_SHOT),
+    ]
+    theirs = [
+        clip(1, 100, outcome=OUTCOME_MAKE, rim_frame=141),
+        clip(2, 300, outcome=OUTCOME_MAKE, rim_frame=330),
+        clip(3, 500, outcome=OUTCOME_MISS, rim_frame=540, shot_type=SHOT_TYPE_FREE_THROW, outcome_annotator="pedro"),
+        clip(4, 706, outcome=OUTCOME_MAKE, rim_frame=740),
+        clip(5, 900, outcome=OUTCOME_MAKE, rim_frame=940),     # é shot lá, não aqui
+        clip(6, 1100),                                         # pendente lá: ignorado
+    ]
+    report = merge_outcomes(ours, theirs)
+    assert report.same == ["G:1:100"] and report.copied == ["G:3:500"]
+    assert report.moved == ["G:4:706 -> G:4:700"] and report.unmatched == ["G:5:900"]
+    assert len(report.conflicts) == 1 and report.conflicts[0].startswith("G:2:300")
+    assert (ours[1].outcome, ours[2].outcome, ours[2].shot_type, ours[2].outcome_annotator) == \
+        (OUTCOME_MISS, OUTCOME_MISS, SHOT_TYPE_FREE_THROW, "pedro")
+    assert (ours[3].outcome, ours[3].rim_frame, ours[3].center_frame) == (OUTCOME_MAKE, 740, 700)

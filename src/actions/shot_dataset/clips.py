@@ -13,7 +13,7 @@ import csv
 import numpy as np
 import os
 
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
@@ -201,6 +201,56 @@ def same_shot_twins(clips: Sequence[Clip], tolerance_frames: int = 15) -> Dict[s
                 twins.setdefault(a.clip_id, []).append(b.clip_id)
                 twins.setdefault(b.clip_id, []).append(a.clip_id)
     return twins
+
+
+OUTCOME_FIELDS = ("outcome", "rim_frame", "shot_type", "outcome_annotator", "outcome_at")
+
+
+@dataclass
+class OutcomeMergeReport:
+    """O que merge_outcomes fez com cada arremesso com resultado da outra cópia."""
+    copied: List[str] = field(default_factory=list)       # pendente aqui: copiado
+    moved: List[str] = field(default_factory=list)        # "origem -> destino": release diferente
+    same: List[str] = field(default_factory=list)         # já igual aqui
+    conflicts: List[str] = field(default_factory=list)    # diferente aqui: fica o daqui
+    unmatched: List[str] = field(default_factory=list)    # nenhum clipe shot correspondente aqui
+
+
+def merge_outcomes(
+    target: Sequence[Clip], source: Sequence[Clip], tolerance_frames: int = 15
+) -> OutcomeMergeReport:
+    """Copia os resultados de outra cópia do clips.csv (anotada por outra pessoa) para target.
+
+    Casa pelo clip_id; se o release foi ajustado numa das cópias, pelo mesmo
+    jogo e track com release a ±tolerance_frames. Nunca sobrescreve um
+    resultado que já existe em target: as divergências vão para conflicts.
+    """
+    report = OutcomeMergeReport()
+    shots = [c for c in target if c.label == LABEL_SHOT]
+    by_id = {c.clip_id: c for c in shots}
+    for theirs in source:
+        if theirs.label != LABEL_SHOT or theirs.outcome == OUTCOME_PENDING:
+            continue
+        ours = by_id.get(theirs.clip_id) or find_nearby(
+            shots, theirs.game_id, theirs.track_id, theirs.center_frame, tolerance_frames)
+        if ours is None:
+            report.unmatched.append(theirs.clip_id)
+        elif ours.outcome == OUTCOME_PENDING:
+            # o frame do aro é absoluto no vídeo: não depende do release
+            for name in OUTCOME_FIELDS:
+                setattr(ours, name, getattr(theirs, name))
+            if ours.clip_id == theirs.clip_id:
+                report.copied.append(ours.clip_id)
+            else:
+                report.moved.append(f"{theirs.clip_id} -> {ours.clip_id}")
+        elif (ours.outcome, ours.shot_type) == (theirs.outcome, theirs.shot_type) \
+                and abs(ours.rim_frame - theirs.rim_frame) <= 3:
+            report.same.append(ours.clip_id)
+        else:
+            report.conflicts.append(
+                f"{ours.clip_id}: aqui {ours.outcome}/{ours.rim_frame}/{ours.shot_type or '-'}, "
+                f"lá {theirs.outcome}/{theirs.rim_frame}/{theirs.shot_type or '-'}")
+    return report
 
 
 @dataclass(frozen=True)

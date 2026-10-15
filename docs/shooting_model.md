@@ -200,6 +200,15 @@ visível.
 - O resultado só vale em clipes `shot`: se um clipe é rotulado de novo
   como não arremesso, ele perde o resultado. `shot_dataset.py status`
   mostra o resultado por jogo e se o aro já foi marcado.
+- **Duas pessoas anotando:** cada uma anota numa cópia do dataset, em
+  jogos diferentes. Para juntar, quem tem a cópia mais nova (do Drive) põe
+  a outra em outra pasta e roda
+  `uv run python scripts/shot_dataset.py merge-outcomes --from <pasta> --dry-run`
+  e, se estiver tudo certo, sem `--dry-run`. Só os resultados pendentes
+  são preenchidos (casando por `clip_id`, ou mesmo jogo e track com
+  release a ±15 frames). Nada é sobrescrito: as divergências aparecem como
+  conflito. Aros entram só para jogos que ainda não têm. Depois, `freeze`
+  numa versão nova.
 
 ### 4. Treinar
 

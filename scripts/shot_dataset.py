@@ -5,12 +5,18 @@ Subcomandos:
     split   define os jogos de treino e de validação (splits.json)
     status  contagens de rótulos por jogo/origem e o que falta anotar
     freeze  congela uma versão (MANIFEST.json com sha256) para subir ao Drive
+    merge-outcomes  junta os resultados (acerto/erro) e os aros de outra cópia do dataset
 
 Uso:
     uv run python scripts/shot_dataset.py mine
     uv run python scripts/shot_dataset.py split --val-games LPB1_Jogo11 LPB3_Jogo4
     uv run python scripts/shot_dataset.py status
     uv run python scripts/shot_dataset.py freeze --version v1
+    uv run python scripts/shot_dataset.py merge-outcomes --from data/shooting_pedro --dry-run
+
+merge-outcomes serve para duas pessoas anotarem o resultado em cópias
+diferentes do dataset: só preenche resultados pendentes (nunca sobrescreve)
+e só acrescenta aros de jogos que ainda não têm. Rode com --dry-run antes.
 """
 
 from __future__ import annotations
@@ -32,11 +38,13 @@ from src.actions.shot_dataset import (
     ShotDatasetLayout,
     load_clips,
     load_rims,
+    merge_outcomes,
     make_game_split,
     merge_new_clips,
     mine_candidates,
     replay_game,
     save_clips,
+    save_rims,
     write_manifest,
 )
 
@@ -126,6 +134,41 @@ def cmd_freeze(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
     return 0
 
 
+def cmd_merge_outcomes(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
+    other = ShotDatasetLayout(args.source)
+    if not other.clips_csv.exists():
+        print(f"ERROR: {other.clips_csv} não existe.", file=sys.stderr)
+        return 1
+    clips = load_clips(layout.clips_csv)
+    report = merge_outcomes(clips, load_clips(other.clips_csv))
+
+    rims, their_rims = load_rims(layout.rims_json), load_rims(other.rims_json)
+    new_rims = sorted(set(their_rims) - set(rims))
+    rim_conflicts = [g for g in sorted(set(their_rims) & set(rims))
+                     if abs(rims[g].x - their_rims[g].x) > 5 or abs(rims[g].y - their_rims[g].y) > 5]
+
+    for title, items in (("copiados", report.copied), ("copiados com release diferente", report.moved),
+                         ("já iguais", report.same), ("CONFLITOS (fica o daqui)", report.conflicts),
+                         ("SEM CORRESPONDENTE aqui (não copiados)", report.unmatched)):
+        print(f"[*] {title}: {len(items)}")
+        if items and title not in ("copiados", "já iguais"):
+            for item in items:
+                print(f"      {item}")
+    print(f"[*] aros novos: {new_rims or '-'}")
+    for g in rim_conflicts:
+        print(f"      aro de {g} diferente lá ({their_rims[g].x:.0f}, {their_rims[g].y:.0f}); fica o daqui")
+
+    if args.dry_run:
+        print("[*] --dry-run: nada foi gravado.")
+        return 0
+    save_clips(layout.clips_csv, clips)
+    if new_rims:
+        rims.update({g: their_rims[g] for g in new_rims})
+        save_rims(layout.rims_json, rims)
+    print(f"[*] gravado em {layout.clips_csv}. Confira com `status` e congele uma versão nova com `freeze`.")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset-dir", type=Path, default=ShotDatasetLayout().root)
@@ -149,9 +192,15 @@ def main() -> int:
     freeze = sub.add_parser("freeze", help="congela uma versão do dataset")
     freeze.add_argument("--version", required=True)
 
+    merge = sub.add_parser("merge-outcomes", help="junta os resultados de outra cópia do dataset")
+    merge.add_argument("--from", dest="source", type=Path, required=True,
+                       help="Pasta da outra cópia (com clips.csv e rims.json).")
+    merge.add_argument("--dry-run", action="store_true", help="Só mostra o que faria.")
+
     args = parser.parse_args()
     layout = ShotDatasetLayout(args.dataset_dir)
-    handlers = {"mine": cmd_mine, "split": cmd_split, "status": cmd_status, "freeze": cmd_freeze}
+    handlers = {"mine": cmd_mine, "split": cmd_split, "status": cmd_status, "freeze": cmd_freeze,
+                "merge-outcomes": cmd_merge_outcomes}
     return handlers[args.command](args, layout)
 
 
