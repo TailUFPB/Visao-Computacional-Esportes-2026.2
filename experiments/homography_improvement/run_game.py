@@ -28,8 +28,8 @@ import game_config  # noqa: E402
 
 ROOT = HERE.parents[1]
 STAGES = ['prepare', 'calibrate', 'detect', 'pose', 'sheets', 'features', 'reid', 'track', 'render', 'evaluate']
-# Instantes fixos das folhas de identidade (frames a 15 fps de um trecho de 60 s).
-SHEET_FRAMES = [60, 240, 450, 660, 840]
+# Instantes fixos das folhas de identidade: 5 frames numa janela de ~14 s (protocolo do Thiago: 15 s).
+SHEET_FRAMES = [300, 352, 405, 457, 510]
 
 
 def parse(argv=None):
@@ -44,6 +44,8 @@ def parse(argv=None):
                    help='JSON com "parameters" do tracking v2 (padrão: escolha do Thiago)')
     p.add_argument('--names', nargs='+', default=['selected'], help='resultados a avaliar (evaluate)')
     p.add_argument('--references', help='referências de identidade (evaluate)')
+    p.add_argument('--team-selection', choices=['first', 'best'], help='sobrepõe team_selection da config')
+    p.add_argument('--variant', help='grava features/tracking em tracking_v2_<variant> (para antes/depois)')
     return p.parse_args(argv)
 
 
@@ -64,6 +66,8 @@ def setup(args):
     cfg['video'] = str(video)
     if args.calibration:
         cfg['calibration'] = args.calibration
+    if args.team_selection:
+        cfg['team_selection'] = args.team_selection
     game_config.activate(cfg)
 
     import paulista_pipeline as pipeline
@@ -72,6 +76,16 @@ def setup(args):
     for directory in ['images', 'cache', 'config', 'videos', 'metrics', 'tracking_v2']:
         (pipeline.OUT / directory).mkdir(parents=True, exist_ok=True)
     return cfg, pipeline
+
+
+def dest(pipeline, args):
+    """Pasta do tracking: tracking_v2 ou tracking_v2_<variant>, reaproveitando os embeddings."""
+    folder = pipeline.OUT / ('tracking_v2' if not args.variant else f'tracking_v2_{args.variant}')
+    folder.mkdir(exist_ok=True)
+    shared = pipeline.OUT / 'tracking_v2/reid_embeddings.jsonl'
+    if args.variant and shared.exists() and not (folder / shared.name).exists():
+        (folder / shared.name).symlink_to(shared)
+    return folder
 
 
 def calibrate(cfg, out):
@@ -94,11 +108,11 @@ def tracking_params(args, cfg):
     return params
 
 
-def render(pipeline, name):
+def render(pipeline, folder, name):
     import cv2
     from broadcast_replay import render_row
-    rows = [json.loads(line) for line in (pipeline.OUT / f'tracking_v2/{name}.jsonl').read_text().splitlines()]
-    writer = cv2.VideoWriter(str(pipeline.OUT / f'videos/{name}.mp4'), cv2.VideoWriter_fourcc(*'mp4v'), 15, (1560, 540))
+    rows = [json.loads(line) for line in (folder / f'{name}.jsonl').read_text().splitlines()]
+    writer = cv2.VideoWriter(str(pipeline.OUT / f'videos/{folder.name}_{name}.mp4'), cv2.VideoWriter_fourcc(*'mp4v'), 15, (1560, 540))
     trails = {}
     try:
         for i, im in pipeline.frames():
@@ -109,13 +123,13 @@ def render(pipeline, name):
         writer.release()
 
 
-def evaluate(pipeline, args):
+def evaluate(pipeline, folder, args):
     from assess_tracking_v2 import assess
     refs = json.loads(resolve(args.references).read_text())
     report = {}
     for name in args.names:
-        rows = [json.loads(line) for line in (pipeline.OUT / f'tracking_v2/{name}.jsonl').read_text().splitlines()]
-        report[name] = assess(rows, refs)
+        rows = [json.loads(line) for line in (folder / f'{name}.jsonl').read_text().splitlines()]
+        report[f'{folder.name}/{name}'] = assess(rows, refs)
     dest = pipeline.OUT / 'metrics/identity.json'
     previous = json.loads(dest.read_text()) if dest.exists() else {}
     dest.write_text(json.dumps(previous | report, indent=2, default=lambda v: v.tolist() if isinstance(v, np.ndarray) else str(v)))
@@ -127,6 +141,9 @@ def main(argv=None):
     args = parse(argv)
     cfg, pipeline = setup(args)
     stage = args.stage
+    if stage in ('features', 'track', 'render', 'evaluate'):
+        import tracking_v2
+        tracking_v2.DEST = dest(pipeline, args)
     if stage in ('prepare', 'detect', 'pose'):
         getattr(pipeline, stage)()
     elif stage == 'calibrate':
@@ -146,9 +163,9 @@ def main(argv=None):
         import tracking_v2
         tracking_v2.incremental(args.name, **tracking_params(args, cfg))
     elif stage == 'render':
-        render(pipeline, args.name)
+        render(pipeline, tracking_v2.DEST, args.name)
     else:
-        evaluate(pipeline, args)
+        evaluate(pipeline, tracking_v2.DEST, args)
 
 
 if __name__ == '__main__':

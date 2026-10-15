@@ -5,7 +5,8 @@ quota 3/4), com as mesmas regras de cor que estavam fixas em ``recovery_tracking
 Uma regra marca um pixel quando hue, saturação e valor caem nas faixas (HSV do
 OpenCV: hue 0-179); o time é atribuído quando a fração de pixels marcados no
 tronco passa de ``min_fraction``. A arbitragem é testada primeiro, depois os
-times na ordem da lista.
+times na ordem da lista (``team_selection: first``, o padrão) ou o time com a
+maior fração relativa ao limiar (``team_selection: best``).
 """
 import copy
 import json
@@ -94,6 +95,12 @@ def classify(image, box):
     official = _active.get('official')
     if official and rule_fraction(hsv, official) > official['min_fraction']:
         return 'official'
+    if _active.get('team_selection', 'first') == 'best':
+        # Time com a maior fração relativa ao próprio limiar: um número branco grande
+        # numa camisa preta passa do limiar do branco, mas o preto domina o tronco.
+        scores = [(rule_fraction(hsv, rule) / rule['min_fraction'], rule['name']) for rule in _active['teams']]
+        best, name = max(scores)
+        return name if best > 1 else 'unknown'
     for rule in _active['teams']:
         if rule_fraction(hsv, rule) > rule['min_fraction']:
             return rule['name']
