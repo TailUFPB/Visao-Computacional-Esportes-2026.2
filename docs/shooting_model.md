@@ -101,6 +101,10 @@ uv run python scripts/shot_dataset.py mine
   `--force`, e um jogo novo sem split interrompe o treino em vez de cair
   num dos lados por acidente. Sugestão: valide em jogos de torneios
   diferentes dos de treino.
+- **Jogos novos num split existente:** `split --add --val-games X Y` mantém
+  todos os jogos onde estão, põe X e Y na validação e os demais jogos novos
+  no treino. Assim a comparação com os modelos anteriores continua valendo
+  nos jogos antigos.
 - O `mine` é o **pré-anotador**. Ele roda a regra sobre cada cache e cria
   candidatos de três fontes:
   - `rule`: picos do score da regra acima de 0.45, abaixo do limiar de
