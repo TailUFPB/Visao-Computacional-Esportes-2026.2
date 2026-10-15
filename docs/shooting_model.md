@@ -288,6 +288,47 @@ A coluna `outro_track` marca quando outro track disparou no mesmo lugar
 importância por permutação das features nas janelas do split (queda de
 average precision). Resultado em `outputs/shooting/error_analysis.json`.
 
+### 5c. Acerto/erro: cache de bola e avaliação
+
+```bash
+uv run python scripts/extract_ball_windows.py      # cache de bola e aro (incremental)
+uv run python scripts/eval_shot_outcome.py         # regras x GBM no split por jogo
+```
+
+- **Cache de bola e aro** (`data/shooting/ball/<jogo>.npz`): roda o RF-DETR
+  de novo com `--conf 0.05`, só de release − 0,3 s a release + 3 s de cada
+  clipe `shot`, e guarda `ball`, `ball-in-basket` e `rim`. São ~1,4 min
+  por jogo, contra ~35 min da extração completa. Fica separado de
+  `tracks/` para não invalidar os caches de jogador. É incremental: depois
+  de anotar mais arremessos, rode de novo e só as janelas novas são
+  processadas.
+- **Bolas paradas são descartadas:** com limiar baixo, o detector acha
+  "bolas" fixas no cenário. No LPB1_Jogo4 há uma logo abaixo do centro do
+  aro (a rede) em 19% dos frames, o que fazia qualquer regra de "bola
+  abaixo do aro" disparar. Dentro da janela de cada arremesso, uma bola
+  que aparece no mesmo lugar (±0,3 largura) por 1/3 s ou mais é ignorada.
+- **Coordenadas do aro:** a bola é medida em relação ao aro de
+  `rims.json`, em larguras de aro, com escala fixa de 1/18 da altura do
+  frame (20 px no 360p). A largura marcada à mão varia de 13 a 20 px para
+  o mesmo aro e não é usada como escala.
+- **Métodos** (`src/actions/shot_dataset/outcome.py`):
+  - *Regra ball-in-basket* (a proposta da issue): acerto se aparece
+    `ball-in-basket` com conf ≥ X a até 2 larguras do aro depois do
+    release.
+  - *Regra da trajetória*: acerto se a bola aparece acima do aro e, até
+    `max_gap_s` depois, abaixo dele com `|dx|` ≤ `half_width`.
+  - *GBM* (`HistGradientBoostingClassifier` raso, profundidade 2, limiar
+    fixo 0,5 com `class_weight="balanced"`) com 15 features da janela:
+    fração de frames com bola, perto do aro, menor distância, passagem de
+    cima para baixo, frames abaixo/acima do aro, movimento depois da menor
+    distância, `ball-in-basket` e visibilidade do aro.
+- **Sem vazamento:** os parâmetros das regras (X, `min_conf`,
+  `half_width`, `max_gap_s`) são escolhidos só nos jogos de treino, e o
+  GBM é treinado só no treino. A validação só mede. `unsure` fica de fora, e o mesmo arremesso em dois tracks
+  conta uma vez. Os lances livres são reportados à parte.
+- Resultado em `outputs/shooting/eval_outcome.json`, com a varredura de X
+  da regra ball-in-basket na validação. `--save-model` grava o GBM.
+
 ### 6. Usar no pipeline
 
 ```bash
@@ -333,6 +374,42 @@ treino nem na escolha do limiar. Tolerância de 1 s, mesmo track.
   pipeline). Os arquivos `_v0` a `_v3` ficam ao lado para comparação.
 - Limitação: todos os jogos de validação são 360p do mesmo torneio. Para
   medir a generalização, inclua jogos de outros torneios e em 720p.
+
+## Resultados de acerto/erro (dataset v5, out/2026)
+
+Validação: LPB1_Jogo4, 11, 12 e 16, com 51 arremessos (35% acertos;
+`unsure` fora, duplicatas contadas uma vez). Treino: os outros 7 jogos,
+com 94 arremessos, incluindo o LPB3_Jogo1 (720p).
+
+| Método | Acurácia | F1 make | Precisão | Recall | Confusão [[VN FP] [FN VP]] |
+|---|---|---|---|---|---|
+| Sempre erro (referência) | 0,65 | 0 | – | 0 | [[33, 0], [18, 0]] |
+| Regra ball-in-basket (X = 0,1) | 0,65 | 0,10 | 0,50 | 0,06 | [[32, 1], [17, 1]] |
+| Regra da trajetória | 0,69 | 0,62 | 0,54 | 0,72 | [[22, 11], [5, 13]] |
+| **GBM** | **0,84** | **0,79** | 0,75 | 0,83 | [[28, 5], [3, 15]] |
+
+| FG% por jogo | Real | Regra da trajetória | GBM |
+|---|---|---|---|
+| LPB1_Jogo11 (9 arremessos) | 11% | 22% | 11% |
+| LPB1_Jogo12 (16) | 50% | 56% | 50% |
+| LPB1_Jogo16 (9) | 56% | 56% | 56% |
+| LPB1_Jogo4 (17) | 24% | 47% | 35% |
+
+- A **regra da issue** (`ball-in-basket` perto do aro) não funciona
+  com este detector: a classe quase nunca passa de 0,2 de confiança e
+  pega 1 dos 18 acertos.
+- O **GBM** separa bem: AUC 0,77 fora da amostra no treino (validação
+  cruzada por jogo) e 0,86 na validação. Os 8 lances livres da validação
+  saem todos certos. Nos arremessos de quadra: acurácia 0,81 e F1 0,75.
+- **Como o GBM foi escolhido:** o limiar escolhido pelo F1 fora da
+  amostra caía em ~0,1 e quase tudo virava acerto (acurácia 0,59). Com
+  ~100 arremessos, fixar 0,5 e usar profundidade 2 (melhor AUC fora da
+  amostra no treino) foi mais estável. Nessa exploração a AUC da
+  validação também foi vista, então leia o 0,84 como um pouco otimista.
+- **Incerteza:** com 51 arremessos, ±0,1 de acurácia é ruído. Mais jogos
+  de validação, incluindo o Paulista, dirão quanto disso generaliza.
+- Modelo em `models/shooting/outcome_gbm.joblib`; o relatório completo
+  está em `outputs/shooting/eval_outcome.json`.
 
 ## Versionamento do dataset (fora do git)
 

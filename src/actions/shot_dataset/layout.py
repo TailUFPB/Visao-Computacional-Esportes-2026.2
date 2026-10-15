@@ -5,6 +5,7 @@ data/shooting/                 (fora do git — ver docs/shooting_model.md)
 ├── clips.csv                  candidatos e rótulos manuais
 ├── splits.json                jogos de treino e de validação
 ├── rims.json                  posição do aro por jogo (câmera parada)
+├── ball/<game_id>.npz         bola e aro com limiar baixo nas janelas pós-release
 └── MANIFEST.json              versão congelada: hashes e contagens
 """
 
@@ -51,6 +52,13 @@ class ShotDatasetLayout:
     def tracks_path(self, game_id: str) -> Path:
         return self.tracks_dir / f"{game_id}.npz"
 
+    @property
+    def ball_dir(self) -> Path:
+        return self.root / "ball"
+
+    def ball_path(self, game_id: str) -> Path:
+        return self.ball_dir / f"{game_id}.npz"
+
     def game_ids(self) -> List[str]:
         return sorted(p.stem for p in self.tracks_dir.glob("*.npz"))
 
@@ -94,7 +102,7 @@ def make_game_split(game_ids: Sequence[str], val_fraction: float, seed: int = 0)
 
 def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
     """Congela uma versão do dataset: sha256 de cada arquivo + contagens de rótulos."""
-    files = sorted(layout.tracks_dir.glob("*.npz")) + [
+    files = sorted(layout.tracks_dir.glob("*.npz")) + sorted(layout.ball_dir.glob("*.npz")) + [
         p for p in (layout.clips_csv, layout.splits_json, layout.rims_json) if p.exists()
     ]
     clips = load_clips(layout.clips_csv)

@@ -26,6 +26,7 @@ from .clips import (
     same_shot_twins,
     save_clips,
 )
+from .ball import BallDetections, frames_to_cover, shot_window
 from .events import EventMetrics, ShotEvent, detect_events, match_events
 from .layout import GameSplit, ShotDatasetLayout, dataset_fingerprint, make_game_split, write_manifest
 from .replay import ReplayResult, replay_game
@@ -38,6 +39,7 @@ __all__ = [
     "SOURCE_MANUAL", "VALID_LABELS",
     "Clip", "MiningConfig", "OutcomeMergeReport", "load_clips", "merge_new_clips", "merge_outcomes", "mine_candidates", "rebound_review_queue",
     "same_shot_twins", "save_clips",
+    "BallDetections", "frames_to_cover", "shot_window",
     "EventMetrics", "ShotEvent", "detect_events", "match_events",
     "GameSplit", "ShotDatasetLayout", "dataset_fingerprint", "make_game_split", "write_manifest",
     "ReplayResult", "replay_game",
