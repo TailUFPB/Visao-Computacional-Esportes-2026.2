@@ -63,7 +63,7 @@ track no `main_3x3.py`; aqui é por detecção, sem votos.
 
 Referências: 5 frames numa janela de ~14 s por trecho (protocolo dos 15 s do Thiago), formato
 `frame / detection_index / person`, anotadas só sobre recortes de detecções **antes** de rodar
-o tracking nos trechos (commit `a0ad0a0`). Só entraram pessoas identificáveis por número,
+o tracking nos trechos (commit `6fa7434`). Só entraram pessoas identificáveis por número,
 cabelo ou eliminação; 113 referências no total. **Anotação única, sem segunda
 conferência.**
 
