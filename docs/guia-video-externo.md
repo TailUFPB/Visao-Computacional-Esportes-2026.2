@@ -108,7 +108,9 @@ Abra `outputs/PARTIDA/stats/teams_check.png`. Cada linha deve ter um time só.
 
 - **Árbitros misturados aos times, ou um grupo só de árbitros:** rode com
   `--color-groups 3`. As cores são agrupadas em três, os dois maiores grupos
-  viram os times e o terceiro fica sem time.
+  viram os times e o terceiro fica sem time. Junte `--referee-by-color` para
+  quem fica sem time contar como árbitro (recall de árbitro de 30% para 79% na
+  Final do Paulista e de 3% para 87% na LPB).
 - **`--segments Corte_videos/emendas/PARTIDA.json`:** reinicia o rastreamento
   em cada emenda. Use sempre que o vídeo vier do `remover_trechos.py`: no
   Paulista, subiu o acerto de time de 80% para 85%.

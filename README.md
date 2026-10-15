@@ -158,7 +158,8 @@ quadra inteira e confunde as metades na vista diagonal.
    Se a arbitragem estiver sendo lida como jogador (uniforme de cor viva, por
    exemplo) e os times saírem misturados no `teams_check.png`, rode com
    `--color-groups 3`: os dois maiores grupos de cor viram os times e o
-   terceiro fica sem time.
+   terceiro fica sem time. Com `--referee-by-color`, quem fica sem time passa
+   a contar como árbitro.
 
    Se o vídeo é uma colagem de trechos (saída do `remover_trechos.py`), gere a
    lista de emendas com `Corte_videos/listar_emendas.py` e passe em

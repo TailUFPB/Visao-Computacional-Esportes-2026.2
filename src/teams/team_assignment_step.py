@@ -18,6 +18,7 @@ class TeamAssignmentStep(PipelineStep):
         player_class_ids: Optional[List[int]] = None,
         team_names: Optional[Dict[int, str]] = None,
         max_vote_overlap: Optional[float] = None,
+        no_team_is_referee: bool = False,
     ):
         self.classifier = classifier
         self.segmenter = segmenter
@@ -28,6 +29,9 @@ class TeamAssignmentStep(PipelineStep):
         # Fração da caixa coberta por outra pessoa acima da qual o jogador não vota:
         # o recorte mistura dois uniformes. None = sempre vota.
         self.max_vote_overlap = max_vote_overlap
+        # Com mais de dois grupos de cor, quem cai fora dos dois times costuma ser
+        # árbitro que o detector leu como jogador: troca a classe da detecção.
+        self.no_team_is_referee = no_team_is_referee
 
     def _covered_fraction(self, idx: int, detections) -> float:
         """Maior fração da caixa `idx` coberta pela caixa de outra pessoa."""
@@ -101,5 +105,7 @@ class TeamAssignmentStep(PipelineStep):
                     confidence=conf
                 )
                 data.team_ids[idx] = final_team_id
+                if self.no_team_is_referee and final_team_id < 0:
+                    data.detections[idx][5] = REFEREE
 
         return data
