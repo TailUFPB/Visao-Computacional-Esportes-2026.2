@@ -12,6 +12,7 @@ from tracking import foot,appearance,deduplicate
 from camera_guard import CameraGuard
 from recovery_tracking import RecoveryTracker,team
 from evaluate_pipeline import colour,world_pixel
+import game_config
 
 def registration():
     reference=cv2.imread(str(OUT/'images/median.jpg'))
@@ -78,8 +79,8 @@ def replay():
                 if mode=='final':
                     assigned={p['detection_index'] for p in players}
                     for d in items:
-                        if (d['index'] not in assigned and d['team'] in ('pink','black') and d['confidence']>=.65 and
-                                0<=d['association_world'][0]<=15 and 0<=d['association_world'][1]<=11):
+                        if (d['index'] not in assigned and d['team'] in game_config.team_names() and d['confidence']>=.65 and
+                                game_config.in_court(d['association_world'],0)):
                             # Position observed, identity uncertain: never silently hide
                             # a visible athlete or pretend an invented ID is recovered.
                             players.append(serial(None,d,d['world']))
@@ -97,7 +98,7 @@ def render_row(im,row,title,trails):
     for curve in court_curves(11):
         cv2.polylines(court,[np.array([world_pixel(p) for p in curve],np.int32)],False,(110,110,110),1,cv2.LINE_AA)
     for p in row['players']:
-        c=colour(p['id']) if p['id'] is not None else ((170,70,210) if p['team']=='pink' else (55,55,55))
+        c=colour(p['id']) if p['id'] is not None else game_config.draw_colour(p['team'])
         label=str(p['id']) if p['id'] is not None else '?'
         a=np.array(p['bbox'])*.75
         cv2.rectangle(camera,tuple(a[:2].astype(int)),tuple(a[2:].astype(int)),c,2)

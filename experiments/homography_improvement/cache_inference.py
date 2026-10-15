@@ -9,6 +9,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).parent))
+import weights  # noqa: E402
 OUT = ROOT / "outputs/issue-20/improved"
 SCENES = {
     "indoor": ("videos/jogos_lpb/Jogo11_teste_5m30_1min.mp4", (640, 360)),
@@ -49,7 +51,7 @@ def detect(scene):
     torch.set_num_threads(2)
     from src.detectors.players.rfdetr_detector import RFDETRDetector
     detector = RFDETRDetector(
-        weights_path=str(ROOT / "models/pesos-modelos/rotacao-passada/players-detection/rfdetr-m-basketball.pth"),
+        weights_path=str(weights.detector_path()),
         confidence=0.25,
         optimize_inference=False,
     )
@@ -72,7 +74,7 @@ def pose(scene):
     import torch
     torch.set_num_threads(2)
     from src.pose.pose_estimator import PoseEstimator
-    estimator = PoseEstimator(weights_path=str(ROOT / "models/pose/yolo11n-pose.pt"),
+    estimator = PoseEstimator(weights_path=str(weights.pose_path()),
                               image_size=256, keypoint_conf_threshold=0.4, device="cpu")
     rows = [json.loads(line) for line in (OUT / scene / "cache/detections.jsonl").read_text().splitlines()]
     dest = OUT / scene / "cache/pose.jsonl"

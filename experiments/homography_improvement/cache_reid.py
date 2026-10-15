@@ -9,9 +9,10 @@ import numpy as np
 import torch
 from vendor.osnet import osnet_x0_25,osnet_x1_0
 from paulista_pipeline import ROOT,OUT,frames
+import weights
 
 def load_model(size='x0_25'):
-    path=ROOT/f'models/reid/osnet_{size}_msmt17.pth'
+    path=weights.reid_path(size)
     state=torch.load(path,map_location='cpu',weights_only=True)
     state=state.get('state_dict',state)
     state={k.removeprefix('module.'):v for k,v in state.items()}
@@ -46,7 +47,7 @@ def main(size='x0_25'):
                 embeddings=vectors.tolist()
             file.write(json.dumps({'frame':i,'embeddings':embeddings})+'\n');file.flush()
             if i%150==0:print('reid',i,'elapsed_s',round(time.monotonic()-started,1),flush=True)
-    files=[ROOT/f'models/reid/osnet_{size}_msmt17.pth',Path(__file__).parent/'vendor/osnet.py',OUT/'cache/detections.jsonl']
+    files=[weights.reid_path(size),Path(__file__).parent/'vendor/osnet.py',OUT/'cache/detections.jsonl']
     manifest={'model':f'OSNet {size} MSMT17 combineall','source':'https://huggingface.co/kaiyangzhou/osnet',
               'preprocess':'RGB 256x128 ImageNet normalization, L2 output','device':'cpu','frames':len(rows),
               'sha256':{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}}

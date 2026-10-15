@@ -12,6 +12,7 @@ from paulista_pipeline import OUT,frames
 from broadcast_replay import item,serial,render_row
 from tracking import deduplicate
 from recovery_tracking import RecoveryTracker
+import game_config
 
 DEST=OUT/'tracking_v2'
 
@@ -79,7 +80,7 @@ def prepare():
             for j,d in enumerate(dr['detections']):
                 if d[4]<.25:continue
                 p=item(im,d,pr['poses'][j],h,j,'pose')
-                if p['team']=='official' or not(-.6<=p['association_world'][0]<=15.6 and -.6<=p['association_world'][1]<=11.6):continue
+                if p['team']=='official' or not game_config.in_court(p['association_world']):continue
                 p['descriptor']=descriptor(im,d)
                 items.append(p)
             items=deduplicate(items,.6)
@@ -155,7 +156,7 @@ class GalleryTracker:
         players=[serial(s['id'] if s['seen']>=3 else None,p,p['world']) for s,p in assignments]
         assigned={p['detection_index'] for p in players}
         for p in items:
-            if p['index'] not in assigned and p['confidence']>=.65 and p['team'] in ('pink','black'):
+            if p['index'] not in assigned and p['confidence']>=.65 and p['team'] in game_config.team_names():
                 players.append(serial(None,p,p['world']))
         return {k:row[k] for k in ['frame','valid','reason','camera_to_world']}|{'players':players}
 
@@ -197,7 +198,7 @@ def incremental(name,appearance_weight=1.,flow_weight=0.,quota=None,cascade=Fals
             players=[serial(s.tid,p,s.display) for s,p in tracker.update(items)]
             assigned={p['detection_index'] for p in players}
             for p in items:
-                if p['index'] not in assigned and p['confidence']>=.65 and p['team'] in ('pink','black'):
+                if p['index'] not in assigned and p['confidence']>=.65 and p['team'] in game_config.team_names():
                     players.append(serial(None,p,p['world']))
         else:tracker.pause()
         result.append({k:row[k] for k in ['frame','valid','reason','camera_to_world']}|{'players':players})

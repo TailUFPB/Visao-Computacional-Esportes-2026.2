@@ -4,21 +4,10 @@ import cv2
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 from tracking import appearance,deduplicate
+import game_config
 
 def team(image,box):
-    x1,y1,x2,y2=box[:4];w=x2-x1;h=y2-y1
-    a,b=max(0,int(x1+w*.22)),min(image.shape[1],int(x2-w*.22))
-    c,d=max(0,int(y1+h*.20)),min(image.shape[0],int(y1+h*.52))
-    if b<=a or d<=c:return 'unknown'
-    hsv=cv2.cvtColor(image[c:d,a:b],cv2.COLOR_BGR2HSV)
-    hue,sat,val=cv2.split(hsv)
-    pink=((hue>=140)&(hue<=179)&(sat>=95)&(val>=100)).mean()
-    green=((hue>=35)&(hue<=95)&(sat>=60)&(val>=90)).mean()
-    dark=(val<95).mean()
-    if green>.12:return 'official'
-    if pink>.13:return 'pink'
-    if dark>.28:return 'black'
-    return 'unknown'
+    return game_config.classify(image,box)
 
 @dataclass
 class Athlete:
@@ -47,8 +36,8 @@ class RecoveryTracker:
         for s in self.states:s.velocity[:]=0;s.missed+=1
     def update(self,items):
         items=deduplicate(items,.6)
-        candidates=[d for d in items if d['team'] in ('pink','black','unknown') and
-                    -.6<=d['association_world'][0]<=15.6 and -.6<=d['association_world'][1]<=11.6]
+        names=game_config.team_names()+['unknown']
+        candidates=[d for d in items if d['team'] in names and game_config.in_court(d['association_world'])]
         for s in self.states:s.missed+=1
         cost=np.full((len(self.states),len(candidates)),1e5)
         for i,s in enumerate(self.states):

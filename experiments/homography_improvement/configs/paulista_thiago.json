@@ -1,0 +1,49 @@
+{
+  "name": "paulista_thiago",
+  "teams": [
+    {
+      "name": "pink",
+      "hue": [
+        140,
+        179
+      ],
+      "sat_min": 95,
+      "val_min": 100,
+      "min_fraction": 0.13,
+      "draw_bgr": [
+        170,
+        70,
+        210
+      ]
+    },
+    {
+      "name": "black",
+      "val_max": 94,
+      "min_fraction": 0.28,
+      "draw_bgr": [
+        55,
+        55,
+        55
+      ]
+    }
+  ],
+  "official": {
+    "name": "official",
+    "hue": [
+      35,
+      95
+    ],
+    "sat_min": 60,
+    "val_min": 90,
+    "min_fraction": 0.12
+  },
+  "quota": {
+    "pink": 3,
+    "black": 4
+  },
+  "court": {
+    "width": 15.0,
+    "length": 11.0,
+    "margin": 0.6
+  }
+}

@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 import cv2
 import numpy as np
+import weights
 cv2.setNumThreads(2)
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -36,7 +37,7 @@ def detect():
     import torch
     torch.set_num_threads(2)
     from src.detectors.players.rfdetr_detector import RFDETRDetector
-    detector=RFDETRDetector(weights_path=str(ROOT/'models/pesos-modelos/rotacao-passada/players-detection/rfdetr-m-basketball.pth'),confidence=.2,optimize_inference=False)
+    detector=RFDETRDetector(weights_path=str(weights.detector_path()),confidence=.2,optimize_inference=False)
     names=detector.class_names
     entries=names.items() if isinstance(names,dict) else enumerate(names)
     player_ids={int(k) for k,v in entries if str(v).lower()=='player'}
@@ -55,7 +56,7 @@ def pose():
     import torch
     torch.set_num_threads(2)
     from src.pose.pose_estimator import PoseEstimator
-    estimator=PoseEstimator(weights_path=str(ROOT/'models/pose/yolo11n-pose.pt'),image_size=256,keypoint_conf_threshold=.4,device='cpu')
+    estimator=PoseEstimator(weights_path=str(weights.pose_path()),image_size=256,keypoint_conf_threshold=.4,device='cpu')
     rows=[json.loads(l) for l in (OUT/'cache/detections.jsonl').read_text().splitlines()]
     dest=OUT/'cache/pose.jsonl'
     start=len(dest.read_text().splitlines()) if dest.exists() else 0
