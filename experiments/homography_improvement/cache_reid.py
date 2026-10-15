@@ -50,7 +50,7 @@ def main(size='x0_25'):
     files=[weights.reid_path(size),Path(__file__).parent/'vendor/osnet.py',OUT/'cache/detections.jsonl']
     manifest={'model':f'OSNet {size} MSMT17 combineall','source':'https://huggingface.co/kaiyangzhou/osnet',
               'preprocess':'RGB 256x128 ImageNet normalization, L2 output','device':'cpu','frames':len(rows),
-              'sha256':{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}}
+              'sha256':{(str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p)):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}}
     (dest/f'reid_manifest{suffix}.json').write_text(json.dumps(manifest,indent=2))
 
 if __name__=='__main__':

@@ -23,6 +23,8 @@ Medianas. O automático pelo garrafão falha nos dois vídeos (garrafão cortado
 | Final, 3 trechos cegos | 42 | 23 / 9 | 22 / 12 |
 | Trecho de desenvolvimento (E2) | 24 | 14 / 4 | 16 / 4 |
 
+Na Final, as faixas de cor foram medidas em atletas de 2 dos 3 trechos, o que pode deixar otimista o acerto absoluto desses dois trechos. O antes/depois continua comparável.
+
 O "depois" (time escolhido pela maior margem de cor) melhorou o trecho de desenvolvimento, mas **não generalizou** nos cegos. Fica como opção, desligado por padrão.
 
 ### Times (rótulos CVAT)

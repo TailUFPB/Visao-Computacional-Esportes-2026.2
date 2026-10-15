@@ -13,7 +13,9 @@ Spec e plano em `docs/superpowers/`.
 | Final — Branco × Azul | `Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL.mp4` (470 s) | 30 s, 205 s, 380 s |
 
 Seis trechos de 60 s (início, meio, fim), não as partidas inteiras. A câmera é fixa nos
-vídeos limpos, então cada partida tem uma calibração só.
+vídeos limpos, então cada partida tem uma calibração só (clicada sobre a mediana do vídeo
+inteiro). O `CameraGuard` do Thiago confirmou a câmera em 898 de 900 frames em cada trecho,
+mas compara com a mediana do próprio trecho, não com a imagem da calibração.
 
 ## 1. Calibração — erro de reprojeção por partida
 
@@ -52,7 +54,9 @@ Sem time: 4,6 % (E2) e 2,8 % (Final) com as regras. Na Final a camisa branca sai
 a luz do shopping (hue 5–15, saturação 70–120); a primeira regra ("branco = pouca saturação")
 deixava 67 % sem time. As faixas finais vieram de 35 recortes de atletas identificados em
 frames fora dos anotados no CVAT. O erro que sobra na Final é o azul listrado lido como branco.
-A Sarah mediu 80 % na Final com o Carlos e `--color-groups 3`, mas com votos acumulados por
+No classificador do Carlos, "sem time" (-1, só com 3 grupos) conta como árbitro, como em
+`scripts/evaluate_against_cvat.py`; por isso o "sem time" dele é sempre 0 e o recall de árbitro
+com 2 grupos é 0 por construção. A Sarah mediu 80 % na Final com o Carlos e `--color-groups 3`, mas com votos acumulados por
 track no `main_3x3.py`; aqui é por detecção, sem votos.
 
 ## 3. Identidades — tracking v2 do Thiago no teste cego
@@ -79,6 +83,11 @@ conferência.**
 "Certos" = referências com o ID certo no melhor pareamento pessoa↔ID (`assess_tracking_v2.assess`);
 "trocas" = mudanças de ID da mesma pessoa entre as referências; "?" = pessoa observada sem ID
 confirmado. `task4/summarize.py` → `tracking.json`. Vídeos: `outputs/task4/<trecho>/videos/`.
+
+**Ressalva na Final:** as faixas de cor da Final foram medidas em recortes de atletas dos
+trechos de 30 s e 205 s, os mesmos frames das referências desses trechos. O antes/depois
+continua comparável (as duas variantes usam as mesmas regras), mas o acerto absoluto da Final
+nesses dois trechos pode estar otimista; o trecho de 380 s não participou do ajuste de cor.
 
 **O ajuste não generalizou.** Melhorou o trecho de desenvolvimento (14 → 16), empatou na E2
 cega e piorou um trecho da Final (3 → 6 trocas). Fica como opção na config, desligada por padrão.
