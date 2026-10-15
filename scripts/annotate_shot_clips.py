@@ -1,28 +1,37 @@
 """Rotulagem manual dos clipes candidatos (arremesso / não arremesso / rebote).
 
-Mostra cada clipe pendente de clips.csv em loop: o jogador alvo em
-amarelo (com esqueleto) no frame inteiro e ampliado ao lado. A borda fica
-vermelha no instante central do candidato.
+Mostra cada clipe pendente de clips.csv em loop. O jogador alvo fica
+marcado pelos cantos amarelos, com a quadra em volta escurecida, e aparece
+ampliado no painel lateral. A linha do tempo embaixo mostra onde o alvo é
+detectado. A interface está em scripts/annotation_ui.py.
 
-A pergunta é: ESTE jogador (caixa amarela) tenta um arremesso neste
-clipe? Passe, toco e bandeja abortada são "não"; rebote (o jogador disputa
-ou pega a bola depois de um arremesso) é "rebote", também um "não" para o
-modelo de arremesso, mas separado para medir e contar. Troca de ID no
-meio do clipe ou jogador cortado/escondido no instante do arremesso é
-"incerto". A origem do candidato e o score da regra ficam escondidos para
-não influenciar o rótulo (use --show-score só para depurar).
+A pergunta é: ESTE jogador tenta um arremesso neste clipe? Passe, toco e
+bandeja abortada são "não". Rebote (o jogador disputa ou pega a bola depois
+de um arremesso) é "rebote": também é um "não" para o modelo de arremesso,
+mas fica separado para medir e contar. Troca de ID no meio do clipe, ou
+jogador cortado/escondido no instante do arremesso, é "incerto". A origem
+do candidato e o score da regra ficam escondidos para não influenciar o
+rótulo (use --show-score só para depurar).
 
 Arremesso pede o frame do release: o primeiro "a" pausa o vídeo; ajuste
-com , . até a bola sair da mão e aperte "a" de novo. Esse frame vira o
-centro do clipe — é nele que o treino ancora as janelas positivas e a
-avaliação mede o acerto no tempo.
+com ← → (ou , .) até a bola sair da mão e aperte "a" de novo (Esc cancela).
+Esse frame vira o centro do clipe: é nele que o treino ancora as janelas
+positivas e a avaliação mede o acerto no tempo.
 
-Teclas:
+Jogador errado em destaque (ex.: quem pegou o rebote é outro)? Aperte "t" e
+clique no jogador certo: ele ganha um clipe próprio (mesma janela,
+source=manual), que entra logo depois do atual. O clipe atual continua
+valendo para o jogador dele (em geral "não").
+
+Teclas (também na tela e na ajuda, tecla h):
     a  arremesso (2x)     n  não arremesso      e  rebote      u  incerto
-    espaço  pausa         , .  frame anterior/seguinte (pausado)
+    espaço  reproduz/pausa       ← → , .  frame anterior/seguinte
+    - +  velocidade              clique na linha do tempo: vai ao frame
     z  desfaz o último rótulo (repetível) e volta àquele clipe
+    t  outro jogador: clique nele para criar um clipe dele (Esc cancela)
     r  recomeça o clipe   b  volta ao clipe anterior       p  pula (mantém o rótulo atual)
-    q  sai (tudo já está salvo)
+    f  foco (escurece a quadra)  o  boxes dos outros jogadores  k  esqueleto
+    h  ajuda              q  sai (tudo já está salvo)
 
 Cada rótulo é impresso no terminal com o id do clipe; para corrigir um
 depois de fechar a ferramenta, use --clip <id>.
@@ -33,6 +42,7 @@ Uso:
     uv run python scripts/annotate_shot_clips.py --annotator maria --game LPB1_Jogo1 --label shot   # revisa os arremessos
     uv run python scripts/annotate_shot_clips.py --annotator maria --clip LPB1_Jogo1:107:648        # revisa um clipe
     uv run python scripts/annotate_shot_clips.py --annotator maria --rebound-review                 # separa os rebotes
+    uv run python scripts/annotate_shot_clips.py --annotator maria --width 1280                     # tela menor
 
 --rebound-review revisa os clipes "não" com chance de serem rebote: os que
 caem de 0,5 a 4 s depois de um arremesso de outro jogador e os que
@@ -45,6 +55,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -55,29 +66,36 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import cv2
 import numpy as np
 
+from annotation_ui import (
+    LABEL_STYLES,
+    SPEEDS,
+    WARN,
+    AnnotatorUI,
+    ClipTarget,
+    GameIndex,
+    Session,
+    ViewState,
+    read_key,
+)
 from src.actions.shot_dataset import (
     LABEL_NO_SHOT,
     LABEL_PENDING,
     LABEL_REBOUND,
     LABEL_SHOT,
     LABEL_UNSURE,
+    SOURCE_MANUAL,
     VALID_LABELS,
     Clip,
     GameTracks,
     ShotDatasetLayout,
     load_clips,
     rebound_review_queue,
-    save_clips,
+    update_clips,
 )
-from src.core.coco_skeleton import COCO_SKELETON_EDGES
 
-KEY_LABELS = {ord("a"): LABEL_SHOT, ord("n"): LABEL_NO_SHOT, ord("e"): LABEL_REBOUND, ord("u"): LABEL_UNSURE}
-TARGET_COLOR = (0, 255, 255)
-OTHER_COLOR = (160, 160, 160)
-CENTER_COLOR = (0, 0, 255)
-DISPLAY_WIDTH = 1280
-RELEASE_HINT = "ARREMESSO: , . ate o release (bola saindo da mao) e aperte [a] | [n] [e] [u] mudam o rotulo"
-ZOOM_PANEL = 360       # lado (px) do painel com o jogador ampliado
+KEY_LABELS = {"a": LABEL_SHOT, "n": LABEL_NO_SHOT, "e": LABEL_REBOUND, "u": LABEL_UNSURE}
+WINDOW = "Anotacao de arremessos"
+IDLE_MS = 30     # pausado: ainda acorda para o mouse e para o aviso sumir
 
 
 def parse_args() -> argparse.Namespace:
@@ -96,95 +114,15 @@ def parse_args() -> argparse.Namespace:
                         help="Revisa os clipes 'não' que podem ser rebote (ver acima).")
     parser.add_argument("--false-events", type=Path, default=Path("outputs/shooting/error_analysis.json"),
                         help="Relatório com os falsos positivos do modelo (usado por --rebound-review).")
-    parser.add_argument("--speed", type=float, default=1.0, help="0.5 = câmera lenta.")
+    parser.add_argument("--speed", type=float, default=1.0, help="0.5 = câmera lenta (muda com - e +).")
+    parser.add_argument("--width", type=int, default=1600, help="Largura da janela em px (ex.: 1280 em tela menor).")
     parser.add_argument("--show-score", action="store_true")
     return parser.parse_args()
-
-
-class ClipRenderer:
-    """Desenha um frame do clipe: alvo em destaque + painel ampliado."""
-
-    def __init__(self, tracks: GameTracks):
-        self.tracks = tracks
-        self._rows: Dict[Tuple[int, int], int] = {
-            (int(f), int(t)): i for i, (f, t) in enumerate(zip(tracks.frame_ids, tracks.track_ids))
-        }
-        self._by_frame = tracks.indices_by_frame()
-
-    def render(self, frame: np.ndarray, clip: Clip, frame_id: int, header: str, footer: str = "") -> np.ndarray:
-        canvas = frame.copy()
-        for i in self._by_frame.get(frame_id, []):
-            if int(self.tracks.track_ids[i]) != clip.track_id:
-                x1, y1, x2, y2 = self.tracks.boxes[i].astype(int)
-                cv2.rectangle(canvas, (x1, y1), (x2, y2), OTHER_COLOR, 1)
-
-        target = self._rows.get((frame_id, clip.track_id))
-        zoom = np.zeros((ZOOM_PANEL, ZOOM_PANEL, 3), dtype=np.uint8)
-        if target is not None:
-            box = self.tracks.boxes[target]
-            zoom = self._zoom(frame, box)
-            self._draw_skeleton(canvas, self.tracks.keypoints[target])
-            x1, y1, x2, y2 = box.astype(int)
-            cv2.rectangle(canvas, (x1, y1), (x2, y2), TARGET_COLOR, 3)
-        else:
-            cv2.putText(zoom, "jogador fora de quadro", (20, ZOOM_PANEL // 2),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
-
-        scale = DISPLAY_WIDTH / canvas.shape[1]
-        canvas = cv2.resize(canvas, (DISPLAY_WIDTH, int(canvas.shape[0] * scale)))
-        panel = np.zeros((canvas.shape[0], ZOOM_PANEL, 3), dtype=np.uint8)
-        panel[:ZOOM_PANEL] = zoom
-        out = np.hstack([canvas, panel])
-
-        if abs(frame_id - clip.center_frame) <= 2:
-            cv2.rectangle(out, (0, 0), (out.shape[1] - 1, out.shape[0] - 1), CENTER_COLOR, 8)
-        _text_bar(out, header, top=True)
-        if footer:
-            _text_bar(out, footer, top=False)
-        return out
-
-    @staticmethod
-    def _zoom(frame: np.ndarray, box: np.ndarray) -> np.ndarray:
-        """Recorte quadrado em volta do jogador (1.4x o maior lado do box) ampliado."""
-        cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-        half = 0.7 * max(box[3] - box[1], box[2] - box[0])
-        x1, y1 = int(max(0, cx - half)), int(max(0, cy - half))
-        x2, y2 = int(min(frame.shape[1], cx + half)), int(min(frame.shape[0], cy + half))
-        crop = frame[y1:y2, x1:x2]
-        if crop.size == 0:
-            return np.zeros((ZOOM_PANEL, ZOOM_PANEL, 3), dtype=np.uint8)
-        crop = crop.copy()
-        cv2.rectangle(crop, (int(box[0]) - x1, int(box[1]) - y1), (int(box[2]) - x1, int(box[3]) - y1),
-                      TARGET_COLOR, 1)
-        return cv2.resize(crop, (ZOOM_PANEL, ZOOM_PANEL), interpolation=cv2.INTER_CUBIC)
-
-    @staticmethod
-    def _draw_skeleton(image: np.ndarray, kpts: np.ndarray) -> None:
-        for a, b in COCO_SKELETON_EDGES:
-            pa, pb = kpts[a, :2], kpts[b, :2]
-            if np.isfinite(pa).all() and np.isfinite(pb).all():
-                cv2.line(image, tuple(pa.astype(int)), tuple(pb.astype(int)), TARGET_COLOR, 1)
-
-
-def _text_bar(image: np.ndarray, text: str, top: bool) -> None:
-    y0 = 0 if top else image.shape[0] - 34
-    cv2.rectangle(image, (0, y0), (image.shape[1], y0 + 34), (0, 0, 0), -1)
-    cv2.putText(image, text, (10, y0 + 24), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255, 255, 255), 1)
 
 
 def _snapshot(clip: Clip) -> Dict[str, object]:
     """Campos que a anotação altera — o suficiente para desfazer."""
     return {f: getattr(clip, f) for f in ("label", "center_frame", "annotator", "labeled_at")}
-
-
-def _end_screen(window: str, n: int, footer: str) -> int:
-    """Tela de fim da fila: mantém a janela aberta para ainda dar para desfazer."""
-    screen = np.zeros((360, 1000, 3), dtype=np.uint8)
-    _text_bar(screen, f"Fim: {n} clipes na fila.  [z] desfaz o ultimo  [b] volta  [q] sai", top=True)
-    if footer:
-        _text_bar(screen, footer, top=False)
-    cv2.imshow(window, screen)
-    return cv2.waitKey(0) & 0xFF
 
 
 def read_frames(video_path: Path, start: int, end: int) -> List[Tuple[int, np.ndarray]]:
@@ -218,6 +156,58 @@ def _load_false_events(path: Path) -> List[Tuple[str, int, int]]:
     return [(e["game_id"], int(e["track_id"]), int(e["frame_id"])) for e in report.get("false_events", [])]
 
 
+def _next_speed(speed: float, step: int) -> float:
+    i = min(range(len(SPEEDS)), key=lambda j: abs(SPEEDS[j] - speed))
+    return SPEEDS[int(np.clip(i + step, 0, len(SPEEDS) - 1))]
+
+
+def _screen_fit(width: int, height: int) -> Tuple[float, float]:
+    """Escala para a janela caber na tela (Windows); fora do Windows, 1."""
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        return 0.96 * user32.GetSystemMetrics(0) / width, 0.88 * user32.GetSystemMetrics(1) / height
+    except (AttributeError, OSError):
+        return 1.0, 1.0
+
+
+class Window:
+    """Janela do OpenCV: tamanho inicial, clique na linha do tempo e fechar no X."""
+
+    def __init__(self, ui: AnnotatorUI):
+        self.ui = ui
+        self.seek: Optional[int] = None
+        self.picking = False                      # modo "outro jogador": clique no vídeo
+        self.click: Optional[Tuple[int, int]] = None
+        self._sized = False
+        self._can_detect_close = True
+        cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO | cv2.WINDOW_GUI_NORMAL)
+        cv2.setMouseCallback(WINDOW, self._on_mouse)
+
+    def _on_mouse(self, event, x, y, flags, _param) -> None:
+        if self.picking and event == cv2.EVENT_LBUTTONDOWN and self.ui.timeline_index(x, y) is None:
+            self.click = (x, y)
+            return
+        dragging = event == cv2.EVENT_MOUSEMOVE and flags & cv2.EVENT_FLAG_LBUTTON
+        if event == cv2.EVENT_LBUTTONDOWN or dragging:
+            i = self.ui.timeline_index(x, y)
+            if i is not None:
+                self.seek = i
+
+    def show(self, image: np.ndarray) -> None:
+        cv2.imshow(WINDOW, image)
+        if not self._sized:
+            scale = min(1.0, *_screen_fit(image.shape[1], image.shape[0]))
+            cv2.resizeWindow(WINDOW, int(image.shape[1] * scale), int(image.shape[0] * scale))
+            # Alguns backends (ex.: macOS) não informam a visibilidade: aí não dá para detectar o X.
+            self._can_detect_close = cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) >= 1
+            self._sized = True
+
+    @property
+    def closed(self) -> bool:
+        return self._can_detect_close and cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1
+
+
 def main() -> int:
     args = parse_args()
     layout = ShotDatasetLayout(args.dataset_dir)
@@ -226,6 +216,13 @@ def main() -> int:
         unknown = set(args.clip) - {c.clip_id for c in clips}
         if unknown:
             print(f"ERROR: clipes não encontrados: {sorted(unknown)}", file=sys.stderr)
+            # Sugere os clipes do mesmo jogador: o id muda quando o release é
+            # remarcado, e é fácil perder um dígito ao copiar.
+            for clip_id in sorted(unknown):
+                prefix = clip_id.rsplit(":", 1)[0] + ":"
+                similar = [c.clip_id for c in clips if c.clip_id.startswith(prefix)]
+                if similar:
+                    print(f"       {clip_id}: quis dizer {' ou '.join(similar)}?", file=sys.stderr)
             return 1
         queue = [c for c in clips if c.clip_id in args.clip]
     elif args.rebound_review:
@@ -243,93 +240,180 @@ def main() -> int:
         return 0
     print(f"[*] {len(queue)} clipes para anotar ({args.annotator})")
 
-    games: Dict[str, Tuple[GameTracks, ClipRenderer, Path]] = {}
-    window = "anotacao de arremessos"
-    cv2.namedWindow(window, cv2.WINDOW_NORMAL)
-
+    ui = AnnotatorUI(width=args.width)
+    window = Window(ui)
+    session = Session()
+    games: Dict[str, Tuple[GameIndex, Path]] = {}
     history: List[Tuple[int, Clip, Dict[str, object]]] = []  # (posição, clipe, estado anterior)
+    speed = _next_speed(args.speed, 0)
 
-    def footer() -> str:
+    def last_text() -> str:
         if not history:
             return ""
-        last = history[-1][1]
-        return f"ultimo: {last.clip_id} = {last.label}   ([z] desfaz)"
+        clip = history[-1][1]
+        style = LABEL_STYLES.get(clip.label)
+        return f"{clip.clip_id} → {style.name if style else 'pendente'}"
 
     def undo() -> int:
         """Restaura o último clipe rotulado e devolve a posição dele na fila."""
         undo_pos, undo_clip, before = history.pop()
+        if session.counts[undo_clip.label] > 0:
+            session.counts[undo_clip.label] -= 1
         for field, value in before.items():
             setattr(undo_clip, field, value)
-        save_clips(layout.clips_csv, clips)
+        update_clips(layout.clips_csv, [undo_clip])
         print(f"    desfeito: {undo_clip.clip_id} volta a '{undo_clip.label or 'pendente'}'")
+        ui.toast("Rótulo desfeito", (255, 159, 26))
         return undo_pos
 
+    def add_player_clip(clip: Clip, track_id: int, frame_id: int, pos: int) -> None:
+        """Clipe do outro jogador na mesma janela, logo depois do atual na fila."""
+        new = Clip(game_id=clip.game_id, track_id=track_id, center_frame=frame_id,
+                   start_frame=clip.start_frame, end_frame=clip.end_frame, source=SOURCE_MANUAL)
+        # Um clipe do mesmo jogador cobrindo este lance (ex.: o da regra) já vale:
+        # outro criaria o mesmo arremesso duas vezes no gabarito.
+        if any(c.game_id == new.game_id and c.track_id == track_id
+               and c.start_frame <= new.end_frame and new.start_frame <= c.end_frame for c in clips):
+            ui.toast(f"O jogador #{track_id} já tem um clipe neste lance", WARN)
+            print(f"    jogador #{track_id} já tem clipe neste lance; nada criado")
+            return
+        clips.append(new)
+        queue.insert(pos + 1, new)
+        update_clips(layout.clips_csv, [new])
+        ui.toast(f"Clipe do jogador #{track_id} criado: vem logo depois deste", LABEL_STYLES[LABEL_REBOUND].color)
+        print(f"    + {new.clip_id} (manual, depois de {clip.clip_id})")
+
     pos = 0
+    state: Optional[ViewState] = None
     while pos >= 0:
         if pos >= len(queue):
-            key = _end_screen(window, len(queue), footer())
-            if key == ord("z") and history:
-                pos = undo()
-            elif key == ord("b"):
-                pos = len(queue) - 1
-            elif key == ord("q"):
+            end_state = state or ViewState(0, len(queue), queue[-1], 0, False, speed, False, "", session)
+            end_state.last = last_text()
+            window.show(ui.end_screen(len(queue), end_state))
+            key = read_key(IDLE_MS)
+            if window.closed or key == "q":
                 break
+            if key == "z" and history:
+                pos = undo()
+            elif key == "b":
+                pos = len(queue) - 1
             continue
 
         clip = queue[pos]
         if clip.game_id not in games:
             tracks = GameTracks.load(layout.tracks_path(clip.game_id))
-            games[clip.game_id] = (tracks, ClipRenderer(tracks), resolve_video(tracks, args.video_dir))
-        tracks, renderer, video = games[clip.game_id]
+            games[clip.game_id] = (GameIndex(tracks), resolve_video(tracks, args.video_dir))
+        game, video = games[clip.game_id]
         frames = read_frames(video, clip.start_frame, clip.end_frame)
         if not frames:
             print(f"[!] sem frames para {clip.clip_id}; pulando")
             pos += 1
             continue
+        target = ClipTarget(game, clip, [f for f, _ in frames], frames[0][1].shape[:2])
 
-        extra = f" | regra {clip.rule_score:.2f} ({clip.source})" if args.show_score else ""
-        current = f" | atual: {clip.label}" if clip.label else ""
-        header = (f"{pos + 1}/{len(queue)} {clip.clip_id}{current}{extra}"
-                  "  [a]rremesso [n]ao r[e]bote [u]ncerto [p]ula [z]desfaz  espaco , . r b q")
-        delay = max(1, int(1000 / (tracks.fps * args.speed)))
-
-        i, paused, marking_release, action = 0, False, False, None
+        state = ViewState(pos=pos, total=len(queue), clip=clip, index=0, playing=True, speed=speed,
+                          marking=False, last=last_text(), session=session, show_score=args.show_score)
+        window.picking, window.click = False, None
+        action = None
+        dirty = True
+        last_render = 0.0
         while action is None:
-            frame_id, frame = frames[i]
-            title = RELEASE_HINT if marking_release else header
-            cv2.imshow(window, renderer.render(frame, clip, frame_id, title, footer()))
-            key = cv2.waitKey(0 if paused else delay) & 0xFF
-            if key == ord("a") and not marking_release:
-                paused, marking_release = True, True
-            elif key in KEY_LABELS:
+            t0 = time.monotonic()
+            # Pausado, redesenha só quando algo muda (e 1x/s, para o relógio da sessão).
+            if dirty or state.playing or ui.toast_active or ui.toast_expired() or t0 - last_render > 1:
+                window.show(ui.render(frames[state.index][1], target, state))
+                last_render = t0
+            frame_ms = 1000 / (game.tracks.fps * state.speed)
+            busy_ms = (time.monotonic() - t0) * 1000
+            wait = max(1, int(frame_ms - busy_ms)) if state.playing and not ui.show_help else IDLE_MS
+            key = read_key(wait)
+            dirty = bool(key)
+            if window.closed:
+                action = "quit"
+                break
+
+            if window.seek is not None:
+                state.index, window.seek = window.seek, None
+                state.playing, dirty = False, True
+
+            if window.click is not None:
+                point, window.click = ui.video_point(*window.click, frames[0][1].shape), None
+                track_id = None if point is None else target.track_at(state.index, *point)
+                if track_id is None:
+                    ui.toast("Clique dentro de um box laranja", WARN)
+                else:
+                    add_player_clip(clip, track_id, target.frame_ids[state.index], pos)
+                    state.total = len(queue)
+                    state.picking = window.picking = False
+                dirty = True
+
+            if ui.show_help:
+                if key in ("h", "esc"):
+                    ui.show_help = False
+                elif key == "q":
+                    action = "quit"
+                continue
+
+            if state.picking:
+                if key in ("esc", "t"):
+                    state.picking = window.picking = False
+                elif key in ("left", "right"):
+                    step = -1 if key == "left" else 1
+                    state.index = int(np.clip(state.index + step, 0, len(frames) - 1))
+                elif key == "q":
+                    action = "quit"
+                continue
+
+            if key == "t" and not state.marking:
+                state.playing, state.picking = False, True
+                window.picking = True
+            elif key == "a" and not state.marking:
+                state.playing, state.marking = False, True
+            elif key in KEY_LABELS or (key == "enter" and state.marking):
+                label = KEY_LABELS.get(key, LABEL_SHOT)
                 history.append((pos, clip, _snapshot(clip)))
-                if KEY_LABELS[key] == LABEL_SHOT:
-                    clip.center_frame = frame_id
-                clip.label = KEY_LABELS[key]
+                if label == LABEL_SHOT:
+                    clip.center_frame = target.frame_ids[state.index]
+                clip.label = label
                 clip.annotator = args.annotator
                 clip.labeled_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-                save_clips(layout.clips_csv, clips)
+                update_clips(layout.clips_csv, [clip])
+                session.counts[label] += 1
+                style = LABEL_STYLES[label]
+                ui.toast(f"Salvo: {style.name}", style.color)
                 print(f"[{pos + 1}/{len(queue)}] {clip.clip_id} -> {clip.label}")
                 action = "next"
-            elif key == ord("z") and history:
+            elif key == "esc" and state.marking:
+                state.marking = False
+            elif key == "z" and history:
                 pos = undo()
                 action = "goto"
-            elif key == ord("q"):
+            elif key == "q":
                 action = "quit"
-            elif key == ord("b"):
+            elif key == "b":
                 action = "back"
-            elif key == ord("p") and not marking_release:
+            elif key == "p" and not state.marking:
                 action = "next"
-            elif key == ord(" ") and not marking_release:
-                paused = not paused
-            elif key == ord("r"):
-                i = 0
-            elif key == ord(",") and paused:
-                i = max(0, i - 1)
-            elif key == ord(".") and paused:
-                i = min(len(frames) - 1, i + 1)
-            elif not paused:
-                i = (i + 1) % len(frames)
+            elif key == "space" and not state.marking:
+                state.playing = not state.playing
+            elif key == "r":
+                state.index = 0
+            elif key in ("left", "right"):
+                state.playing = False
+                step = -1 if key == "left" else 1
+                state.index = int(np.clip(state.index + step, 0, len(frames) - 1))
+            elif key in ("-", "+"):
+                speed = state.speed = _next_speed(state.speed, -1 if key == "-" else 1)
+            elif key == "f":
+                ui.focus = not ui.focus
+            elif key == "o":
+                ui.others = not ui.others
+            elif key == "k":
+                ui.skeleton = not ui.skeleton
+            elif key == "h":
+                ui.show_help, state.playing = True, False
+            elif state.playing and not key:
+                state.index = (state.index + 1) % len(frames)
 
         if action == "quit":
             break

@@ -122,11 +122,26 @@ uv run python scripts/shot_dataset.py mine
 uv run python scripts/annotate_shot_clips.py --annotator seu_nome
 ```
 
-Cada clipe tem ~2 s, com o jogador alvo em amarelo e ampliado ao lado.
-Teclas: `a` arremesso, `n` não arremesso, `e` rebote, `u` incerto, `p` pula (mantém o
-rótulo), `z` desfaz o último rótulo, espaço pausa, `,` e `.` avançam frame
-a frame, `b` volta, `q` sai. Tudo é salvo a cada rótulo, e o terminal
-lista cada rótulo com o id do clipe.
+Cada clipe tem ~2 s. O jogador alvo fica marcado pelos cantos amarelos,
+com a quadra em volta escurecida, e aparece ampliado (e estabilizado) no
+painel lateral. A linha do tempo embaixo mostra onde o alvo é detectado:
+uma faixa vermelha no instante do lance indica troca de ID, ou seja, `u`.
+Clique ou arraste nela para ir a um frame.
+
+Teclas: `a` arremesso, `n` não arremesso, `e` rebote, `u` incerto, `p` pula
+(mantém o rótulo), `z` desfaz o último rótulo, `t` troca o jogador, espaço reproduz/pausa, `←` `→`
+(ou `,` `.`) andam frame a frame, `-` `+` mudam a velocidade, `b` volta, `h`
+abre a ajuda, `q` sai. `f`, `o` e `k` ligam e desligam o escurecimento, os
+boxes dos outros jogadores e o esqueleto. Todas as teclas válidas ficam
+visíveis na tela. Tudo é salvo a cada rótulo, e o terminal lista cada
+rótulo com o id do clipe. Em tela pequena, use `--width 1280`.
+
+A interface (`scripts/annotation_ui.py`) segue heurísticas de usabilidade
+de Nielsen: o estado fica sempre visível (progresso, play/pausa, modo de
+release em laranja, aviso a cada rótulo salvo), as opções aparecem na tela
+em vez de exigir memória, e todo rótulo pode ser desfeito. O rodapé conta
+o tempo de sessão e sugere uma pausa depois de 50 min, porque a qualidade
+dos rótulos cai com a fadiga.
 
 Para revisar: `--label shot` mostra só os clipes com aquele rótulo, e
 `--clip <id> [<id> ...]` mostra só os clipes indicados. `--rebound-review`
@@ -148,6 +163,11 @@ modelo (lidos de `outputs/shooting/error_analysis.json`).
   importa.
 - A origem do candidato e o score da regra ficam escondidos, para o
   pré-anotador não influenciar o rótulo.
+- **Jogador errado em destaque:** se o lance é de outro jogador (ex.: quem
+  pega o rebote ou quem de fato arremessa), aperte `t` e clique nele (os
+  outros jogadores aparecem com box laranja e número). Ele ganha um clipe
+  próprio, com a mesma janela e `source=manual`, que entra logo depois do
+  atual. O clipe atual continua valendo para o jogador dele (em geral `n`).
 - **Arremessos perdidos:** ao ver no `--debug-video` um arremesso sem
   candidato, acrescente uma linha em `clips.csv` com `source=manual`,
   `label=shot`, o `track_id` do vídeo de debug e o frame do release.
