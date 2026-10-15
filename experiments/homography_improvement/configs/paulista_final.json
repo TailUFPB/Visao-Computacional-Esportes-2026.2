@@ -2,12 +2,55 @@
   "name": "paulista_final",
   "video": "videos/paulista/limpas/Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL.mp4",
   "calibration": "assets/calibration/Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL.json",
-  "note": "Branco x Azul-marinho em quadra azul, arbitragem de verde. A camisa azul se separa da quadra pelo valor (escura). Regras escolhidas olhando frames fora dos anotados no CVAT.",
+  "note": "Branco x Azul-marinho em quadra azul, arbitragem de verde. Sob a luz do shopping a camisa branca sai salmão (hue 5-15, saturação 70-120), então a regra do branco usa hue baixo e brilho alto, não saturação baixa. Faixas medidas no torso de atletas identificados nas folhas do trecho de 30 s (frames fora dos anotados no CVAT). Limiares finais escolhidos numa busca pequena em 35 recortes de atletas identificados nos trechos de 30 s e 205 s (83% de acerto nesses recortes).",
   "teams": [
-    {"name": "white", "sat_max": 60, "val_min": 150, "min_fraction": 0.25, "draw_bgr": [200, 200, 200]},
-    {"name": "blue", "hue": [100, 135], "sat_min": 50, "val_max": 120, "min_fraction": 0.25, "draw_bgr": [140, 60, 20]}
+    {
+      "name": "white",
+      "hue": [
+        0,
+        25
+      ],
+      "sat_max": 150,
+      "val_min": 110,
+      "min_fraction": 0.15,
+      "draw_bgr": [
+        200,
+        200,
+        200
+      ]
+    },
+    {
+      "name": "blue",
+      "hue": [
+        95,
+        140
+      ],
+      "val_max": 170,
+      "min_fraction": 0.15,
+      "draw_bgr": [
+        140,
+        60,
+        20
+      ]
+    }
   ],
-  "official": {"name": "official", "hue": [35, 95], "sat_min": 60, "val_min": 90, "min_fraction": 0.12},
-  "quota": {"white": 3, "blue": 3},
-  "court": {"width": 15.0, "length": 11.0, "margin": 0.6}
+  "official": {
+    "name": "official",
+    "hue": [
+      35,
+      95
+    ],
+    "sat_min": 60,
+    "val_min": 90,
+    "min_fraction": 0.12
+  },
+  "quota": {
+    "white": 3,
+    "blue": 3
+  },
+  "court": {
+    "width": 15.0,
+    "length": 11.0,
+    "margin": 0.6
+  }
 }

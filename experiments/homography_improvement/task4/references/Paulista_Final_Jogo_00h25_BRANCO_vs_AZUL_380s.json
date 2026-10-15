@@ -1,0 +1,65 @@
+{
+  "note": "Anotação cega (só recortes das detecções, antes de rodar o tracking), frames 300/352/405/457/510 do trecho de 60 s a 15 fps. Só pessoas cuja identidade ficou clara pelo número, cabelo ou por eliminação entre as 3 de cada time em quadra; caixas sobrepostas e ambíguas ficaram de fora. Caixa duplicada da mesma pessoa vira detection_indices. Anotação única, sem segunda conferência. Trecho com muita sobreposição perto do garrafão e a arbitragem andando dentro da quadra; poucas referências seguras.",
+  "references": [
+    {
+      "frame": 300,
+      "person": "W08",
+      "detection_index": 0
+    },
+    {
+      "frame": 300,
+      "person": "W33",
+      "detection_index": 1
+    },
+    {
+      "frame": 352,
+      "person": "W08",
+      "detection_index": 0
+    },
+    {
+      "frame": 352,
+      "person": "B6",
+      "detection_index": 2
+    },
+    {
+      "frame": 352,
+      "person": "B11",
+      "detection_index": 4,
+      "detection_indices": [
+        4,
+        7,
+        8
+      ]
+    },
+    {
+      "frame": 405,
+      "person": "W33",
+      "detection_index": 1
+    },
+    {
+      "frame": 405,
+      "person": "B6",
+      "detection_index": 2
+    },
+    {
+      "frame": 405,
+      "person": "W08",
+      "detection_index": 4
+    },
+    {
+      "frame": 457,
+      "person": "W06",
+      "detection_index": 0
+    },
+    {
+      "frame": 457,
+      "person": "W08",
+      "detection_index": 2
+    },
+    {
+      "frame": 510,
+      "person": "W06",
+      "detection_index": 0
+    }
+  ]
+}

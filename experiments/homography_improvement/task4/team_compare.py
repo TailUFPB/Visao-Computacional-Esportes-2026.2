@@ -4,7 +4,8 @@ Referência: ``docs/outras-ligas-dupla3/anotacoes/paulista-*.xml`` (jogador_clar
 jogador_escuro, arbitro), anotada sobre o vídeo limpo de 30 fps; ``frame_NNNNNN``
 é o índice do frame nesse vídeo.
 
-- ``regras``: ``game_config.classify`` com ``configs/paulista_*.json``;
+- ``regras``: ``game_config.classify`` com ``configs/paulista_*.json`` (primeiro time que passa);
+- ``regras_margem``: mesmas regras com ``team_selection: best`` (maior fração relativa ao limiar);
 - ``carlos_k2`` / ``carlos_k3``: ``TeamClassifierColor`` com 2 e 3 grupos, ajustado
   sem rótulos com recortes do detector nos trechos processados (time 0 = claro).
 
@@ -105,11 +106,13 @@ def compare_game(stem, xml, config):
         classifier = TeamClassifierColor(n_groups=k)
         classifier.fit(crops)
         classifiers[f'carlos_k{k}'] = classifier
-    results = {name: [] for name in ['regras', *classifiers]}
+    results = {name: [] for name in ['regras', 'regras_margem', *classifiers]}
     for frame, im in frames_at(ROOT / 'videos/paulista/limpas' / f'{stem}.mp4', annotations):
         items = [(truth, crop(im, box), box) for truth, box in annotations[frame] if crop(im, box).size]
-        for truth, _, box in items:
-            results['regras'].append((truth, rule_map.get(game_config.classify(im, box), 'escuro')))
+        for name, selection in [('regras', 'first'), ('regras_margem', 'best')]:
+            cfg['team_selection'] = selection
+            for truth, _, box in items:
+                results[name].append((truth, rule_map.get(game_config.classify(im, box), 'escuro')))
         for name, classifier in classifiers.items():
             teams, _ = classifier.predict_with_confidence([c for _, c, _ in items])
             results[name] += [(truth, {0: 'claro', 1: 'escuro'}.get(int(t), 'arbitro'))
@@ -125,7 +128,7 @@ def main():
     for key, game in report.items():
         for name, s in game.items():
             if isinstance(s, dict):
-                print(f'{key:15s} {name:10s} time {s["acerto_time"]:.1%} sem_time {s["sem_time"]:.1%} '
+                print(f'{key:15s} {name:14s} time {s["acerto_time"]:.1%} sem_time {s["sem_time"]:.1%} '
                       f'arbitro {s["recall_arbitro"]:.1%} (jog {s["jogadores"]}, arb {s["arbitros"]})')
 
 
