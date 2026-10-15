@@ -78,5 +78,12 @@ def pose():
             if i%30==0:print('pose',i,flush=True)
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('stage',choices=['prepare','detect','pose'])
-    a=p.parse_args();globals()[a.stage]()
+    p=argparse.ArgumentParser(epilog='Para todas as etapas (calibração, tracking, avaliação) use run_game.py.')
+    p.add_argument('stage',choices=['prepare','detect','pose'])
+    p.add_argument('--video',help='corte a processar (padrão: trecho original de 10-11 min)')
+    p.add_argument('--out',help='pasta de saída (padrão: outputs/issue-20/paulista)')
+    a=p.parse_args()
+    if a.video:CLIP=Path(a.video).resolve()
+    if a.out:OUT=Path(a.out).resolve()
+    for d in ['images','cache']:(OUT/d).mkdir(parents=True,exist_ok=True)
+    globals()[a.stage]()

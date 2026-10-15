@@ -70,13 +70,13 @@
 ### Task 5: Cortes, inferência e folhas cegas
 
 - [ ] `task4/make_segments.sh`: 3 trechos de 60 s por partida (início = 30 s, meio, fim = duração − 90 s), 15 fps, `videos/paulista/trechos/<jogo>_<inicio>s.mp4`.
-- [ ] Para cada trecho: `run_game.py ... prepare/calibrate/detect/pose/sheets`. `sheets` gera folhas de recortes em 5 instantes fixos (frames 60, 240, 450, 660, 840).
+- [ ] Para cada trecho: `run_game.py ... prepare/calibrate/detect/pose/sheets`. `sheets` gera folhas de recortes em 5 instantes fixos (frames 300, 352, 405, 457, 510: janela de ~14 s, como os 15 s do Thiago).
 - [ ] Anotar identidades olhando só as folhas → `task4/references/<trecho>.json` (formato do Thiago). Commit das referências **antes** de rodar o tracking.
 
 ### Task 6: Tracking antes/depois e métricas
 
 - [ ] `features`, `reid`, `track --name before` (parâmetros de `selected_tracking.json`, quota da config) em todos os trechos; `evaluate` com `assess_tracking_v2.assess`.
-- [ ] Ajustes ("depois") escolhidos só no trecho de desenvolvimento (E2 início); rodar `track --name after` em todos; medir. Consolidar em `docs/task4-chaves/tracking.json`.
+- [ ] Ajustes ("depois") escolhidos só no trecho de desenvolvimento (E2 238 s, o primeiro com inferência pronta); rodar `track --name after` em todos; medir. Consolidar em `docs/task4-chaves/tracking.json`.
 
 ### Task 7: Análise do Carlos, relatório e rascunho da issue
 

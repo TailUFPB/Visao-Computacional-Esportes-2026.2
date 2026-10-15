@@ -62,6 +62,17 @@ class GameConfigTests(unittest.TestCase):
                    'appearance': np.ones((16, 4), np.float32) / 64, 'index': x} for x in [2, 4, 6, 8]]
         self.assertEqual(len(tracker.update(people)), 4)
 
+    def test_best_selection_keeps_black_jersey_with_white_number(self):
+        cfg = game_config.load(ROOT / 'experiments/homography_improvement/configs/paulista_e2.json')
+        image = np.full((100, 60, 3), 20, np.uint8)
+        image[30:45, 15:45] = 230  # número branco: ~40% do recorte do tronco
+        box = [0, 0, 60, 100]
+        cfg['team_selection'] = 'first'
+        game_config.activate(cfg)
+        self.assertEqual(team(image, box), 'white')
+        cfg['team_selection'] = 'best'
+        self.assertEqual(team(image, box), 'black')
+
     def test_in_court_margin(self):
         self.assertTrue(game_config.in_court([15.5, 11.5]))
         self.assertFalse(game_config.in_court([15.7, 5]))
