@@ -61,7 +61,7 @@ class GameTracks:
             meta = json.loads(str(data["meta"]))
             return cls(
                 game_id=meta["game_id"],
-                video_path=meta["video_path"],
+                video_path=meta["video_path"].replace("\\", "/"),   # caches gravados no Windows
                 fps=float(meta["fps"]),
                 frame_size=tuple(meta["frame_size"]),
                 frame_ids=data["frame_ids"],

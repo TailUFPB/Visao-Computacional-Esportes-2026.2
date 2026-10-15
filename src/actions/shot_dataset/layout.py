@@ -106,7 +106,7 @@ def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
         "version": version,
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "git_commit": _git_commit(),
-        "files": {str(p.relative_to(layout.root)): _sha256(p) for p in files},
+        "files": {p.relative_to(layout.root).as_posix(): _sha256(p) for p in files},  # / também no Windows
         "labels": dict(Counter(c.label or "pending" for c in clips)),
         "labels_by_game": {g: dict(c) for g, c in sorted(by_game.items())},
         "outcomes": dict(Counter(c.outcome or "pending" for c in clips if c.label == "shot")),

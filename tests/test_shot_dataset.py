@@ -276,3 +276,10 @@ def test_canonical_class_map_translates_rfdetr_ids():
     assert mapping[6] == PLAYER_JUMP_SHOT and mapping[7] == PLAYER_LAYUP_DUNK
     assert mapping[9] == REFEREE and mapping[10] == RIM
     assert 11 not in mapping
+
+
+def test_cache_from_windows_has_posix_video_path(tmp_path):
+    tracks = make_game_tracks("G", [(1, 0, idle_sequence(5))])
+    tracks.video_path = "videos\\Jogo14_A_vs_B.mp4"
+    tracks.save(tmp_path / "g.npz")
+    assert GameTracks.load(tmp_path / "g.npz").video_path == "videos/Jogo14_A_vs_B.mp4"
