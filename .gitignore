@@ -1,22 +1,29 @@
 # Ambiente
 .venv/
 __pycache__/
-*.pyc
+*.py[cod]
 .env
 
 # Modelos e dados (baixados do Drive, grandes demais para o git)
 models/
 fashionclip_trained/
-videos/
+videos/*
 outputs/
 teste/
 *.pt
 *.pth
 *.zip
 *.mp4
+*.inprogress.*
+
+# Videos-fonte ficam locais. Versionar somente os clipes reprodutiveis de 30 s.
+!videos/*_30s.mp4
 
 # Calibração: o JSON é pequeno e versionado; a imagem de conferência não
 assets/calibration/*.png
 
 # Conferência de calibração: mesma regra, a imagem não é versionada
 assets/calibration/conferencia/*.png
+
+# OS
+.DS_Store

@@ -1,0 +1,11 @@
+{
+  "candidate": "continuity_f0.2_c1",
+  "parameters": {
+    "appearance_weight": 2.0,
+    "flow_weight": 0.2,
+    "quota": {"pink": 3, "black": 4},
+    "neural": true,
+    "descriptor_gate": 0.5,
+    "cascade": true
+  }
+}

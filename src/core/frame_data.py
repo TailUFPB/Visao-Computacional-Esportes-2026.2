@@ -24,3 +24,4 @@ class FrameData:
     template_points: Optional[Dict[int, Tuple[float, float]]] = None
     fps: float = 30.0
     recorded_shots: List[Any] = field(default_factory=list)
+    minimap_image: Optional[np.ndarray] = None

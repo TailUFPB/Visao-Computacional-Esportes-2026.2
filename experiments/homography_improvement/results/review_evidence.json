@@ -1,0 +1,603 @@
+{
+  "scope": "Sparse manual development references and a second interval of the same game; not a dense blind benchmark.",
+  "evidence": {
+    "geometry": {
+      "source": "outputs/issue-20/paulista/metrics/geometry_holdout.json",
+      "source_sha256": "88be50019b3fae2b3186448b5519698d664ea8a029b41bebb1dd75ebab2f6bc2",
+      "results": {
+        "automatic_median": {
+          "reference_count": 15,
+          "mean_px": 6.554458141326904,
+          "p90_px": 10.675642967224121,
+          "max_px": 13.934171676635742,
+          "mean_nominal_m": 0.07282003552893064,
+          "details": [
+            {
+              "name": "two-point arc",
+              "px": [
+                13.934171676635742,
+                9.983624458312988,
+                8.693151473999023,
+                10.252057075500488,
+                10.77135944366455,
+                10.532068252563477,
+                9.448013305664062,
+                3.877107620239258,
+                7.033407211303711
+              ],
+              "nominal_m": [
+                0.14533872224841282,
+                0.08334617615285111,
+                0.06832369760273593,
+                0.08216697976175347,
+                0.08795731804175766,
+                0.08723737545523047,
+                0.0785813922236418,
+                0.03194572367433324,
+                0.05644101994071704
+              ]
+            },
+            {
+              "name": "restricted-area arc",
+              "px": [
+                0.6041775941848755,
+                5.062540531158447,
+                3.577913999557495,
+                1.9067753553390503,
+                2.2421300411224365,
+                0.3983791768550873
+              ],
+              "nominal_m": [
+                0.01602465324864477,
+                0.10400000838517309,
+                0.10664407376626106,
+                0.06314569347763554,
+                0.07235995818619845,
+                0.008787740768613217
+              ]
+            }
+          ]
+        },
+        "refined": {
+          "reference_count": 15,
+          "mean_px": 4.3958659172058105,
+          "p90_px": 8.10980224609375,
+          "max_px": 15.150731086730957,
+          "mean_nominal_m": 0.054736767840429724,
+          "details": [
+            {
+              "name": "two-point arc",
+              "px": [
+                15.150731086730957,
+                9.067009925842285,
+                5.30897331237793,
+                5.431243419647217,
+                5.191323757171631,
+                4.3701581954956055,
+                2.688628673553467,
+                3.593609094619751,
+                0.9414680600166321
+              ],
+              "nominal_m": [
+                0.1667344843582521,
+                0.0776766580895103,
+                0.04172033145840626,
+                0.04323947467800249,
+                0.04207043795533938,
+                0.035626769371061684,
+                0.022096229625760522,
+                0.029223859709830435,
+                0.006334109503929319
+              ]
+            },
+            {
+              "name": "restricted-area arc",
+              "px": [
+                0.5409694314002991,
+                6.6739935874938965,
+                2.0550057888031006,
+                0.5590071082115173,
+                3.4598493576049805,
+                0.9060178399085999
+              ],
+              "nominal_m": [
+                0.014953717687068213,
+                0.13160984004703669,
+                0.060528535535662176,
+                0.018216447652158685,
+                0.11091217819141952,
+                0.02010844374300813
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "identities_development": {
+      "source": "outputs/issue-20/paulista/tracking_v2/metrics_audit_all.json",
+      "source_sha256": "b27a42b984212244be37b203f842927616abb235fc4bcbbc3e6372c07d9acb52",
+      "results": {
+        "final": {
+          "references": 72,
+          "missing_references": 1,
+          "uncertain_references": 5,
+          "clipped_references": 3,
+          "manual_identity_changes": 4,
+          "consistent_identity_matches_optimal_mapping": 57,
+          "identity_match_fraction_all_references": 0.7916666666666666,
+          "manual_ids": {
+            "pink18": [
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "black8_active": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "pink_short": [
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4
+            ],
+            "pink17": [
+              5,
+              5,
+              5,
+              5,
+              5,
+              5,
+              5,
+              2,
+              5,
+              5,
+              5,
+              5
+            ],
+            "black30": [
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              6,
+              6,
+              6,
+              6
+            ],
+            "black_departing": [
+              6
+            ],
+            "black1_blond": [
+              6,
+              6,
+              6,
+              6,
+              6,
+              6,
+              3,
+              3,
+              3
+            ]
+          },
+          "shoe_display_mean_px": null,
+          "uncertain_observations": 556,
+          "uncertain_map_observations": 500,
+          "distinct_ids": 6,
+          "mean_observed_people_valid": 5.910112359550562,
+          "frames_with_more_than_six_observed": 85,
+          "mean_projected_people_valid": 5.611735330836455,
+          "frames_with_more_than_six_projected": 16,
+          "reference_note": "Additional manual identity audit from raw crops at 13 timestamps, without tracker labels. Physical identity, not inferred jersey number. Departing curly-haired black player is distinct from black8 active after the substitution. Duplicate detection indices are equivalent observations of one person. Only sufficiently visible identities labelled; heavily occluded bodies not scored as detector successes or failures. Not dense MOT ground truth, not an independent video. No shoe positions annotated here. Used to assess candidates in development."
+        },
+        "selected": {
+          "references": 72,
+          "missing_references": 0,
+          "uncertain_references": 2,
+          "clipped_references": 3,
+          "manual_identity_changes": 5,
+          "consistent_identity_matches_optimal_mapping": 64,
+          "identity_match_fraction_all_references": 0.8888888888888888,
+          "manual_ids": {
+            "pink18": [
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "black8_active": [
+              1,
+              1,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7
+            ],
+            "pink_short": [
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4
+            ],
+            "pink17": [
+              5,
+              5,
+              5,
+              5,
+              5,
+              5,
+              5,
+              2,
+              5,
+              5,
+              5,
+              5
+            ],
+            "black30": [
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              1,
+              1,
+              3,
+              3,
+              3,
+              3
+            ],
+            "black_departing": [
+              6
+            ],
+            "black1_blond": [
+              6,
+              6,
+              6,
+              6,
+              6,
+              6,
+              6,
+              6,
+              6,
+              6,
+              6
+            ]
+          },
+          "shoe_display_mean_px": null,
+          "uncertain_observations": 424,
+          "uncertain_map_observations": 368,
+          "distinct_ids": 7,
+          "mean_observed_people_valid": 5.9575530586766545,
+          "frames_with_more_than_six_observed": 101,
+          "mean_projected_people_valid": 5.627965043695381,
+          "frames_with_more_than_six_projected": 16,
+          "reference_note": "Additional manual identity audit from raw crops at 13 timestamps, without tracker labels. Physical identity, not inferred jersey number. Departing curly-haired black player is distinct from black8 active after the substitution. Duplicate detection indices are equivalent observations of one person. Only sufficiently visible identities labelled; heavily occluded bodies not scored as detector successes or failures. Not dense MOT ground truth, not an independent video. No shoe positions annotated here. Used to assess candidates in development."
+        }
+      }
+    },
+    "identities_corrected": {
+      "source": "outputs/issue-20/paulista/tracking_v2/metrics_original_corrected.json",
+      "source_sha256": "4ec01d8a1533a36fdc66155267660b9650b7da258c67e3642ad24468302ce945",
+      "results": {
+        "final": {
+          "references": 31,
+          "missing_references": 3,
+          "uncertain_references": 0,
+          "clipped_references": 1,
+          "manual_identity_changes": 5,
+          "consistent_identity_matches_optimal_mapping": 22,
+          "identity_match_fraction_all_references": 0.7096774193548387,
+          "manual_ids": {
+            "black_departing": [
+              6
+            ],
+            "pink18": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "pink17": [
+              5,
+              5,
+              5,
+              5,
+              5
+            ],
+            "pink_short": [
+              4,
+              4,
+              4,
+              4,
+              4
+            ],
+            "black8_active": [
+              1,
+              3,
+              1,
+              1
+            ],
+            "black30": [
+              3,
+              1,
+              6,
+              6
+            ],
+            "black1_blond": [
+              6,
+              6,
+              3,
+              3
+            ]
+          },
+          "shoe_display_mean_px": 11.541980029548645,
+          "uncertain_observations": 556,
+          "uncertain_map_observations": 500,
+          "distinct_ids": 6,
+          "mean_observed_people_valid": 5.910112359550562,
+          "frames_with_more_than_six_observed": 85,
+          "mean_projected_people_valid": 5.611735330836455,
+          "frames_with_more_than_six_projected": 16,
+          "reference_note": "Corrected physical identities for the original sparse checks: the curly-haired black athlete leaving at the start is NOT black8 active after frame150. Original file preserved for provenance. Shoe marks unchanged, 4-8px uncertainty. These timestamps were already used in previous development, so not a blind external test."
+        },
+        "selected": {
+          "references": 31,
+          "missing_references": 3,
+          "uncertain_references": 1,
+          "clipped_references": 1,
+          "manual_identity_changes": 4,
+          "consistent_identity_matches_optimal_mapping": 24,
+          "identity_match_fraction_all_references": 0.7741935483870968,
+          "manual_ids": {
+            "black_departing": [
+              6
+            ],
+            "pink18": [
+              2,
+              2,
+              2,
+              2,
+              2
+            ],
+            "pink17": [
+              5,
+              5,
+              5,
+              5
+            ],
+            "pink_short": [
+              4,
+              4,
+              4,
+              4,
+              4
+            ],
+            "black8_active": [
+              7,
+              1,
+              7,
+              7
+            ],
+            "black30": [
+              3,
+              7,
+              3,
+              3
+            ],
+            "black1_blond": [
+              6,
+              6,
+              6,
+              6
+            ]
+          },
+          "shoe_display_mean_px": 11.287963122362338,
+          "uncertain_observations": 424,
+          "uncertain_map_observations": 368,
+          "distinct_ids": 7,
+          "mean_observed_people_valid": 5.9575530586766545,
+          "frames_with_more_than_six_observed": 101,
+          "mean_projected_people_valid": 5.627965043695381,
+          "frames_with_more_than_six_projected": 16,
+          "reference_note": "Corrected physical identities for the original sparse checks: the curly-haired black athlete leaving at the start is NOT black8 active after frame150. Original file preserved for provenance. Shoe marks unchanged, 4-8px uncertainty. These timestamps were already used in previous development, so not a blind external test."
+        }
+      }
+    },
+    "identities_second_clip": {
+      "source": "outputs/issue-20/paulista/holdout_20min/metrics/tracking_holdout.json",
+      "source_sha256": "9864a83130c69275a6e1561c9d25b116457bba31eff35f0249d34beedf3881c7",
+      "results": {
+        "previous": {
+          "references": 25,
+          "missing_references": 0,
+          "uncertain_references": 1,
+          "clipped_references": 2,
+          "manual_identity_changes": 3,
+          "consistent_identity_matches_optimal_mapping": 20,
+          "identity_match_fraction_all_references": 0.8,
+          "manual_ids": {
+            "pink18": [
+              3,
+              3,
+              3,
+              3,
+              3
+            ],
+            "black1_blond": [
+              6,
+              6,
+              4
+            ],
+            "pink_short": [
+              2,
+              2,
+              2
+            ],
+            "black30": [
+              4,
+              4,
+              6
+            ],
+            "pink17": [
+              1,
+              1,
+              1,
+              1,
+              2
+            ],
+            "black8_active": [
+              5,
+              5,
+              5,
+              5
+            ],
+            "black_returning": [
+              4
+            ]
+          },
+          "shoe_display_mean_px": null,
+          "uncertain_observations": 58,
+          "uncertain_map_observations": 58,
+          "distinct_ids": 6,
+          "mean_observed_people_valid": 4.887892376681615,
+          "frames_with_more_than_six_observed": 0,
+          "mean_projected_people_valid": 4.5291479820627805,
+          "frames_with_more_than_six_projected": 0,
+          "reference_note": "Manual identities from raw crops at five timestamps in a different 15-second interval, source time1200s. Created before inspecting selected tracker results; selected parameters frozen from first clip. Only clearly visible persons scored; camera cropping and very small shoe-only detections excluded. A curly-haired black player enters near the end. IDs reset per clip, so this does not test cross-clip identity persistence. No feet ground truth, no dense MOT annotation."
+        },
+        "selected": {
+          "references": 25,
+          "missing_references": 0,
+          "uncertain_references": 1,
+          "clipped_references": 2,
+          "manual_identity_changes": 3,
+          "consistent_identity_matches_optimal_mapping": 21,
+          "identity_match_fraction_all_references": 0.84,
+          "manual_ids": {
+            "pink18": [
+              3,
+              3,
+              3,
+              3,
+              3
+            ],
+            "black1_blond": [
+              6,
+              6,
+              7
+            ],
+            "pink_short": [
+              2,
+              2,
+              2
+            ],
+            "black30": [
+              4,
+              4,
+              6
+            ],
+            "pink17": [
+              1,
+              1,
+              1,
+              1,
+              2
+            ],
+            "black8_active": [
+              5,
+              5,
+              5,
+              5
+            ],
+            "black_returning": [
+              7
+            ]
+          },
+          "shoe_display_mean_px": null,
+          "uncertain_observations": 52,
+          "uncertain_map_observations": 48,
+          "distinct_ids": 7,
+          "mean_observed_people_valid": 4.896860986547085,
+          "frames_with_more_than_six_observed": 0,
+          "mean_projected_people_valid": 4.533632286995516,
+          "frames_with_more_than_six_projected": 0,
+          "reference_note": "Manual identities from raw crops at five timestamps in a different 15-second interval, source time1200s. Created before inspecting selected tracker results; selected parameters frozen from first clip. Only clearly visible persons scored; camera cropping and very small shoe-only detections excluded. A curly-haired black player enters near the end. IDs reset per clip, so this does not test cross-clip identity persistence. No feet ground truth, no dense MOT annotation."
+        },
+        "parameters_note": "Frozen using first minute only. Same raw detector and pose caches, independent interval but same match/players. No retuning after this evaluation."
+      }
+    },
+    "selection": {
+      "source": "outputs/issue-20/paulista/tracking_v2/selection.json",
+      "source_sha256": "6d495a199230d44e3b2c40daf4207d5aeaa0c879574d4150d529c61b2ba7a898",
+      "results": {
+        "candidate": "continuity_f0.2_c1",
+        "parameters": {
+          "appearance_weight": 2.0,
+          "flow_weight": 0.2,
+          "quota": {
+            "pink": 3,
+            "black": 4
+          },
+          "neural": true,
+          "descriptor_gate": 0.5,
+          "cascade": true
+        },
+        "rationale": "64/72 physical identity matches on sparse development audit; 24/31 corrected original checks. Chosen over offline hybrid with same audit matches because this version does not require future frames.",
+        "limitations": "Scene-specific roster allows 3 pink / 4 black physical identities over the clip, not 7 simultaneous active athletes. Substitutions beyond this roster remain unsupported. Not selected using second-clip labels.",
+        "source_sha256": {
+          "recovery_tracking.py": "4d78b6125a724ebc59e373c6d7f79a03395f017d093517e93316a1a591551774",
+          "tracking_v2.py": "3c4165ad0f04eafcca8d5ecc2aecad2c115abf8d4c253a29b94badf60be4b176"
+        }
+      }
+    }
+  }
+}
