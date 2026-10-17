@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+/* Paleta do slide "Kickoff — Diretoria de Visão Computacional" (TAIL) */
+:root {
+  --night: #140306;   /* preto avermelhado do fundo */
+  --abyss: #060204;   /* preto profundo das bordas */
+  --court: #2563eb;   /* azul principal */
+  --cyan: #1ec8ff;    /* ciano dos números e destaques */
+  --chalk: #eef3ff;   /* texto principal */
+  --mute: #9aa6bd;    /* texto secundário */
+  --line: rgb(37 99 235 / 0.35);
+  --panel: rgb(10 6 12 / 0.72);
+  --make: #1ec8ff;
+  --miss: #ff5d73;
+}
+
+@theme inline {
+  --color-night: var(--night);
+  --color-abyss: var(--abyss);
+  --color-court: var(--court);
+  --color-cyan: var(--cyan);
+  --color-chalk: var(--chalk);
+  --color-mute: var(--mute);
+  --color-line: var(--line);
+  --color-panel: var(--panel);
+  --color-make: var(--make);
+  --color-miss: var(--miss);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+  --font-brush: var(--font-brush);
+}
+
+html {
+  color-scheme: dark;
+  background: var(--abyss);
+}
+
+body {
+  color: var(--chalk);
+  font-family: var(--font-body), system-ui, sans-serif;
+  /* brilhos radiais do slide: ciano no topo direito, azul embaixo à esquerda */
+  background:
+    radial-gradient(60rem 40rem at 95% -10%, rgb(30 200 255 / 0.13), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 105%, rgb(37 99 235 / 0.16), transparent 60%),
+    linear-gradient(180deg, var(--night) 0%, var(--abyss) 100%);
+  background-attachment: fixed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: rgb(30 200 255 / 0.35);
+}
+
+/* Título de seção: barra azul em cima + letra de pincel, como nos slides */
+.brush-title {
+  font-family: var(--font-brush);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+}
+.brush-title::before {
+  content: "";
+  display: block;
+  width: 4.5rem;
+  height: 0.4rem;
+  margin-bottom: 1.25rem;
+  background: linear-gradient(90deg, var(--court), var(--cyan));
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.875rem;
+}
+
+.spaced {
+  letter-spacing: 0.3em;
+}
+@media (min-width: 640px) {
+  .spaced {
+    letter-spacing: 0.55em;
+  }
+}
+
+/* Hero: a quadra "pousa" da vista da câmera para a vista de cima (a homografia) */
+@keyframes land {
+  from {
+    transform: perspective(1100px) rotateX(58deg) rotateZ(-28deg) scale(0.92);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.court-land {
+  animation: land 2.4s cubic-bezier(0.2, 0.7, 0.1, 1) 0.2s both;
+  transform-origin: 50% 60%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .court-land {
+    animation: none;
+  }
+}

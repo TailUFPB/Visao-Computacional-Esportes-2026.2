@@ -1,0 +1,131 @@
+{
+    "imagem_original": "videos/Jogo11_mediana.png",
+    "imagem_target": "assets/court_3x3_template.png",
+    "origem": "gerado a partir de assets/H_lpb_jogo11.json (pontos do template projetados no frame), nao clicado",
+    "max_pontos_configurado": 10,
+    "fase_atual": "target",
+    "pontos_original": [
+        {
+            "id": 1,
+            "x": 639.30078125,
+            "y": 192.53736877441406,
+            "name": "baseline_left_corner"
+        },
+        {
+            "id": 2,
+            "x": 633.3126831054688,
+            "y": 198.66648864746094,
+            "name": "three_point_baseline_left"
+        },
+        {
+            "id": 3,
+            "x": 522.7088623046875,
+            "y": 182.7074432373047,
+            "name": "three_point_arc_join_left"
+        },
+        {
+            "id": 4,
+            "x": 242.2427520751953,
+            "y": 195.45399475097656,
+            "name": "three_point_arc_top"
+        },
+        {
+            "id": 5,
+            "x": 595.7283325195312,
+            "y": 237.1356658935547,
+            "name": "key_baseline_left"
+        },
+        {
+            "id": 6,
+            "x": 507.1345520019531,
+            "y": 327.81512451171875,
+            "name": "key_baseline_right"
+        },
+        {
+            "id": 7,
+            "x": 369.48504638671875,
+            "y": 193.3721466064453,
+            "name": "free_throw_left"
+        },
+        {
+            "id": 8,
+            "x": 231.1085968017578,
+            "y": 237.430419921875,
+            "name": "free_throw_right"
+        },
+        {
+            "id": 9,
+            "x": 310.7113037109375,
+            "y": 212.0853729248047,
+            "name": "free_throw_center"
+        },
+        {
+            "id": 10,
+            "x": 474.6109924316406,
+            "y": 251.89749145507812,
+            "name": "basket_center_on_floor"
+        }
+    ],
+    "pontos_target": [
+        {
+            "id": 1,
+            "x": 20.0,
+            "y": 20.0,
+            "name": "baseline_left_corner"
+        },
+        {
+            "id": 2,
+            "x": 47.0,
+            "y": 20.0,
+            "name": "three_point_baseline_left"
+        },
+        {
+            "id": 3,
+            "x": 47.0,
+            "y": 109.7,
+            "name": "three_point_arc_join_left"
+        },
+        {
+            "id": 4,
+            "x": 245.0,
+            "y": 269.75,
+            "name": "three_point_arc_top"
+        },
+        {
+            "id": 5,
+            "x": 171.5,
+            "y": 20.0,
+            "name": "key_baseline_left"
+        },
+        {
+            "id": 6,
+            "x": 318.5,
+            "y": 20.0,
+            "name": "key_baseline_right"
+        },
+        {
+            "id": 7,
+            "x": 171.5,
+            "y": 194.0,
+            "name": "free_throw_left"
+        },
+        {
+            "id": 8,
+            "x": 318.5,
+            "y": 194.0,
+            "name": "free_throw_right"
+        },
+        {
+            "id": 9,
+            "x": 245.0,
+            "y": 194.0,
+            "name": "free_throw_center"
+        },
+        {
+            "id": 10,
+            "x": 245.0,
+            "y": 67.25,
+            "name": "basket_center_on_floor"
+        }
+    ]
+}

@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "task_id": "T011",
+  "attempt": 1,
+  "jogo": 4,
+  "source_path": "~/programacao/tail/visao-computacional-3x3/Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo4_DYNAMITE_vs_GUARANI.mp4",
+  "source_sha256": "af16ad09925a755f667015c8f5d36fe494f029c960ff68d96bd3baabe63ae383",
+  "duration_seconds": 897.000998,
+  "metodo": "Frames extraidos da fonte em 1280x720 (resolucao integral, sem crop) a 10 fps em [inicio-3, inicio+2] e [fim-2, fim+3]; 1 fps em todo o trecho removido, com prancha geral e tira ampliada do placar; varredura adicional a 4 fps em [00:10:23, 00:10:33] para confirmar a cobranca preservada. Todas as pranchas abertas e inspecionadas visualmente.",
+  "criterio_veredito": "Confirmar, encurtar, dividir ou remover. Nunca criar corte novo nem alargar limites. Em duvida, preservar.",
+  "cuts": [
+    {
+      "id": "J4-C01",
+      "veredito": "confirmado",
+      "inicio_antigo": "00:09:18",
+      "fim_antigo": "00:10:20",
+      "inicio_novo": "00:09:18",
+      "fim_novo": "00:10:20",
+      "duracao_segundos": 62,
+      "placar_inicio": "Dynamite 8; Guarani 15",
+      "placar_fim": "Dynamite 8; Guarani 15",
+      "placar_dentro": [
+        {"intervalo": "00:09:18 a 00:10:19", "placar": "Dynamite 8; Guarani 15", "observacao": "leitura a 1 fps de todos os 62 instantes; nenhuma alteracao de placar"}
+      ],
+      "mudanca_de_placar_dentro": false,
+      "cobranca_ou_reposicao_dentro": false,
+      "bola_viva_dentro": false,
+      "ultimo_instante_com_bola_viva_antes": "anterior a 00:09:15; nenhuma bola em quadra em toda a janela varrida antes do corte",
+      "primeiro_instante_de_acao_apos": "00:10:27.0, arremesso do lance livre com a bola em voo; a preparacao entre 00:10:20 e 00:10:27 tambem esta preservada",
+      "evidencia": [
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo4/J4-C01/SHEET_INI_01.jpg", "intervalo": "00:09:15.0-00:09:16.1", "observacao": "placar 8-15; atletas paradas ou caminhando, nenhuma bola em quadra"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo4/J4-C01/SHEET_INI_03.jpg", "intervalo": "00:09:17.4-00:09:18.5", "observacao": "cruzamento do limite inicial (558 s) sem posse viva; cena identica antes e depois"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo4/J4-C01/SHEET_FIM_02.jpg", "intervalo": "00:10:19.2-00:10:20.3", "observacao": "cruzamento do limite final (620 s); atletas ainda se posicionando, nenhuma cobranca iniciada"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo4/J4-C01/SHEET_POS_01.jpg", "intervalo": "00:10:23.0-00:10:25.8", "observacao": "preparacao do lance livre preservada: arbitragem conduz e atletas ocupam as posicoes de rebote"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo4/J4-C01/SHEET_POS_02.jpg", "intervalo": "00:10:26.0-00:10:28.8", "observacao": "em 00:10:27.0 a bola esta em voo rumo a cesta e as atletas avancam para o rebote; a cobranca inteira esta fora do corte"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo4/J4-C01/PLACAR_01.jpg", "intervalo": "00:09:18-00:09:53", "observacao": "placar 8-15 em todos os instantes a 1 fps"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo4/J4-C01/PLACAR_02.jpg", "intervalo": "00:09:54-00:10:19", "observacao": "placar 8-15 ate o ultimo instante removido"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo4/J4-C01/SHEET_DENTRO_01.jpg", "intervalo": "00:09:18-00:09:53", "observacao": "quadra praticamente vazia, apenas arbitragem caminhando; nenhum drible, arremesso, reposicao ou cobranca"}
+      ],
+      "motivo": "A descricao do audit.json foi confirmada frame a frame: paralisacao com bola morta em toda a extensao e cobranca de lance livre integralmente preservada apos 00:10:20, com o arremesso em 00:10:27. Nenhuma mudanca de placar nem acao viva dentro do trecho removido. Limites mantidos."
+    }
+  ],
+  "total_cuts": 1,
+  "cuts_confirmados": 1,
+  "cuts_ajustados": 0,
+  "cuts_removidos": 0,
+  "cuts_csv_alterado": false,
+  "audit_json_alterado": false,
+  "render_novo_necessario": false
+}

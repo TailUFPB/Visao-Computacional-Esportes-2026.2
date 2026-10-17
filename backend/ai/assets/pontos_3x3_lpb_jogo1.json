@@ -1,0 +1,80 @@
+{
+    "imagem_original": "C:/Users/João Vitor/Desktop/Visao-Computacional-Esportes-2026.2/Visao-Computacional-Esportes-2026.2/videos/Jogo1_ICP_vs_JICS_ref.png",
+    "imagem_target": "C:/Users/João Vitor/Desktop/Visao-Computacional-Esportes-2026.2/Visao-Computacional-Esportes-2026.2/assets/court_3x3_template.png",
+    "max_pontos_configurado": 7,
+    "fase_atual": "target",
+    "pontos_original": [
+        {
+            "id": 1,
+            "x": 633.556,
+            "y": 192.99500000000003
+        },
+        {
+            "id": 2,
+            "x": 630.8560642281012,
+            "y": 198.6948233789295
+        },
+        {
+            "id": 3,
+            "x": 591.8181818181815,
+            "y": 240.9090909090908
+        },
+        {
+            "id": 4,
+            "x": 367.2727272727271,
+            "y": 193.63636363636354
+        },
+        {
+            "id": 5,
+            "x": 235.45454545454535,
+            "y": 236.36363636363626
+        },
+        {
+            "id": 6,
+            "x": 505.4545454545452,
+            "y": 329.99999999999983
+        },
+        {
+            "id": 7,
+            "x": 237.1599999999999,
+            "y": 197.2299999999999
+        }
+    ],
+    "pontos_target": [
+        {
+            "id": 1,
+            "x": 21.0,
+            "y": 21.0
+        },
+        {
+            "id": 2,
+            "x": 46.0,
+            "y": 21.0
+        },
+        {
+            "id": 3,
+            "x": 171.0,
+            "y": 20.0
+        },
+        {
+            "id": 4,
+            "x": 172.0,
+            "y": 194.0
+        },
+        {
+            "id": 5,
+            "x": 318.0,
+            "y": 194.0
+        },
+        {
+            "id": 6,
+            "x": 318.0,
+            "y": 22.0
+        },
+        {
+            "id": 7,
+            "x": 247.0,
+            "y": 269.0
+        }
+    ]
+}

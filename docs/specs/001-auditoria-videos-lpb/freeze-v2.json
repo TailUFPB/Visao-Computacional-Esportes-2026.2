@@ -1,0 +1,31 @@
+{
+  "id": "LPB-5S",
+  "version": "v2",
+  "objective": "Seis vídeos LPB limpos com pausas de bola morta >5 segundos removidas e evidência verificável",
+  "scope": [
+    "seis jogos do vídeo 3",
+    "auditoria, exportação, observações",
+    "Drive e PR após entrega local"
+  ],
+  "non_scope": [
+    "alterar fontes",
+    "treinar modelo",
+    "alterar pipeline"
+  ],
+  "acceptance": [
+    "SC-001 a SC-005 em spec.md"
+  ],
+  "verification": [
+    "ffprobe",
+    "ffmpeg decode",
+    "revisão visual de cobertura e limites",
+    "CSV sem sobreposições"
+  ],
+  "origin": "user_request",
+  "approved_by": "solicitante: comece a cortar e retorne com os seis vídeos",
+  "approved_at": "2026-09-07T22:53:43.438490+00:00",
+  "frozen": true,
+  "frozen_at": "2026-09-07T22:53:43.438490+00:00",
+  "open_questions": [],
+  "briefing_ref": "docs/specs/001-auditoria-videos-lpb/repository-briefing.md"
+}

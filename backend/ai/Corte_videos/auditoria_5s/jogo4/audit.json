@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "jogo": 4,
+  "source_path": "~/programacao/tail/visao-computacional-3x3/Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo4_DYNAMITE_vs_GUARANI.mp4",
+  "source_sha256": "af16ad09925a755f667015c8f5d36fe494f029c960ff68d96bd3baabe63ae383",
+  "duration_seconds": 897.000998,
+  "criterion": "Somente pausa de bola morta estritamente maior que 5 s; cobrança, reposição e posse viva são preservadas.",
+  "cuts": [
+    {
+      "id": "J4-C01",
+      "inicio": "00:09:18",
+      "fim": "00:10:20",
+      "duracao_segundos": 62,
+      "motivo": "bola morta; paralisação antes de lance livre",
+      "placar_inicio": "Dynamite 8; Guarani 15",
+      "placar_fim": "Dynamite 8; Guarani 15",
+      "confidence": "alta",
+      "evidence": [
+        {"timestamp": "00:09:18", "frame": "~/programacao/tail/lpb-5s-worktrees/audit-34/Corte_videos/partidas_limpas/audit-scratch/jogo4/rework_c1/t_558.jpg", "observation": "placar 8–15; atletas parados e sem posse viva"},
+        {"timestamp": "00:10:20", "frame": "~/programacao/tail/lpb-5s-worktrees/audit-34/Corte_videos/partidas_limpas/audit-scratch/jogo4/rework_c1/t_620.jpg", "observation": "arbitragem segura a bola enquanto atletas se posicionam; corte termina antes da cobrança"},
+        {"timestamp": "00:10:27", "frame": "~/programacao/tail/lpb-5s-worktrees/audit-34/Corte_videos/partidas_limpas/audit-scratch/jogo4/rework_c1/t_627.jpg", "observation": "bola em voo durante lance livre; está após o fim do corte e é preservada"}
+      ]
+    }
+  ],
+  "total_cuts": 1,
+  "total_removed_seconds": 62
+}

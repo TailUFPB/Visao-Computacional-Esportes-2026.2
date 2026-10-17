@@ -1,0 +1,115 @@
+{
+  "note": "Anotação cega (só recortes das detecções, antes de rodar o tracking), frames 300/352/405/457/510 do trecho de 60 s a 15 fps. Só pessoas cuja identidade ficou clara pelo número, cabelo ou por eliminação entre as 3 de cada time em quadra; caixas sobrepostas e ambíguas ficaram de fora. Anotação única, sem segunda conferência.",
+  "references": [
+    {
+      "frame": 300,
+      "detection_index": 0,
+      "person": "B06"
+    },
+    {
+      "frame": 300,
+      "detection_index": 1,
+      "person": "W5_castanha"
+    },
+    {
+      "frame": 300,
+      "detection_index": 3,
+      "person": "B1_loira"
+    },
+    {
+      "frame": 352,
+      "detection_index": 0,
+      "person": "W4"
+    },
+    {
+      "frame": 352,
+      "detection_index": 1,
+      "person": "B06"
+    },
+    {
+      "frame": 352,
+      "detection_index": 2,
+      "person": "W5_castanha"
+    },
+    {
+      "frame": 352,
+      "detection_index": 4,
+      "person": "W19_ruiva"
+    },
+    {
+      "frame": 352,
+      "detection_index": 5,
+      "person": "B1_loira"
+    },
+    {
+      "frame": 405,
+      "detection_index": 0,
+      "person": "W5_castanha"
+    },
+    {
+      "frame": 405,
+      "detection_index": 1,
+      "person": "B_cacheada"
+    },
+    {
+      "frame": 405,
+      "detection_index": 2,
+      "person": "W19_ruiva"
+    },
+    {
+      "frame": 405,
+      "detection_index": 3,
+      "person": "W4"
+    },
+    {
+      "frame": 405,
+      "detection_index": 4,
+      "person": "B1_loira"
+    },
+    {
+      "frame": 405,
+      "detection_index": 5,
+      "person": "B06"
+    },
+    {
+      "frame": 457,
+      "detection_index": 0,
+      "person": "W4"
+    },
+    {
+      "frame": 457,
+      "detection_index": 1,
+      "person": "B1_loira"
+    },
+    {
+      "frame": 457,
+      "detection_index": 2,
+      "person": "W5_castanha"
+    },
+    {
+      "frame": 457,
+      "detection_index": 3,
+      "person": "B06"
+    },
+    {
+      "frame": 457,
+      "detection_index": 4,
+      "person": "W19_ruiva"
+    },
+    {
+      "frame": 457,
+      "detection_index": 5,
+      "person": "B_cacheada"
+    },
+    {
+      "frame": 510,
+      "detection_index": 0,
+      "person": "W19_ruiva"
+    },
+    {
+      "frame": 510,
+      "detection_index": 2,
+      "person": "B1_loira"
+    }
+  ]
+}

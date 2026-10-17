@@ -1,0 +1,28 @@
+{
+  "H": [
+    [
+      1.054904602281907,
+      -8.004534377819018,
+      829.012486202413
+    ],
+    [
+      1.2424867487170097,
+      0.908139491680515,
+      -1006.9317184488883
+    ],
+    [
+      6.730757113213441e-05,
+      -0.015222694343761358,
+      1.0
+    ]
+  ],
+  "imagem": "videos/Jogo11_mediana.png",
+  "template": "assets/court_3x3_template.png",
+  "template_points": "assets/dst_homo_3x3.json",
+  "pixels_per_meter": 30.0,
+  "margin_px": 20.0,
+  "resolucao_origem": [
+    640,
+    360
+  ]
+}

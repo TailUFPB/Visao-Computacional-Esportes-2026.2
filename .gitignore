@@ -1,0 +1,55 @@
+# Ambiente
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+
+# Pesos de modelo — baixar do Drive (ver README)
+models/
+fashionclip_trained/
+runs/
+*.pt
+*.pth
+*.joblib
+
+# Vídeos, frames e datasets (grandes demais para o git)
+**/videos/*
+!**/videos/*_30s.mp4
+data/
+teste/
+*.zip
+*.mp4
+*.avi
+*.mov
+*.inprogress.*
+
+# Saídas do pipeline
+outputs/
+
+# Calibração: o JSON é pequeno e versionado; a imagem de conferência não
+**/assets/calibration/*.png
+**/assets/calibration/conferencia/*.png
+
+# Grafo do graphify (gerado localmente com `graphify update .`)
+graphify-out/
+
+# OS
+.DS_Store
+
+# Front-end (Next.js)
+node_modules/
+.next/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+.env*.local
+
+# Supabase CLI
+supabase/.branches/
+supabase/.temp/
+
+# Builds de pacotes Python
+dist/
+build/
+*.egg-info/

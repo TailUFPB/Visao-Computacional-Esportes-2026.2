@@ -1,0 +1,64 @@
+{
+  "source": "Jogo1_GUARANI_vs_MANIACAS.mp4",
+  "source_duration_seconds": 856.009002,
+  "source_sha256": "478e7c675fd0b0a32b546c0edc6d46ac902906e3d702e408dbce677b05106c9b",
+  "cuts": [
+    {
+      "start": "00:08:26",
+      "end": "00:08:32",
+      "seconds": 6,
+      "reason": "jogo_interrompido",
+      "detail": "espera com a bola parada nas maos do arbitro; fim recuado de 00:08:33 para 00:08:32 porque a reposicao ocorre em 513,2 s",
+      "confidence": "alta",
+      "score_start": "GUARANI 9 x 6 MANIACAS",
+      "score_end": "GUARANI 9 x 6 MANIACAS",
+      "previous_bounds": {"start": "00:08:26", "end": "00:08:33"},
+      "boundary_verdict": "ajustado",
+      "evidence": [
+        "boundary_check.json#j1-c2",
+        "bounds-scratch/j1_c2_ini_b01..b09 (503,0-507,9 s, 10 fps)",
+        "bounds-scratch/j1_c2_nb_b01..b02 (510,0-510,9 s, 10 fps)",
+        "bounds-scratch/j1_c2_fim_b01..b09 (511,0-515,9 s, 10 fps)",
+        "bounds-scratch/j1_c2_sc_s01 (1 fps, 506-513 s)"
+      ]
+    },
+    {
+      "start": "00:11:21",
+      "end": "00:12:21",
+      "seconds": 60,
+      "reason": "jogador_caido",
+      "detail": "atendimento e espera continua; fim recuado de 00:12:23 para 00:12:21 porque o arbitro repoe a bola em 742,4 s",
+      "confidence": "alta",
+      "score_start": "GUARANI 13 x 6 MANIACAS",
+      "score_end": "GUARANI 13 x 6 MANIACAS",
+      "previous_bounds": {"start": "00:11:21", "end": "00:12:23"},
+      "boundary_verdict": "ajustado",
+      "evidence": [
+        "boundary_check.json#j1-c3",
+        "bounds-scratch/j1_c3_ini_b01..b09 (678,0-682,9 s, 10 fps)",
+        "bounds-scratch/j1_c3_nb_b01..b04 (739,0-740,9 s, 10 fps)",
+        "bounds-scratch/j1_c3_fim_b01..b09 (741,0-745,9 s, 10 fps)",
+        "bounds-scratch/j1_c3_sc_s01..s07 (1 fps, 681-743 s)"
+      ]
+    }
+  ],
+  "removed_cuts": [
+    {
+      "previous_bounds": {"start": "00:06:57", "end": "00:07:10"},
+      "boundary_verdict": "removido",
+      "reason_removed": "o trecho continha posse viva ate 417,1 s, a reposicao da bola pelo arbitro em 423,3 s e a cobranca de lance livre que levou o placar de 8-2 para 8-3 em 427 s; a janela realmente morta (419,0-422,7 s apos as margens) tem 3,7 s, abaixo do minimo de 5 s",
+      "evidence": [
+        "boundary_check.json#j1-c1",
+        "bounds-scratch/j1_c1_ini_b01..b09, j1_c1_na_b01..b05, j1_c1_nb_b01..b10, j1_c1_fim_b01..b09 (10 fps)",
+        "bounds-scratch/j1_c1_mid_b01..b04 (2 fps, 419-430,5 s)",
+        "bounds-scratch/j1_c1_sc_s01..s02 (1 fps, 417-430 s)"
+      ]
+    }
+  ],
+  "total_cut_seconds": 66,
+  "previous_total_cut_seconds": 82,
+  "uncertainties": [
+    "Em j1-c2 a reposicao acontece 0,2 s depois do limite anterior; o fim foi recuado a 512 s apenas para respeitar a margem de 0,5 s, sem que houvesse acao viva dentro do corte antigo."
+  ],
+  "review_status": "verificado_por_T010_pendente_revisao_independente"
+}

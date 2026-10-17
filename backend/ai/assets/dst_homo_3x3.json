@@ -1,0 +1,137 @@
+{
+    "template_image": "assets/court_3x3_template.png",
+    "pixels_per_meter": 30.0,
+    "margin_px": 20,
+    "court_width_meters": 15.0,
+    "court_depth_meters": 11.0,
+    "dst_homo": [
+        {
+            "id": 1,
+            "name": "baseline_left_corner",
+            "x": 20.0,
+            "y": 20.0,
+            "x_meters": 0.0,
+            "y_meters": 0.0
+        },
+        {
+            "id": 2,
+            "name": "baseline_right_corner",
+            "x": 470.0,
+            "y": 20.0,
+            "x_meters": 15.0,
+            "y_meters": 0.0
+        },
+        {
+            "id": 3,
+            "name": "three_point_baseline_left",
+            "x": 47.0,
+            "y": 20.0,
+            "x_meters": 0.9,
+            "y_meters": 0.0
+        },
+        {
+            "id": 4,
+            "name": "three_point_baseline_right",
+            "x": 443.0,
+            "y": 20.0,
+            "x_meters": 14.1,
+            "y_meters": 0.0
+        },
+        {
+            "id": 5,
+            "name": "three_point_arc_join_left",
+            "x": 47.0,
+            "y": 109.7,
+            "x_meters": 0.9,
+            "y_meters": 2.990097169808492
+        },
+        {
+            "id": 6,
+            "name": "three_point_arc_join_right",
+            "x": 443.0,
+            "y": 109.7,
+            "x_meters": 14.1,
+            "y_meters": 2.990097169808492
+        },
+        {
+            "id": 7,
+            "name": "three_point_arc_top",
+            "x": 245.0,
+            "y": 269.75,
+            "x_meters": 7.5,
+            "y_meters": 8.325
+        },
+        {
+            "id": 8,
+            "name": "key_baseline_left",
+            "x": 171.5,
+            "y": 20.0,
+            "x_meters": 5.05,
+            "y_meters": 0.0
+        },
+        {
+            "id": 9,
+            "name": "key_baseline_right",
+            "x": 318.5,
+            "y": 20.0,
+            "x_meters": 9.95,
+            "y_meters": 0.0
+        },
+        {
+            "id": 10,
+            "name": "free_throw_left",
+            "x": 171.5,
+            "y": 194.0,
+            "x_meters": 5.05,
+            "y_meters": 5.8
+        },
+        {
+            "id": 11,
+            "name": "free_throw_right",
+            "x": 318.5,
+            "y": 194.0,
+            "x_meters": 9.95,
+            "y_meters": 5.8
+        },
+        {
+            "id": 12,
+            "name": "free_throw_center",
+            "x": 245.0,
+            "y": 194.0,
+            "x_meters": 7.5,
+            "y_meters": 5.8
+        },
+        {
+            "id": 13,
+            "name": "far_left_corner",
+            "x": 20.0,
+            "y": 350.0,
+            "x_meters": 0.0,
+            "y_meters": 11.0
+        },
+        {
+            "id": 14,
+            "name": "far_right_corner",
+            "x": 470.0,
+            "y": 350.0,
+            "x_meters": 15.0,
+            "y_meters": 11.0
+        },
+        {
+            "id": 15,
+            "name": "far_center",
+            "x": 245.0,
+            "y": 350.0,
+            "x_meters": 7.5,
+            "y_meters": 11.0
+        },
+        {
+            "id": 16,
+            "name": "basket_center_on_floor",
+            "x": 245.0,
+            "y": 67.25,
+            "x_meters": 7.5,
+            "y_meters": 1.575
+        }
+    ]
+}

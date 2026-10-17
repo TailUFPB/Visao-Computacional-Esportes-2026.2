@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "jogo": 3,
+  "source_path": "~/programacao/tail/visao-computacional-3x3/Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo3_BOTAFOGO_vs_BOTAFOGO_B.mp4",
+  "source_sha256": "bdb0e445abb967fda1a7d98886ac6e93f32323fca45615972fa6398a9f711166",
+  "duration_seconds": 926.019002,
+  "criterion": "Somente pausa de bola morta estritamente maior que 5 s; cobrança, reposição e posse viva são preservadas.",
+  "cuts": [
+    {
+      "id": "J3-C01",
+      "inicio": "00:00:42",
+      "fim": "00:01:56",
+      "duracao_segundos": 74,
+      "motivo": "bola morta; espera prolongada antes da retomada",
+      "placar_inicio": "Botafogo 0; Botafogo B 1",
+      "placar_fim": "Botafogo 0; Botafogo B 1",
+      "confidence": "alta",
+      "evidence": [
+        {"timestamp": "00:00:42", "frame": "~/programacao/tail/lpb-5s-worktrees/audit-34/Corte_videos/partidas_limpas/audit-scratch/jogo3/rework_c1_post/boundaries/t_42.jpg", "observation": "placar 0–1; atletas aguardam e não há posse viva"},
+        {"timestamp": "00:01:50", "frame": "~/programacao/tail/lpb-5s-worktrees/audit-34/Corte_videos/partidas_limpas/audit-scratch/jogo3/rework_c1_post/sheet_003.jpg", "observation": "na posição de 00:01:50 da prancha 1 fps, equipes ainda aguardam a retomada"},
+        {"timestamp": "00:01:55", "frame": "~/programacao/tail/lpb-5s-worktrees/audit-34/Corte_videos/partidas_limpas/audit-scratch/jogo3/rework_c1_post/boundaries/t_115.jpg", "observation": "bola morta, jogadores em posicionamento; fim conservador antes da preparação seguinte"},
+        {"timestamp": "00:02:01", "frame": "~/programacao/tail/lpb-5s-worktrees/audit-34/Corte_videos/partidas_limpas/audit-scratch/jogo3/rework_c1_post/boundaries/t_121.jpg", "observation": "arbitragem controla a bola para a retomada; está após o fim do corte e é preservada"}
+      ]
+    },
+    {
+      "id": "J3-C02",
+      "inicio": "00:09:20",
+      "fim": "00:10:12",
+      "duracao_segundos": 52,
+      "motivo": "bola morta; paralisação antes da cobrança de lance livre",
+      "placar_inicio": "Botafogo 12; Botafogo B 11",
+      "placar_fim": "Botafogo 12; Botafogo B 11",
+      "confidence": "alta",
+      "evidence": [
+        {"timestamp": "00:09:20", "frame": "~/programacao/tail/lpb-5s-worktrees/audit-34/Corte_videos/partidas_limpas/audit-scratch/jogo3/rework_c2/exact_00-09-20.jpg", "observation": "placar 12–11; atletas e arbitragem aguardam, sem posse viva"},
+        {"timestamp": "00:10:12", "frame": "~/programacao/tail/lpb-5s-worktrees/audit-34/Corte_videos/partidas_limpas/audit-scratch/jogo3/rework_c2/t_612.jpg", "observation": "arbitragem ainda controla a bola e atletas se posicionam; corte termina antes da entrega/cobrança"},
+        {"timestamp": "00:10:16", "frame": "~/programacao/tail/lpb-5s-worktrees/audit-34/Corte_videos/partidas_limpas/audit-scratch/jogo3/rework_c2/t_616.jpg", "observation": "cobrador já inicia o lance livre; está após o fim do corte e é preservado"},
+        {"timestamp": "00:10:26", "frame": "~/programacao/tail/lpb-5s-worktrees/audit-34/Corte_videos/partidas_limpas/audit-scratch/jogo3/rework_c2/t_626.jpg", "observation": "bola em voo e placar 13–11 após a cobrança; ação não foi removida"}
+      ]
+    }
+  ],
+  "superseded_candidate": {
+    "candidate_interval": "00:00:30-00:02:00",
+    "decision": "substituído por 00:00:42-00:01:56",
+    "reason": "o arremesso em 00:00:30 impede o intervalo amplo; a espera posterior foi comprovada separadamente"
+  },
+  "total_cuts": 2,
+  "total_removed_seconds": 126
+}

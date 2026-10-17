@@ -1,0 +1,15 @@
+{
+  "candidate": "after_best_team_margin",
+  "frozen_on": "2026-10-15, antes de rodar o tracking nos trechos cegos",
+  "development_clip": "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_238s",
+  "change": "team_selection: best (time com maior fração relativa ao limiar, em vez do primeiro que passa)",
+  "why": "No trecho de desenvolvimento, a camisa preta da B06 vista de costas tem o número branco grande e passava do limiar do branco, testado primeiro; a troca de time transferia IDs entre times. Com best: 16/24 corretos (antes 14), 3 incertos (antes 5), 0 referências perdidas (antes 1), 4 trocas (igual).",
+  "parameters_note": "Parâmetros do tracking iguais aos do Thiago (selected_tracking.json); quota da config do jogo. A busca em task4/tune_dev.py mostrou pouca sensibilidade a gate/peso de aparência; quota 4/4 deu 18/24 mas 6 trocas e mais frames com >6 pessoas projetadas, então não foi adotada.",
+  "parameters": {
+    "appearance_weight": 2.0,
+    "flow_weight": 0.2,
+    "neural": true,
+    "descriptor_gate": 0.5,
+    "cascade": true
+  }
+}

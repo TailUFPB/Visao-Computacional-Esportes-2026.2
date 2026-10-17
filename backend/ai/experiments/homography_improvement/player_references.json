@@ -1,0 +1,35 @@
+{
+  "annotation_note": "Manual approximate lower shoe contact from clean frames, uncertainty roughly 3 px indoor / 4 px outdoor. A-F are clip-local athlete labels, not detected track IDs. Only visually identifiable samples included; not an exhaustive MOT ground truth.",
+  "indoor": [
+    {"frame":0,"person":"B","detection_index":1,"foot_px":[100,289]},
+    {"frame":0,"person":"C","detection_index":5,"foot_px":[364,251]},
+    {"frame":0,"person":"D","detection_index":6,"foot_px":[279,209]},
+    {"frame":90,"person":"A","detection_index":0,"foot_px":[301,257]},
+    {"frame":90,"person":"B","detection_index":4,"foot_px":[205,200]},
+    {"frame":90,"person":"C","detection_index":2,"foot_px":[363,207]},
+    {"frame":90,"person":"D","detection_index":6,"foot_px":[311,172]},
+    {"frame":270,"person":"A","detection_index":2,"foot_px":[260,288]},
+    {"frame":270,"person":"B","detection_index":0,"foot_px":[119,301]},
+    {"frame":270,"person":"C","detection_index":3,"foot_px":[369,206]},
+    {"frame":270,"person":"D","detection_index":1,"foot_px":[157,248]}
+  ],
+  "outdoor": [
+    {"frame":0,"person":"A","detection_index":1,"foot_px":[695,560]},
+    {"frame":0,"person":"B","detection_index":2,"foot_px":[439,455]},
+    {"frame":0,"person":"C","detection_index":4,"foot_px":[645,492]},
+    {"frame":0,"person":"D","detection_index":5,"foot_px":[817,434]},
+    {"frame":0,"person":"E","detection_index":6,"foot_px":[295,477]},
+    {"frame":0,"person":"F","detection_index":7,"foot_px":[748,432]},
+    {"frame":90,"person":"A","detection_index":0,"foot_px":[692,561]},
+    {"frame":90,"person":"B","detection_index":2,"foot_px":[439,460]},
+    {"frame":90,"person":"C","detection_index":3,"foot_px":[642,492]},
+    {"frame":90,"person":"D","detection_index":5,"foot_px":[739,419]},
+    {"frame":90,"person":"E","detection_index":6,"foot_px":[245,487]},
+    {"frame":90,"person":"F","detection_index":8,"foot_px":[681,419]},
+    {"frame":270,"person":"A","detection_index":1,"foot_px":[600,525]},
+    {"frame":270,"person":"B","detection_index":2,"foot_px":[490,434]},
+    {"frame":270,"person":"C","detection_index":7,"foot_px":[633,479]},
+    {"frame":270,"person":"D","detection_index":8,"foot_px":[598,463]},
+    {"frame":270,"person":"E","detection_index":3,"foot_px":[280,441]}
+  ]
+}

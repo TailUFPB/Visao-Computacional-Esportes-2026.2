@@ -1,0 +1,29 @@
+{
+  "note": "Anotação cega (só recortes das detecções, antes de rodar o tracking), frames 300/352/405/457/510 do trecho de 60 s a 15 fps. Só pessoas cuja identidade ficou clara pelo número, cabelo ou por eliminação entre as 3 de cada time em quadra; caixas sobrepostas e ambíguas ficaram de fora. Frente e costas da camisa branca são diferentes (logos vermelhos na frente, número verde atrás). Anotação única, sem segunda conferência.",
+  "references": [
+    {"frame": 300, "detection_index": 1, "person": "B7_black_afro"},
+    {"frame": 300, "detection_index": 2, "person": "B06_black_coque"},
+    {"frame": 300, "detection_index": 3, "person": "W_castanha_rabo"},
+    {"frame": 300, "detection_index": 7, "person": "W19_ruiva_cacheada"},
+    {"frame": 352, "detection_index": 0, "person": "W19_ruiva_cacheada"},
+    {"frame": 352, "detection_index": 1, "person": "W4_coque"},
+    {"frame": 352, "detection_index": 2, "person": "B7_black_afro"},
+    {"frame": 352, "detection_index": 3, "person": "B8_black"},
+    {"frame": 352, "detection_index": 4, "person": "B06_black_coque"},
+    {"frame": 352, "detection_index": 5, "person": "W_castanha_rabo"},
+    {"frame": 405, "detection_index": 0, "person": "B8_black"},
+    {"frame": 405, "detection_index": 2, "person": "B06_black_coque"},
+    {"frame": 405, "detection_index": 3, "person": "W19_ruiva_cacheada"},
+    {"frame": 405, "detection_index": 4, "person": "W_castanha_rabo"},
+    {"frame": 457, "detection_index": 0, "person": "B8_black"},
+    {"frame": 457, "detection_index": 1, "person": "W_castanha_rabo"},
+    {"frame": 457, "detection_index": 2, "person": "B06_black_coque"},
+    {"frame": 457, "detection_index": 3, "person": "W4_coque"},
+    {"frame": 457, "detection_index": 4, "person": "W19_ruiva_cacheada"},
+    {"frame": 457, "detection_index": 5, "person": "B7_black_afro"},
+    {"frame": 510, "detection_index": 0, "person": "B7_black_afro"},
+    {"frame": 510, "detection_index": 1, "person": "W19_ruiva_cacheada"},
+    {"frame": 510, "detection_index": 2, "person": "W4_coque"},
+    {"frame": 510, "detection_index": 4, "person": "W_castanha_rabo"}
+  ]
+}

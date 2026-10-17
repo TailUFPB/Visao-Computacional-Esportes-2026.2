@@ -1,0 +1,14 @@
+{
+  "source": {
+    "filename": "Jogo5_GUARANI_vs_BOTAFOGO.mp4",
+    "duration_seconds": 838.01,
+    "sha256": "0f7cd1e135753e278dae3a012ef58d9bf69f53fce3369d1fd81d0c0810d5b9fa",
+    "sha256_inventory_ref": ".agents/workflow/source-inventory.json"
+  },
+  "cuts": [],
+  "rejected_or_preserved": [
+    "00:10:10–00:10:45: vinheta LPB sobre a quadra. Embora haja jogadores parados antes/depois, a vinheta encobre a ação e não prova por si só que não houve jogo válido; preservado por incerteza.",
+    "Pausas ordinárias observadas a 1 fps sem confirmação visual de bola morta acima de 5 s foram preservadas.",
+    "Não foram removidas reposições, cobranças ou posses lentas."
+  ]
+}

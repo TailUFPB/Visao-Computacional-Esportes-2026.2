@@ -1,0 +1,78 @@
+{
+  "task_id": "T006",
+  "attempt": 2,
+  "jogo": 6,
+  "source": {
+    "path": "Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo6_GUARANI_vs_BOTAFOGO.mp4",
+    "sha256": "67041e39d1a77b5fbd4e51bf950bc8193a4910896466d585ee0c98f3ff60eb87",
+    "duration": 936.020998
+  },
+  "output": {
+    "path": "Corte_videos/partidas_limpas/LPB_5s/Jogo6_GUARANI_vs_DYNAMITE.mp4",
+    "name": "Jogo6_GUARANI_vs_DYNAMITE.mp4",
+    "name_mapping_note": "Renomeação fonte->saída (GUARANI_vs_BOTAFOGO -> GUARANI_vs_DYNAMITE) comprovada visualmente pelo overlay do placar em Corte_videos/auditoria_5s/jogo6/audit.json (output_name_mapping_proposed): a fonte é rotulada BOTAFOGO no nome do arquivo, mas o overlay do placar no vídeo mostra GUARANI versus DYNAMITE.",
+    "sha256": "0ccfd47bbd8a89e48c1cbe62310fa48a11a1991e721daea03f6bae6a0928c9df",
+    "size_bytes": 213787565,
+    "duration": 869.020952,
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "vcodec": "h264",
+    "acodec": "aac"
+  },
+  "cuts_csv": {
+    "path": "Corte_videos/auditoria_5s/jogo6/cuts.csv",
+    "sha256": "d112b7614a041f657c470406768f82f318303bacfe2899225f0104d104d321c4"
+  },
+  "cuts": [
+    {
+      "video": "Jogo6_GUARANI_vs_BOTAFOGO.mp4",
+      "inicio": "00:03:34",
+      "inicio_seconds": 214.0,
+      "fim": "00:04:41",
+      "fim_seconds": 281.0,
+      "duration_seconds": 67.0,
+      "motivo": "jogo_interrompido"
+    }
+  ],
+  "kept_segments": [
+    {"start": 0.0, "end": 214.0},
+    {"start": 281.0, "end": 936.020998}
+  ],
+  "expected_duration": 869.020998,
+  "actual_duration": 869.020952,
+  "delta": 0.000046,
+  "tolerance": 0.3,
+  "decode_check": {
+    "command": "ffmpeg -v error -i Jogo6_GUARANI_vs_DYNAMITE.mp4 -f null -",
+    "result": "ok, sem erros, saída vazia, exit 0"
+  },
+  "junctions": [
+    {
+      "cut": {"inicio": "00:03:34", "fim": "00:04:41"},
+      "output_time": 214.0,
+      "evidence_sheet": "Corte_videos/partidas_limpas/render-scratch/jogo6/junctions/prancha_juncao1.jpg (não versionado; apenas texto vai ao git)",
+      "frames": {
+        "source": {
+          "inicio_menos_1s_213": "Corte_videos/partidas_limpas/render-scratch/jogo6/junctions/src_inicio-1s_213.jpg",
+          "inicio_214_ultimo_frame_mantido": "Corte_videos/partidas_limpas/render-scratch/jogo6/junctions/src_inicio_214.jpg",
+          "fim_281_primeiro_frame_retomado": "Corte_videos/partidas_limpas/render-scratch/jogo6/junctions/src_fim_281.jpg"
+        },
+        "output": {
+          "tsaida_menos_1s_213": "Corte_videos/partidas_limpas/render-scratch/jogo6/junctions/out_tsaida-1s_213.jpg",
+          "tsaida_menos_0.033_213.967": "Corte_videos/partidas_limpas/render-scratch/jogo6/junctions/out_tsaida-0.033_213.967.jpg",
+          "tsaida_mais_0.033_214.033": "Corte_videos/partidas_limpas/render-scratch/jogo6/junctions/out_tsaida+0.033_214.033.jpg"
+        }
+      },
+      "observation": "Prancha inspecionada visualmente (Read). Antes da junção: o quadro da saída em t=213.967s (imediatamente antes do ponto de corte) corresponde à ação contínua da fonte em t=214s (início do corte) — mesma jogada em andamento, placar GUARANI 3 – DYNAMITE 1. Depois da junção: o quadro da saída em t=214.033s (imediatamente após o ponto de corte) corresponde à formação de retomada da fonte em t=281s (fim do corte) — jogadoras dispersas em posição de retomada, mesmo placar GUARANI 3 – DYNAMITE 1, sem salto de placar nem descontinuidade de ação visível. A junção está correta.",
+      "status": "ok"
+    }
+  ],
+  "render": {
+    "attempt_1_reused": true,
+    "command_if_rerendered": null,
+    "parameters": null,
+    "note": "Saída da tentativa 1 reaproveitada sem re-encode; verificação completa (ffprobe, decode integral, sha256, duração dentro da tolerância, resolução/fps/codecs, inspeção da junção) confirmou conformidade total com a aceitação do contrato. Não houve necessidade de re-renderizar."
+  },
+  "verified_at": "2026-09-07T23:53:12Z"
+}

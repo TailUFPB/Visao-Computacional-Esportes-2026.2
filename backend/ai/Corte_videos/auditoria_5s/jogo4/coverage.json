@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "jogo": 4,
+  "duration_seconds": 897.000998,
+  "coverage": {
+    "rate": "1 fps",
+    "frame_grid": "5x5; 25 segundos por prancha",
+    "interval": "00:00:00-00:14:57.001",
+    "sheets_viewed": "sheets_1fps/sheet_001.jpg até sheets_1fps/sheet_036.jpg (36/36, todas vistas)",
+    "candidate_refinement": [
+      {"rate": "5 fps", "interval": "00:08:45-00:10:30", "sheets_viewed": "refine_5fps_a/sheet_001.jpg até refine_5fps_a/sheet_021.jpg (21/21, todas vistas); sheet_007 mapeia 00:09:15-00:09:20"},
+      {"rate": "1 fps", "interval": "00:09:08-00:10:20", "frames_viewed": "rework_c1/t_548,t_550,t_552,t_554,t_556,t_558,t_560,t_600,t_602,t_604,t_606,t_608,t_610,t_612,t_614,t_616,t_618,t_620.jpg (18 frames vistos)"},
+      {"rate": "1 fps", "interval": "00:10:21-00:10:30", "frames_viewed": "rework_c1/t_621.jpg até t_630.jpg (10/10, todos vistos)"}
+    ]
+  },
+  "coverage_complete": true,
+  "unresolved_candidates": []
+}

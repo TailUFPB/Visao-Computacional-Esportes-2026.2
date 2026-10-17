@@ -1,0 +1,146 @@
+# Task 4 (issue #23) — versão do Chaves
+
+Homografia + identificação de jogadores nas duas partidas do Paulista 3x3 cortadas por
+Sarah e Chaves. Branch `feature/integracao-paulista/chaves` = `feature/prep-video/joao-sarah`
+(que já contém `feature/pipeline-3x3` do Carlos) + merge de `feature/validacao-pipeline/thiago-marco`.
+Spec e plano em [`../planejamento/`](../planejamento/).
+
+## Dados
+
+| Partida | Vídeo limpo | Trechos processados (60 s, 15 fps) |
+|---|---|---|
+| Etapa 2 — Drible Certo/IFC (branco) × Unimed Cohab (preto) | `Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB.mp4` (538 s) | 30 s, 238 s, 447 s |
+| Final — Branco × Azul | `Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL.mp4` (470 s) | 30 s, 205 s, 380 s |
+
+Seis trechos de 60 s (início, meio, fim), não as partidas inteiras. A câmera é fixa nos
+vídeos limpos, então cada partida tem uma calibração só (clicada sobre a mediana do vídeo
+inteiro). O `CameraGuard` do Thiago confirmou a câmera em 898 de 900 frames em cada trecho,
+mas compara com a mediana do próprio trecho, não com a imagem da calibração.
+
+## 1. Calibração — erro de reprojeção por partida
+
+Medido nos cliques de conferência (`assets/calibration/conferencia/`), que não entraram em
+nenhum ajuste. Metros = distância ao elemento oficial da quadra; px = distância do clique ao
+elemento oficial projetado na imagem. `task4/calibration_compare.py` → `calibracao.json`.
+
+| Partida | Método | Mediana | Média | Máx. |
+|---|---|---|---|---|
+| E2 | **Solver do Carlos** (pontos + linhas + arcos) | **5,4 cm / 3,1 px** | 6,1 cm / 4,0 px | 30,7 cm / 13,6 px |
+| E2 | Só pontos (núcleo do tuner do Marco) | 9,1 cm / 7,5 px | 11,3 cm / 7,9 px | 36,6 cm / 32,7 px |
+| E2 | Carlos + refinamento por linhas (Thiago) | 6,1 cm / 3,4 px | 10,1 cm / 4,4 px | 43,8 cm / 14,7 px |
+| E2 | Automático pelo garrafão (Thiago) | falha: garrafão cortado pela borda | | |
+| Final | **Solver do Carlos** | **7,4 cm / 3,6 px** | 10,8 cm / 5,0 px | 46,3 cm / 34,3 px |
+| Final | Só pontos | 7,3 cm / 4,0 px | 13,3 cm / 7,0 px | 63,0 cm / 54,6 px |
+| Final | Carlos + refinamento por linhas | 6,6 cm / 2,8 px | 10,6 cm / 4,4 px | 57,2 cm / 32,0 px |
+| Final | Automático pelo garrafão | falha: orientação do garrafão ambígua | | |
+
+As medianas do solver do Carlos batem com o relatório da Sarah (5,4 e 7,4 cm), o que confere
+a métrica. O "só pontos" usa os mesmos cliques de pontos com `cv2.findHomography`; não inclui
+o ajuste interativo do tuner do Marco, que precisa de alguém na tela.
+
+## 2. Times — regras de cor por jogo × `TeamClassifierColor`
+
+Contra os rótulos CVAT de Sarah e Chaves (≈60 frames por partida; `task4/team_compare.py` →
+`times.json`). O classificador do Carlos foi ajustado sem rótulos com recortes dos trechos.
+
+| Partida | Regras (primeiro que passa) | Regras (maior margem) | Carlos, 2 grupos | Carlos, 3 grupos |
+|---|---|---|---|---|
+| E2 — acerto de time | 90,9 % | **92,0 %** | 77,1 % | 49,7 % |
+| E2 — recall de árbitro | 100 % | 100 % | 0 % | 0 % |
+| Final — acerto de time | 65,1 % | **72,1 %** | 49,4 % | 46,1 % |
+| Final — recall de árbitro | 81,0 % | 81,0 % | 0 % | 75,9 % |
+
+Sem time: 4,6 % (E2) e 2,8 % (Final) com as regras. Na Final a camisa branca sai salmão sob
+a luz do shopping (hue 5–15, saturação 70–120); a primeira regra ("branco = pouca saturação")
+deixava 67 % sem time. As faixas finais vieram de 35 recortes de atletas identificados em
+frames fora dos anotados no CVAT. O erro que sobra na Final é o azul listrado lido como branco.
+No classificador do Carlos, "sem time" (-1, só com 3 grupos) conta como árbitro, como em
+`scripts/evaluate_against_cvat.py`; por isso o "sem time" dele é sempre 0 e o recall de árbitro
+com 2 grupos é 0 por construção. A Sarah mediu 80 % na Final com o Carlos e `--color-groups 3`, mas com votos acumulados por
+track no `main_3x3.py`; aqui é por detecção, sem votos.
+
+## 3. Identidades — tracking v2 do Thiago no teste cego
+
+Referências: 5 frames numa janela de ~14 s por trecho (protocolo dos 15 s do Thiago), formato
+`frame / detection_index / person`, anotadas só sobre recortes de detecções **antes** de rodar
+o tracking nos trechos (commit `6fa7434`). Só entraram pessoas identificáveis por número,
+cabelo ou eliminação; 113 referências no total. **Anotação única, sem segunda
+conferência.**
+
+- **Antes:** configuração escolhida pelo Thiago (`continuity_f0.2_c1`), com o mínimo para rodar no jogo: cores e quota 3/3 da config.
+- **Depois:** escolha de time pela maior margem (`team_selection: best`), decidida e congelada (`task4/after_tracking.json`) só no trecho de desenvolvimento (E2 238 s).
+
+| Trecho | Papel | Refs | Antes: certos / trocas / "?" | Depois: certos / trocas / "?" |
+|---|---|---|---|---|
+| E2 238 s | desenvolvimento | 24 | 14 / 4 / 5 | 16 / 4 / 3 |
+| E2 30 s | cego | 22 | 21 / 1 / 0 | 21 / 1 / 0 |
+| E2 447 s | cego | 25 | 21 / 2 / 1 | 21 / 2 / 1 |
+| Final 205 s | cego | 16 | 8 / 4 / 4 | 8 / 4 / 4 |
+| Final 30 s | cego | 15 | 8 / 3 / 4 | 7 / 6 / 1 |
+| Final 380 s | cego | 11 | 7 / 2 / 2 | 7 / 2 / 2 |
+| **Cegos** | | **89** | **65 (73 %) / 12 / 11** | **64 (72 %) / 15 / 8** |
+
+"Certos" = referências com o ID certo no melhor pareamento pessoa↔ID (`assess_tracking_v2.assess`);
+"trocas" = mudanças de ID da mesma pessoa entre as referências; "?" = pessoa observada sem ID
+confirmado. `task4/summarize.py` → `tracking.json`. Vídeos: `outputs/task4/<trecho>/videos/`.
+
+**Ressalva na Final:** as faixas de cor da Final foram medidas em recortes de atletas dos
+trechos de 30 s e 205 s, os mesmos frames das referências desses trechos. O antes/depois
+continua comparável (as duas variantes usam as mesmas regras), mas o acerto absoluto da Final
+nesses dois trechos pode estar otimista; o trecho de 380 s não participou do ajuste de cor.
+
+**O ajuste não generalizou.** Melhorou o trecho de desenvolvimento (14 → 16), empatou na E2
+cega e piorou um trecho da Final (3 → 6 trocas). Fica como opção na config, desligada por padrão.
+A busca de parâmetros do tracker (`task4/tune_dev.py`) mostrou pouca sensibilidade a
+`descriptor_gate` e ao peso de aparência; quota 4/4 trocou acertos por trocas.
+
+## 4. Código do Carlos (`feature/pipeline-3x3`) — o que entra
+
+| Item | Decisão | Por quê |
+|---|---|---|
+| `court_calibration.py` + `half_court.py` (solver pontos/linhas/arcos, erro em m) | **Adota** | Menor erro de conferência nas duas partidas; virou a calibração do tracking (`run_game.py calibrate`) e a base da métrica de erro em m/px. |
+| `scripts/calibrate_3x3_court.py` | **Adota** (já usado) | As calibrações das duas partidas vieram dele; o automático do Thiago falha nos dois vídeos. |
+| `assets/court_3x3_fiba.json` | **Adota** | Mesmo sistema de coordenadas do Thiago (x 0–15, y 0–11, cesta em 7,5; 1,575); um modelo de quadra só. |
+| `static_homography_step.py` | **Não adota** | O pipeline do Thiago não é por steps; a homografia fixa entra como `config/refined.json`. |
+| `court_filter_step.py` | **Adota em parte** | Mesmo teste (centro da base da caixa contra o retângulo com margem): 0 discordâncias em 42.286 pessoas (`filtro_quadra.json`). Ficou a ideia — limites vindos da config/modelo de quadra — sem a classe. |
+| `team_classifier_color.py` + `court_team_calibrator.py` | **Não adota** | Por detecção, perdeu para as regras por jogo nas duas partidas (77 × 92 % na E2; 49 × 72 % na Final) e não separa árbitro com 2 grupos. A ideia de cor por jogo em config foi adotada. |
+| `main_3x3.py` + `stats_step.py` | **Não adota agora** | Integrar o tracking v2 nele é feature nova; fora do escopo desta task. |
+
+## 5. Melhorias de código
+
+- `run_game.py`: pipeline do Paulista por CLI em qualquer corte (`--video`, `--calibration`, `--config`, `--out`, `--variant`, `--team-selection`); `paulista_pipeline.py` também aceita `--video` / `--out`.
+- `weights.py`: caminhos de detector, pose e Re-ID num lugar só (layout do Drive ou `models/<tipo>/`, override por variável de ambiente).
+- `game_config.py` + `configs/*.json`: cores de time, arbitragem, quota e limites de quadra por jogo. Sem config, o comportamento original (rosa/preto/verde, quota 3/4) é mantido — `configs/paulista_thiago.json` documenta isso.
+- Testes: os 21 originais (`test_tracking_v2.py`, `test_improvement.py`, `tests/test_evaluate_homography.py`) + 9 em `task4/test_task4.py` passam.
+- Nada saiu de `experiments/` para `src/`: o tracking v2 ainda depende do formato de caches do experimento.
+
+## 6. O que generalizou, o que quebrou, o que precisa de ajuste
+
+**Generalizou:** calibração do Carlos (3–4 px de mediana nas duas partidas); tracking v2 na E2
+(42/47 referências cegas, 3 trocas); filtro de quadra; arbitragem de verde fora do tracking na E2.
+
+**Quebrou:**
+- Calibração automática do Thiago: depende de garrafão amarelo inteiro e cesta à direita; falha nos dois vídeos.
+- Final: 23/42 referências cegas (55 %). Camisa azul listrada lida como branca, árbitro de verde andando dentro da quadra, sobreposição perto do garrafão.
+- Regras de cor fixas por jogo: a primeira regra da Final deixava 67 % sem time; cada jogo precisa de calibração de cor.
+
+**Precisa de ajuste:**
+1. Classificação de time na Final (72 %): votos por track, como no `main_3x3.py`, ou classificador treinado.
+2. Quota por time é limite de vida inteira: impede IDs novos, mas também impede substituições.
+3. Frente e costas da mesma atleta (logos vermelhos na frente, número verde atrás na E2) confundem a aparência.
+4. Teste cego pequeno (113 referências, 6 trechos de 60 s) e anotado por uma pessoa só.
+
+## Reproduzir
+
+```bash
+bash experiments/homography_improvement/task4/make_segments.sh      # cortes
+bash experiments/homography_improvement/task4/run_inference.sh      # detecção, pose, Re-ID, calibração
+bash experiments/homography_improvement/task4/run_tracking.sh       # antes/depois + avaliação
+.venv/bin/python experiments/homography_improvement/task4/calibration_compare.py
+.venv/bin/python experiments/homography_improvement/task4/team_compare.py
+.venv/bin/python experiments/homography_improvement/task4/court_filter_compare.py
+.venv/bin/python experiments/homography_improvement/task4/summarize.py
+```
+
+Pesos esperados: `models/detector/rfdetr-m-basketball.pth` (ou layout do Drive),
+`models/pose/yolo11n-pose.pt`, `models/reid/osnet_x0_25_msmt17.pth` (HuggingFace `kaiyangzhou/osnet`).

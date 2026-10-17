@@ -1,0 +1,184 @@
+{
+  "jogo": 2,
+  "task_id": "T013",
+  "attempt": 1,
+  "source": {
+    "path": "Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo2_GBA_KINGS_vs_GUARANI.mp4",
+    "sha256": "955e5256f74beef351e95c9aac1f8010d958b18a602b5e25ac0d9c042dcc91fd",
+    "duration": 889.005011,
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "vcodec": "av1",
+    "acodec": "aac"
+  },
+  "output": {
+    "path": "Corte_videos/partidas_limpas/LPB_5s/Jogo2_GBA_KINGS_vs_GUARANI.mp4",
+    "name": "Jogo2_GBA_KINGS_vs_GUARANI.mp4",
+    "sha256": "dfe4bd22942f0c456600424e276e4616fc35b5ec121fb20e83bcbb828b28a4c4",
+    "size_bytes": 242200616,
+    "duration": 828.004172,
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "vcodec": "h264",
+    "acodec": "aac"
+  },
+  "cuts_csv": {
+    "path": "Corte_videos/auditoria_5s/jogo2/cuts.csv",
+    "sha256": "a8316b1175a62e54290e30bf7aec7e870029f58f12aec59ca9ea7703f9b21f10"
+  },
+  "cuts": [
+    {
+      "inicio": "00:04:26",
+      "fim": "00:04:58",
+      "inicio_s": 266,
+      "fim_s": 298,
+      "duracao_s": 32,
+      "motivo": "jogo_interrompido"
+    },
+    {
+      "inicio": "00:07:35",
+      "fim": "00:07:48",
+      "inicio_s": 455,
+      "fim_s": 468,
+      "duracao_s": 13,
+      "motivo": "jogo_interrompido"
+    },
+    {
+      "inicio": "00:08:06",
+      "fim": "00:08:12",
+      "inicio_s": 486,
+      "fim_s": 492,
+      "duracao_s": 6,
+      "motivo": "jogo_interrompido"
+    },
+    {
+      "inicio": "00:11:20",
+      "fim": "00:11:30",
+      "inicio_s": 680,
+      "fim_s": 690,
+      "duracao_s": 10,
+      "motivo": "jogo_interrompido"
+    }
+  ],
+  "kept_segments": [
+    {
+      "start": 0,
+      "end": 266
+    },
+    {
+      "start": 298,
+      "end": 455
+    },
+    {
+      "start": 468,
+      "end": 486
+    },
+    {
+      "start": 492,
+      "end": 680
+    },
+    {
+      "start": 690,
+      "end": 889.005011
+    }
+  ],
+  "removed_seconds": 61.0,
+  "expected_duration": 828.005011,
+  "actual_duration": 828.004172,
+  "delta": 0.000839,
+  "tolerance": 0.6,
+  "decode_check": {
+    "command": "ffmpeg -v error -i Corte_videos/partidas_limpas/LPB_5s/Jogo2_GBA_KINGS_vs_GUARANI.mp4 -f null -",
+    "result": "sem erros (stderr vazio, exit code 0)"
+  },
+  "junctions": [
+    {
+      "cut": 1,
+      "output_time": 266.0,
+      "frame_index_N_minus_1": 7979,
+      "frame_index_N": 7980,
+      "fonte_frame_last_kept": 7979,
+      "fonte_frame_first_resumed": 8940,
+      "psnr_prev_db": 40.088333,
+      "psnr_next_db": 39.941452,
+      "psnr_negative_control_db": {
+        "out_Nminus1_vs_fonte_first_resumed": 18.592474,
+        "out_N_vs_fonte_last_kept": 18.605085
+      },
+      "evidence_sheet": "/private/tmp/claude-501/-Users-chaves-programacao/db36f1ec-82b9-44ea-a475-42af222b7d8e/scratchpad/T013/sheets/jogo2_corte1.png (arquivo temporario fora do repositorio, nao versionado)",
+      "observation": "Saida frame 7979 (N-1) e fonte frame 7979 (last_kept, t=266s) mostram cena identica, placar GBA KINGS 5 GUARANI 7 (PSNR=40.09dB). Saida frame 7980 (N) e fonte frame 8940 (first_resumed, t=298s) mostram a retomada identica com jogador #9 de vermelho, placar 5-7 inalterado (PSNR=39.94dB). Controle negativo cruzado (18.59dB/18.61dB) confirma indices corretos, sem congelamento ou duplicacao.",
+      "status": "ok"
+    },
+    {
+      "cut": 2,
+      "output_time": 423.0,
+      "frame_index_N_minus_1": 12689,
+      "frame_index_N": 12690,
+      "fonte_frame_last_kept": 13649,
+      "fonte_frame_first_resumed": 14040,
+      "psnr_prev_db": 38.648254,
+      "psnr_next_db": 40.895276,
+      "psnr_negative_control_db": {
+        "out_Nminus1_vs_fonte_first_resumed": 16.220507,
+        "out_N_vs_fonte_last_kept": 16.216597
+      },
+      "evidence_sheet": "/private/tmp/claude-501/-Users-chaves-programacao/db36f1ec-82b9-44ea-a475-42af222b7d8e/scratchpad/T013/sheets/jogo2_corte2.png (arquivo temporario fora do repositorio, nao versionado)",
+      "observation": "Saida frame 12689 (N-1) e fonte frame 13649 (last_kept, t=455s) mostram jogadores agrupados perto da cesta, placar 11-12 (PSNR=38.65dB). Saida frame 12690 (N) e fonte frame 14040 (first_resumed, t=468s) mostram a retomada identica, placar 11-12 inalterado (PSNR=40.90dB). Controle negativo cruzado (16.22dB) confirma alinhamento correto.",
+      "status": "ok"
+    },
+    {
+      "cut": 3,
+      "output_time": 441.0,
+      "frame_index_N_minus_1": 13229,
+      "frame_index_N": 13230,
+      "fonte_frame_last_kept": 14579,
+      "fonte_frame_first_resumed": 14760,
+      "psnr_prev_db": 39.332598,
+      "psnr_next_db": 40.233408,
+      "psnr_negative_control_db": {
+        "out_Nminus1_vs_fonte_first_resumed": 18.296258,
+        "out_N_vs_fonte_last_kept": 18.310175
+      },
+      "evidence_sheet": "/private/tmp/claude-501/-Users-chaves-programacao/db36f1ec-82b9-44ea-a475-42af222b7d8e/scratchpad/T013/sheets/jogo2_corte3.png (arquivo temporario fora do repositorio, nao versionado)",
+      "observation": "Saida frame 13229 (N-1) e fonte frame 14579 (last_kept, t=486s) mostram arbitro e jogadores agrupados no centro, placar 11-13 (PSNR=39.33dB). Saida frame 13230 (N) e fonte frame 14760 (first_resumed, t=492s, corte curto de 6s) mostram composicao equivalente, placar 11-13 inalterado (PSNR=40.23dB). Controle negativo cruzado (18.30dB/18.31dB) confirma indices corretos.",
+      "status": "ok"
+    },
+    {
+      "cut": 4,
+      "output_time": 629.0,
+      "frame_index_N_minus_1": 18869,
+      "frame_index_N": 18870,
+      "fonte_frame_last_kept": 20399,
+      "fonte_frame_first_resumed": 20700,
+      "psnr_prev_db": 39.408351,
+      "psnr_next_db": 41.408899,
+      "psnr_negative_control_db": {
+        "out_Nminus1_vs_fonte_first_resumed": 17.572188,
+        "out_N_vs_fonte_last_kept": 17.580664
+      },
+      "evidence_sheet": "/private/tmp/claude-501/-Users-chaves-programacao/db36f1ec-82b9-44ea-a475-42af222b7d8e/scratchpad/T013/sheets/jogo2_corte4.png (arquivo temporario fora do repositorio, nao versionado)",
+      "observation": "Saida frame 18869 (N-1) e fonte frame 20399 (last_kept, t=680s) mostram jogador #9 de vermelho proximo a cesta, placar 13-14 (PSNR=39.41dB). Saida frame 18870 (N) e fonte frame 20700 (first_resumed, t=690s) mostram lance central identico, placar 13-14 inalterado (PSNR=41.41dB). Controle negativo cruzado (17.57dB/17.58dB) confirma alinhamento correto, sem artefato na juncao.",
+      "status": "ok"
+    }
+  ],
+  "render": {
+    "command": "ffmpeg -y -i ~/programacao/tail/visao-computacional-3x3/Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo2_GBA_KINGS_vs_GUARANI.mp4 -filter_complex \"[0:v]trim=start=0:end=266,setpts=PTS-STARTPTS[v0];[0:a]atrim=start=0:end=266,asetpts=PTS-STARTPTS[a0];[0:v]trim=start=298:end=455,setpts=PTS-STARTPTS[v1];[0:a]atrim=start=298:end=455,asetpts=PTS-STARTPTS[a1];[0:v]trim=start=468:end=486,setpts=PTS-STARTPTS[v2];[0:a]atrim=start=468:end=486,asetpts=PTS-STARTPTS[a2];[0:v]trim=start=492:end=680,setpts=PTS-STARTPTS[v3];[0:a]atrim=start=492:end=680,asetpts=PTS-STARTPTS[a3];[0:v]trim=start=690,setpts=PTS-STARTPTS[v4];[0:a]atrim=start=690,asetpts=PTS-STARTPTS[a4];[v0][a0][v1][a1][v2][a2][v3][a3][v4][a4]concat=n=5:v=1:a=1[outv][outa]\" -map \"[outv]\" -map \"[outa]\" -c:v libx264 -crf 19 -preset fast -r 30 -c:a aac -threads 3 ~/programacao/tail/lpb-5s-worktrees/render-12b/Corte_videos/partidas_limpas/LPB_5s/Jogo2_GBA_KINGS_vs_GUARANI.mp4",
+    "parameters": {
+      "vcodec": "libx264",
+      "crf": 19,
+      "preset": "fast",
+      "acodec": "aac",
+      "threads": 3,
+      "fps": 30,
+      "note": "Re-render integral (nao reaproveitamento) a partir dos cuts.csv corrigidos e integrados por T010; substitui a saida de T004 (T013 tentativa 1)."
+    }
+  },
+  "supersedes": {
+    "task": "T004",
+    "manifest": "~/programacao/tail/lpb-5s-worktrees/render-12/Corte_videos/auditoria_5s/jogo2/render_manifest.json",
+    "reason": "T010 (integrado) recuou o fim dos quatro cortes do jogo 2; a saida de T004 usava cuts.csv desatualizado e ficou obsoleta."
+  },
+  "verified_at": "2026-09-08T01:26:01Z"
+}

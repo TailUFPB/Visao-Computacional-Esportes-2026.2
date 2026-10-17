@@ -1,0 +1,106 @@
+{
+  "task_id": "T010",
+  "attempt": 1,
+  "jogo": 1,
+  "source": "Jogo1_GUARANI_vs_MANIACAS.mp4",
+  "source_sha256": "478e7c675fd0b0a32b546c0edc6d46ac902906e3d702e408dbce677b05106c9b",
+  "source_duration_seconds": 856.009002,
+  "metodo": "Frames extraidos da fonte em resolucao integral 1280x720, 10 fps em [inicio-3, inicio+2] e [fim-2, fim+3] de cada corte, montados em pranchas 2x3 rotuladas com o tempo absoluto; recorte do placar a 1 fps em todo o trecho removido. Varreduras intermediarias a 2 fps quando foi preciso localizar retomada ou cobranca. Todas as pranchas foram abertas e inspecionadas visualmente.",
+  "regras_aplicadas": {
+    "novo_inicio": "primeiro frame claramente sem bola viva + 0,5 s",
+    "novo_fim": "ultimo frame antes da retomada - 0,5 s",
+    "minimo": "corte resultante <= 5 s e removido",
+    "duvida": "preservar video"
+  },
+  "cortes": [
+    {
+      "id": "j1-c1",
+      "veredito": "removido",
+      "inicio_antigo": "00:06:57",
+      "fim_antigo": "00:07:10",
+      "inicio_antigo_s": 417,
+      "fim_antigo_s": 430,
+      "inicio_novo": null,
+      "fim_novo": null,
+      "placar_inicio": "GUARANI 8 x 2 MANICAS",
+      "placar_fim": "GUARANI 8 x 3 MANICAS",
+      "placar_dentro": [
+        {"t": 417, "placar": "8 x 2"},
+        {"t": 426, "placar": "8 x 2"},
+        {"t": 427, "placar": "8 x 3"},
+        {"t": 430, "placar": "8 x 3"}
+      ],
+      "ultima_bola_viva_antes_s": 417.1,
+      "primeira_acao_apos_s": 423.3,
+      "evidencia": [
+        "j1_c1_ini_b01..b09 (414,0-418,9 s): GUARANI 12 conduz a bola em drible sob marcacao ate 417,1 s; a partir de 417,2 o grupo para, sem disputa; 418,2-418,7 uma jogadora carrega a bola andando; 418,8 sem bola em quadra",
+        "j1_c1_na_b01..b05 (419,0-421,9 s): bola solta quicando na quadra, jogadoras andando, arbitro recolhe a bola em 421,6",
+        "j1_c1_nb_b01..b04 (422,0-424,3 s): arbitro segura a bola e a lanca em 423,3; bola em voo 423,3-423,7; entregue do lado direito em 424,2",
+        "j1_c1_nb_b05..b10 (424,4-427,9 s): auxiliar entrega a bola a jogadora das MANICAS; cobranca por volta de 426,4-426,8",
+        "j1_c1_sc_s01/s02 (1 fps, 417-430 s): placar 8-2 ate 426 s e 8-3 a partir de 427 s",
+        "j1_c1_fim_b01..b09 (428,0-432,9 s): segunda cobranca por volta de 430,7, errada, com rebote e jogo corrido a partir de 431"
+      ],
+      "motivo": "O corte comeca com posse viva das GUARANI (drible sob marcacao ate 417,1 s) e remove a reposicao da bola pelo arbitro (423,3 s), a entrega e a cobranca de lance livre que muda o placar de 8-2 para 8-3 em 427 s. A unica janela realmente morta e 418,5-423,2 s; aplicando as margens resulta 419,0-422,7 s = 3,7 s, abaixo do minimo de 5 s. Corte removido.",
+      "previous_bounds": {"inicio": "00:06:57", "fim": "00:07:10"}
+    },
+    {
+      "id": "j1-c2",
+      "veredito": "ajustado",
+      "inicio_antigo": "00:08:26",
+      "fim_antigo": "00:08:33",
+      "inicio_antigo_s": 506,
+      "fim_antigo_s": 513,
+      "inicio_novo": "00:08:26",
+      "fim_novo": "00:08:32",
+      "inicio_novo_s": 506,
+      "fim_novo_s": 512,
+      "placar_inicio": "GUARANI 9 x 6 MANICAS",
+      "placar_fim": "GUARANI 9 x 6 MANICAS",
+      "placar_dentro": [],
+      "ultima_bola_viva_antes_s": null,
+      "primeira_acao_apos_s": 513.2,
+      "evidencia": [
+        "j1_c2_ini_b01..b09 (503,0-507,9 s): bola solta rolando na quadra desde 503,0 com jogadoras andando; arbitro recolhe a bola em 506,6; nenhuma disputa",
+        "j1_c2_nb_b01/b02 (510,0-510,9 s): arbitro com a bola parada, jogadoras posicionadas",
+        "j1_c2_fim_b01..b09 (511,0-515,9 s): arbitro segura a bola ate 513,1 e a repoe em 513,2; a partir de 513,4 a bola e recebida e o jogo corre",
+        "j1_c2_sc_s01 (1 fps, 506-513 s): placar 9-6 constante"
+      ],
+      "motivo": "Bola morta em todo o trecho, mas a reposicao ocorre em 513,2 s, apenas 0,2 s depois do limite anterior. Fim recuado para 512 s para respeitar a margem de 0,5 s da retomada. Corte resultante de 6 s.",
+      "previous_bounds": {"inicio": "00:08:26", "fim": "00:08:33"}
+    },
+    {
+      "id": "j1-c3",
+      "veredito": "ajustado",
+      "inicio_antigo": "00:11:21",
+      "fim_antigo": "00:12:23",
+      "inicio_antigo_s": 681,
+      "fim_antigo_s": 743,
+      "inicio_novo": "00:11:21",
+      "fim_novo": "00:12:21",
+      "inicio_novo_s": 681,
+      "fim_novo_s": 741,
+      "placar_inicio": "GUARANI 13 x 6 MANICAS",
+      "placar_fim": "GUARANI 13 x 6 MANICAS",
+      "placar_dentro": [],
+      "ultima_bola_viva_antes_s": null,
+      "primeira_acao_apos_s": 742.4,
+      "evidencia": [
+        "j1_c3_ini_b01..b09 (678,0-682,9 s): aglomeracao em torno da jogadora caida, sem bola em jogo em nenhum frame",
+        "j1_c3_nb_b01..b04 (739,0-740,9 s): arbitro segurando a bola, jogadoras paradas",
+        "j1_c3_fim_b01..b09 (741,0-745,9 s): arbitro segura a bola ate 742,3 e a lanca em 742,4; bola visivel em voo em 742,5; drible e jogo corrido a partir de 742,8",
+        "j1_c3_sc_s01..s07 (1 fps, 681-743 s): placar 13-6 constante em todos os 63 instantes"
+      ],
+      "motivo": "Atendimento e espera continua confirmados. A retomada ocorre em 742,4 s, dentro do limite anterior de 743 s, que removia a reposicao e o inicio da jogada. Fim recuado para 741 s. Corte resultante de 60 s.",
+      "previous_bounds": {"inicio": "00:11:21", "fim": "00:12:23"}
+    }
+  ],
+  "resumo": {
+    "confirmados": 0,
+    "ajustados": 2,
+    "removidos": 1,
+    "total_cortado_antes_s": 82,
+    "total_cortado_depois_s": 66,
+    "cuts_csv_alterado": true,
+    "requer_novo_render": true
+  }
+}

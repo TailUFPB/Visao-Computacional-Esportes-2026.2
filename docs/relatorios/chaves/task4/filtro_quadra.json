@@ -1,0 +1,38 @@
+{
+  "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_238s": {
+    "pessoas": 7826,
+    "fora_config": 1151,
+    "fora_court_filter_step": 1151,
+    "discordam": 0
+  },
+  "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_30s": {
+    "pessoas": 6565,
+    "fora_config": 124,
+    "fora_court_filter_step": 124,
+    "discordam": 0
+  },
+  "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_447s": {
+    "pessoas": 6832,
+    "fora_config": 37,
+    "fora_court_filter_step": 37,
+    "discordam": 0
+  },
+  "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_205s": {
+    "pessoas": 7042,
+    "fora_config": 15,
+    "fora_court_filter_step": 15,
+    "discordam": 0
+  },
+  "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_30s": {
+    "pessoas": 6990,
+    "fora_config": 67,
+    "fora_court_filter_step": 67,
+    "discordam": 0
+  },
+  "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_380s": {
+    "pessoas": 7031,
+    "fora_config": 14,
+    "fora_court_filter_step": 14,
+    "discordam": 0
+  }
+}

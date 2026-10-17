@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "task_id": "T002",
+  "parent_task_id": "LPB-5S",
+  "spec_version": "v2",
+  "attempt": 3,
+  "worker_outcome": "READY_FOR_REVIEW",
+  "requested_state": "REVIEW",
+  "worktree": "~/programacao/tail/lpb-5s-worktrees/audit-34",
+  "branch": "feature/prep-video/audit-5s-34",
+  "starting_revision": "fad24598404d89e9ad0c97649febf0193d705b11",
+  "expected_initial_state": {"base_revision": "fad24598404d89e9ad0c97649febf0193d705b11", "working_tree": "clean", "verified": true},
+  "commit_policy": "one_new_corrective_commit_text_only",
+  "idempotency_key": "T002-v2-audit",
+  "deadline_or_termination_condition": "resolução da pausa inicial do jogo 3 ou 25 minutos",
+  "timeout": "PT25M",
+  "skills": [{"name": "task-worker", "origin": "global", "version": null, "sha256": "74513f91fee3db4a6cf8c0ccbc91d676470932f4be8c298720099b2ab9de15bf"}],
+  "changed_files": [
+    "Corte_videos/auditoria_5s/jogo3/audit.json",
+    "Corte_videos/auditoria_5s/jogo3/coverage.json",
+    "Corte_videos/auditoria_5s/jogo3/cuts.csv",
+    "Corte_videos/auditoria_5s/jogo3/observations.md",
+    "Corte_videos/auditoria_5s/jogo4/audit.json",
+    "Corte_videos/auditoria_5s/jogo4/coverage.json",
+    "Corte_videos/auditoria_5s/jogo4/cuts.csv",
+    "Corte_videos/auditoria_5s/jogo4/observations.md",
+    "Corte_videos/auditoria_5s/jogo4/handoff.json"
+  ],
+  "generated_files": [],
+  "out_of_scope_changes": [],
+  "acceptance_evidence": [
+    {"criterion": "Cobertura visual completa a 1 fps", "evidence": "Jogo 3: 38/38 pranchas vistas; jogo 4: 36/36. Listagem e intervalos em coverage.json."},
+    {"criterion": "Candidatos e limites revistos a pelo menos 2 fps", "evidence": "J3-C01 posterior foi revisto em 1 fps de 00:00:42 a 00:02:05 e a 5 fps em 00:00:32–00:00:48 e 00:01:56–00:02:06, nas evidências ~/programacao/tail/lpb-5s-worktrees/audit-34/Corte_videos/partidas_limpas/audit-scratch/jogo3/rework_c1_post/. Revisões já aceitas de J3-C02 e J4-C01 permanecem no audit.json."},
+    {"criterion": "Cortes somente de bola morta com duração maior que 5 segundos", "evidence": "J3: 2 cortes, 126 s; J4: 1 corte, 62 s. CSVs têm exatamente video,inicio,fim,motivo; motivo jogo_interrompido; limites HH:MM:SS, dentro da duração e sem sobreposição."},
+    {"criterion": "Cobranças e ação viva preservadas", "evidence": "J3-C01 começa após o arremesso em 00:00:30 e termina em 00:01:56, antes da preparação vista em 00:02:01. J3-C02 e J4-C01 mantêm os limites já aceitos."},
+    {"criterion": "Sem renderização final", "evidence": "Somente documentos textuais em Corte_videos/auditoria_5s; fontes foram lidas, não modificadas."}
+  ],
+  "verification": [
+    {"command": "git diff --cached --check", "result": "passed", "output_ref": "sem saída"},
+    {"command": "validador Python CSV/JSON (4 colunas, motivo, limites, ordem, >5 s, totais)", "result": "passed", "output_ref": "jogo3: 2 cortes, 126 s; jogo4: 1 corte, 62 s"},
+    {"command": "shasum -a 256 nas duas fontes; ffprobe duration", "result": "passed", "output_ref": "J3 bdb0e445...f711166 / 926.019002; J4 af16ad09...63ae383 / 897.000998"}
+  ],
+  "failure_type": "none",
+  "commit": null,
+  "affected_descendants": ["T005", "T007", "T008", "T009"],
+  "risks_or_blocks": ["Revisão independente pendente; nenhum vídeo final foi renderizado.", "Custo monetário indisponível; não foi inventado."]
+}

@@ -1,0 +1,24 @@
+[project]
+name = "court-homography"
+version = "0.1.0"
+description = "Homografia de quadra esportiva: calibração por pontos, linhas e arcos, refino por linhas pintadas e avaliação em metros."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "opencv-python-headless>=4.8",
+    "scipy>=1.10",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/court_homography"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

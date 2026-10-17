@@ -1,0 +1,5 @@
+{
+  "json_parse": "passed",
+  "csv_contract": "passed: exact header video,inicio,fim,motivo; one Jogo 6 interval 00:03:34–00:04:41; 67 seconds; inside 936.020998 seconds; no overlap; motivo jogo_interrompido",
+  "diff_check": "passed"
+}

@@ -1,0 +1,93 @@
+{
+  "source": "Jogo2_GBA_KINGS_vs_GUARANI.mp4",
+  "source_duration_seconds": 889.005011,
+  "source_sha256": "955e5256f74beef351e95c9aac1f8010d958b18a602b5e25ac0d9c042dcc91fd",
+  "cuts": [
+    {
+      "start": "00:04:26",
+      "end": "00:04:58",
+      "seconds": 32,
+      "reason": "jogo_interrompido",
+      "detail": "espera apos bandeja errada e bola fora; fim recuado de 00:05:00 para 00:04:58 porque a reposicao ocorre em 299,2 s",
+      "confidence": "alta",
+      "score_start": "GBA KINGS 5 x 7 GUARANI",
+      "score_end": "GBA KINGS 5 x 7 GUARANI",
+      "previous_bounds": {"start": "00:04:26", "end": "00:05:00"},
+      "boundary_verdict": "ajustado",
+      "evidence": [
+        "boundary_check.json#j2-c1",
+        "bounds-scratch/j2_c1_ini_b01..b09 (263,0-267,9 s, 10 fps)",
+        "bounds-scratch/j2_c1_nb_b01..b04 (296,0-297,9 s, 10 fps)",
+        "bounds-scratch/j2_c1_fim_b01..b09 (298,0-302,9 s, 10 fps)",
+        "bounds-scratch/j2_c1_sc_s01..s04 (1 fps, 266-300 s)"
+      ]
+    },
+    {
+      "start": "00:07:35",
+      "end": "00:07:48",
+      "seconds": 13,
+      "reason": "jogo_interrompido",
+      "detail": "substituicao e espera; fim recuado de 00:07:54 para 00:07:48 porque o arbitro repoe a bola em 469,1 s",
+      "confidence": "alta",
+      "score_start": "GBA KINGS 11 x 12 GUARANI",
+      "score_end": "GBA KINGS 11 x 12 GUARANI",
+      "previous_bounds": {"start": "00:07:35", "end": "00:07:54"},
+      "boundary_verdict": "ajustado",
+      "evidence": [
+        "boundary_check.json#j2-c2",
+        "bounds-scratch/j2_c2_ini_b01..b09 (452,0-456,9 s, 10 fps)",
+        "bounds-scratch/j2_c2_nb_b01..b04 (466,0-467,9 s, 10 fps)",
+        "bounds-scratch/j2_c2_pre_b01..b07 (468,0-471,9 s, 10 fps)",
+        "bounds-scratch/j2_c2_fim_b01..b09 (472,0-476,9 s, 10 fps)",
+        "bounds-scratch/j2_c2_sc_s01..s02 (1 fps, 455-474 s)"
+      ]
+    },
+    {
+      "start": "00:08:06",
+      "end": "00:08:12",
+      "seconds": 6,
+      "reason": "jogo_interrompido",
+      "detail": "espera de reposicao; fim recuado de 00:08:14 para 00:08:12 porque a bola volta a circular a partir de 492,8 s",
+      "confidence": "media",
+      "score_start": "GBA KINGS 11 x 13 GUARANI",
+      "score_end": "GBA KINGS 11 x 13 GUARANI",
+      "previous_bounds": {"start": "00:08:06", "end": "00:08:14"},
+      "boundary_verdict": "ajustado",
+      "evidence": [
+        "boundary_check.json#j2-c3",
+        "bounds-scratch/j2_c3_ini_b01..b09 (483,0-487,9 s, 10 fps)",
+        "bounds-scratch/j2_c3_nb_b01..b04 (490,0-491,9 s, 10 fps)",
+        "bounds-scratch/j2_c3_fim_b01..b09 (492,0-496,9 s, 10 fps)",
+        "bounds-scratch/j2_c3_sc_s01 (1 fps, 486-494 s)"
+      ]
+    },
+    {
+      "start": "00:11:20",
+      "end": "00:11:30",
+      "seconds": 10,
+      "reason": "jogo_interrompido",
+      "detail": "conversa do arbitro com jogador e espera; fim recuado de 00:11:39 para 00:11:30 porque a bola volta a quadra em 691,2 s e ha drible e arremesso antes de 697 s",
+      "confidence": "alta",
+      "score_start": "GBA KINGS 13 x 14 GUARANI",
+      "score_end": "GBA KINGS 13 x 14 GUARANI",
+      "previous_bounds": {"start": "00:11:20", "end": "00:11:39"},
+      "boundary_verdict": "ajustado",
+      "evidence": [
+        "boundary_check.json#j2-c4",
+        "bounds-scratch/j2_c4_ini_b01..b09 (677,0-681,9 s, 10 fps)",
+        "bounds-scratch/j2_c4_mid_b01..b05 (2 fps, 682,0-696,5 s)",
+        "bounds-scratch/j2_c4_nb_b01..b09 (688,0-692,9 s, 10 fps)",
+        "bounds-scratch/j2_c4_fim_b01..b09 (697,0-701,9 s, 10 fps)",
+        "bounds-scratch/j2_c4_sc_s01..s02 (1 fps, 680-699 s)"
+      ]
+    }
+  ],
+  "removed_cuts": [],
+  "total_cut_seconds": 61,
+  "previous_total_cut_seconds": 80,
+  "uncertainties": [
+    "Os candidatos 12:20-12:29, 13:15-13:28 e 14:15-14:39 continuam fora do escopo; nao foram reabertos por T010, cujo contrato cobre apenas os cortes ja integrados.",
+    "Em j2-c3 a origem exata do objeto laranja visivel entre 492,8 e 493,5 s a direita nao pode ser fixada com certeza; o fim foi recuado para 492 s por precaucao, decisao que preserva video em qualquer leitura."
+  ],
+  "review_status": "verificado_por_T010_pendente_revisao_independente"
+}

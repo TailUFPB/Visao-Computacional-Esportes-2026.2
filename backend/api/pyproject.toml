@@ -1,0 +1,23 @@
+[project]
+name = "spotai-api"
+version = "0.1.0"
+description = "SpotAI API — serve as estatísticas dos jogos processados pela IA (FastAPI + Supabase)."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "httpx>=0.27",
+    "pydantic>=2.8",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "uvicorn>=0.30",
+    "numpy>=2.0",
+    "python-dotenv>=1.2.4",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
