@@ -48,3 +48,8 @@ next-env.d.ts
 # Supabase CLI
 supabase/.branches/
 supabase/.temp/
+
+# Builds de pacotes Python
+dist/
+build/
+*.egg-info/
