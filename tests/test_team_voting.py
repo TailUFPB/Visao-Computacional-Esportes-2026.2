@@ -87,3 +87,42 @@ def test_overlap_rule_is_off_by_default():
     run(step, [det(0, 0, 10, 20, track_id=1)])
     run(step, [det(0, 5, 10, 20, track_id=1), det(5, 5, 20, 20, track_id=2, class_id=REFEREE)])
     assert manager.get_team_vote_share(1) == 0.5
+
+
+class NoTeamForShortBox(TeamByTallBox):
+    """Caixa com topo em y=0 é time 0; as outras ficam sem time (-1), como o 3º grupo de cor."""
+
+    def predict_with_confidence(self, crops):
+        return [0 if crop[1] == 0 else -1 for crop in crops], [1.0] * len(crops)
+
+
+def run_data(step, detections):
+    data = FrameData(frame_id=0, image=np.zeros((100, 100, 3), np.uint8))
+    data.detections = detections
+    return step.process(data)
+
+
+def test_player_without_team_becomes_referee_when_the_option_is_on():
+    step = TeamAssignmentStep(NoTeamForShortBox(), FakeSegmenter(), TeamVoteManager(), player_class_ids=[PLAYER],
+                              no_team_is_referee=True)
+    data = run_data(step, [det(0, 0, 10, 20, track_id=1), det(50, 5, 60, 20, track_id=2)])
+    assert [int(d[5]) for d in data.detections] == [PLAYER, REFEREE]
+    assert data.team_ids == [0, -1]
+
+
+def test_player_without_team_stays_a_player_by_default():
+    step = TeamAssignmentStep(NoTeamForShortBox(), FakeSegmenter(), TeamVoteManager(), player_class_ids=[PLAYER])
+    data = run_data(step, [det(50, 5, 60, 20, track_id=2)])
+    assert [int(d[5]) for d in data.detections] == [PLAYER]
+
+
+class NoCropSegmenter(FakeSegmenter):
+    def crop_masked_image(self, image, box, mask):
+        return None
+
+
+def test_player_whose_crop_failed_is_not_turned_into_a_referee():
+    step = TeamAssignmentStep(NoTeamForShortBox(), NoCropSegmenter(), TeamVoteManager(), player_class_ids=[PLAYER],
+                              no_team_is_referee=True)
+    data = run_data(step, [det(50, 5, 60, 20, track_id=2)])
+    assert [int(d[5]) for d in data.detections] == [PLAYER]

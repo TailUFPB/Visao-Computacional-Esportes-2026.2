@@ -199,6 +199,27 @@ Não votar quando a caixa está coberta por outra pessoa (`--vote-max-overlap`)
 foi testado na mesma simulação e não deu ganho consistente: ajuda na Final com
 limiar 0,5 e atrapalha na Etapa 2. Fica como opção, desligada.
 
+### Árbitro pela cor do uniforme (`--referee-by-color`)
+
+Com `--color-groups 3`, quem cai no terceiro grupo de cor fica sem time. Com
+`--referee-by-color`, essa pessoa passa a contar como árbitro, o que corrige
+a classe que o detector errou. As duas linhas usam `--vote-decay 0.95`.
+
+| | LPB Jogo8 sem | LPB Jogo8 com | Final sem | Final com |
+|---|---|---|---|---|
+| Recall / precisão de árbitro | 3,2% / 33,3% | **87,1% / 78,3%** | 30,2% / 97,2% | **79,3% / 82,9%** |
+| Recall de jogador | 94,4% | 91,6% | 96,1% | 95,5% |
+| Precisão de jogador | 76,9% | **87,0%** | 79,1% | **95,0%** |
+| mAP (jogador + árbitro) | 0,43 | **0,82** | 0,59 | **0,85** |
+| Acerto de time | 91,2% | 88,8% | 87,8% | 87,8% |
+
+Na LPB a coluna "sem" usa 2 grupos de cor e a "com" usa 3; na Final as duas
+usam 3. O árbitro de cinza da LPB, que o detector quase nunca reconhece,
+forma um grupo de cor próprio. O custo na LPB é de cerca de 3 pontos de
+recall de jogador e 2 de acerto de time: alguns jogadores de uniforme escuro
+caem no grupo da arbitragem. Na Etapa 2 a opção não se aplica: a árbitra já é
+reconhecida pelo detector e um terceiro grupo dividiria um dos times.
+
 ### Correção de classes
 
 A primeira medida da Etapa 2 deu precisão de 72,0% para jogador: 461 caixas
@@ -378,9 +399,9 @@ Outros problemas:
    impede que um ID atravesse a emenda; falta reduzir a fragmentação dentro
    dos trechos (35% a 65% de IDs a mais que o ideal) e religar as pessoas
    entre os trechos. Hoje isso invalida as estatísticas por jogador.
-2. Melhorar a classe `referee` do detector. O `--color-groups 3` contorna o
-   problema na separação de times, mas o árbitro continua contando como
-   pessoa em quadra e entrando no minimapa.
+2. Melhorar a classe `referee` do detector. O `--color-groups 3` com
+   `--referee-by-color` contorna o problema quando a arbitragem veste uma cor
+   própria, mas é manual e custa alguns jogadores na LPB.
 3. Subir o acerto de time na Final (88%), onde o limite é a arbitragem lida
    como jogador.
 4. Separar reservas de jogadores em quadra, principalmente na LPB.

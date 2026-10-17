@@ -51,6 +51,8 @@ def parse_args():
     parser.add_argument("--color-groups", type=int, default=2,
                         help="Grupos de cor em --teams color. Use 3 quando a arbitragem é detectada como "
                              "jogador: os 2 maiores grupos viram os times e o resto fica sem time")
+    parser.add_argument("--referee-by-color", action="store_true",
+                        help="Com --color-groups 3: jogador que fica sem time passa a contar como árbitro")
     parser.add_argument("--roster-limit", action="store_true",
                         help="Regra rígida do 3x3 por frame: no máximo 3 jogadores por time e 2 árbitros "
                              "(quem sobra é removido). Pessoas sem time contam como arbitragem")
@@ -238,6 +240,7 @@ def main():
         player_class_ids=list(TEAM_PLAYER_CLASS_IDS),
         team_names={i: n for i, n in enumerate(team_names)},
         max_vote_overlap=args.vote_max_overlap,
+        no_team_is_referee=args.referee_by_color,
     )
     shooting_detection = ShootingDetectionStep(
         pose_estimator=pose_estimator,
