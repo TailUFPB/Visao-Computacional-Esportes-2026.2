@@ -11,7 +11,7 @@ do CVAT foi removido porque traz o usuário e o e-mail de quem exportou.
 | `paulista-final.xml` | `Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL.mp4` | 61 | 358 / 116 | 235 |
 
 Rótulos: `jogador_claro`, `jogador_escuro` e `arbitro`. Os critérios estão no
-relatório e no [guia](../../guia-video-externo.md).
+relatório e no [guia](../../../../guias/video-externo.md).
 
 As imagens não são versionadas. Cada `frame_NNNNNN.jpg` é o frame `NNNNNN` do
 vídeo limpo, e o conjunto é regenerado rodando o pipeline com o

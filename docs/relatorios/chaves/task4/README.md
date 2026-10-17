@@ -3,7 +3,7 @@
 Homografia + identificação de jogadores nas duas partidas do Paulista 3x3 cortadas por
 Sarah e Chaves. Branch `feature/integracao-paulista/chaves` = `feature/prep-video/joao-sarah`
 (que já contém `feature/pipeline-3x3` do Carlos) + merge de `feature/validacao-pipeline/thiago-marco`.
-Spec e plano em `docs/superpowers/`.
+Spec e plano em [`../planejamento/`](../planejamento/).
 
 ## Dados
 

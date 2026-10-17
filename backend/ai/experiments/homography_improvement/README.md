@@ -1,13 +1,13 @@
 # Experimento isolado: homografia e projeção de jogadores
 
-Resumo da entrega: `docs/issue-20-entregas-thiago.md`. Evidência pequena
+Resumo da entrega: `docs/relatorios/dupla2-thiago-marco/issue-20/issue-20-entregas-thiago.md`. Evidência pequena
 versionada: `results/review_evidence.json`; os arquivos de vídeo/caches/pesos
 citados abaixo são locais e não vêm no checkout. Os parâmetros escolhidos
 estão em `selected_tracking.json`, sem depender das buscas rejeitadas.
 
 ## Acompanhamento v2 — leitura principal
 
-Consulte `docs/issue-20-acompanhamento-jogadores-v2.md` para a configuração
+Consulte `docs/relatorios/dupla2-thiago-marco/issue-20/issue-20-acompanhamento-jogadores-v2.md` para a configuração
 escolhida, os dois comparativos e os limites. Os artefatos anteriores não foram
 substituídos. `outputs/issue-20/paulista/tracking_v2/selection.json` congela os
 parâmetros; `verify_tracking_v2.py` verifica os novos vídeos e caches.
@@ -33,7 +33,7 @@ a reprodução suportada do resultado escolhido usa a seleção e os hashes atua
 
 ## Novo teste: Paulista 3x3
 
-Resultados e limites explicados em `docs/issue-20-paulista-resultados.md`.
+Resultados e limites explicados em `docs/relatorios/dupla2-thiago-marco/issue-20/issue-20-paulista-resultados.md`.
 Saídas separadas em `outputs/issue-20/paulista/`. Este teste não usa a seleção
 manual de atletas dos experimentos antigos descritos abaixo.
 
@@ -106,4 +106,4 @@ template métrico para isolar projeção; não é uma cópia do render antigo.
 `videos/improved.mp4`: apenas resultado novo. Matrizes efetivamente escolhidas
 estão em `config/selection.json`; `camera_to_world.json` é o candidato, não
 necessariamente o selecionado. Outdoor mantém a matriz anterior após rejeitar o
-candidato pior. Consulte `docs/issue-20-melhorias-validacao.md` para resultados.
+candidato pior. Consulte `docs/relatorios/dupla2-thiago-marco/issue-20/issue-20-melhorias-validacao.md` para resultados.

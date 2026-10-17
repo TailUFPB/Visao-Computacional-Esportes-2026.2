@@ -1,4 +1,8 @@
-§# Detecção de tentativa de arremesso (quem, quando, de onde)
+# Detecção de tentativa de arremesso (quem, quando, de onde)
+
+> Todos os comandos deste documento rodam de dentro de `backend/ai/` (`cd backend/ai`). Os
+> modelos de quadra `assets/court_3x3_*.json` agora ficam na biblioteca
+> [`libs/homography`](../../libs/homography/README.md); os caminhos antigos continuam aceitos.
 
 Modelo que detecta **tentativas de arremesso** por jogador rastreado para
 alimentar o shotmap. Acerto/erro fica fora do escopo: exigiria rastrear

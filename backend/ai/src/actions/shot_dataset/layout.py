@@ -1,6 +1,6 @@
 """Layout em disco do dataset de clipes, split por jogo e manifesto de versão.
 
-data/shooting/                 (fora do git — ver docs/shooting_model.md)
+data/shooting/                 (fora do git — ver docs/modelos/arremesso.md)
 ├── tracks/<game_id>.npz       cache de detecção + track + pose por jogo
 ├── clips.csv                  candidatos e rótulos manuais
 ├── splits.json                jogos de treino e de validação

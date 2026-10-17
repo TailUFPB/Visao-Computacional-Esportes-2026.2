@@ -415,4 +415,4 @@ Outros problemas:
   ID em vez de só contar IDs.
 
 O passo a passo para repetir o processo com outra liga está em
-[`docs/guia-video-externo.md`](../guia-video-externo.md).
+[`docs/guias/video-externo.md`](../../../guias/video-externo.md).

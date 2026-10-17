@@ -1,9 +1,13 @@
 # Guia: trazer um vídeo externo para o pipeline 3x3
 
+> Todos os comandos deste documento rodam de dentro de `backend/ai/` (`cd backend/ai`). Os
+> modelos de quadra `assets/court_3x3_*.json` agora ficam na biblioteca
+> [`libs/homography`](../../libs/homography/README.md); os caminhos antigos continuam aceitos.
+
 Passo a passo para repetir, com outra liga, o que foi feito na issue #21 com
 o Campeonato Paulista 3x3: download → corte → calibração → execução →
 avaliação. O relatório dessa rodada está em
-[`outras-ligas-dupla3/`](outras-ligas-dupla3/README.md).
+[`outras-ligas-dupla3/`](../relatorios/dupla3-joao-sarah/outras-ligas-dupla3/README.md).
 
 O pipeline (`main_3x3.py`) assume **câmera parada** e **uma calibração por
 vídeo**. Transmissões têm replay, close-up e troca de câmera, então quase todo

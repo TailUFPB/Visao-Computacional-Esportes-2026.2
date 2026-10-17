@@ -36,7 +36,7 @@ era do jogo 12. Essa comparação não prova que um método generaliza melhor.
 - [Indoor e outdoor](issue-20-melhorias-validacao.md).
 - [Paulista: geometria e câmera](issue-20-paulista-resultados.md).
 - [Identidades: resultados, limites e reprodução](issue-20-acompanhamento-jogadores-v2.md).
-- [Experimento e comandos](../experiments/homography_improvement/README.md).
+- [Experimento e comandos](../../../../backend/ai/experiments/homography_improvement/README.md).
 
 Os scripts e referências são versionados. Vídeos, caches e pesos continuam
 locais em `outputs/`, `videos/` e `models/`; não acompanham o commit. Reproduzir

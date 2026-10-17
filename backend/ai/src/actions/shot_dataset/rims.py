@@ -3,7 +3,7 @@
 A câmera dos jogos é parada e há uma cesta só (3x3), então um ponto por
 jogo basta para recortar o aro ampliado na anotação de resultado e, depois,
 para medir a bola em relação ao aro. O RF-DETR quase não detecta o aro
-(ver docs/shooting_model.md), então a posição é confirmada à mão; as
+(ver docs/modelos/arremesso.md), então a posição é confirmada à mão; as
 poucas detecções do cache servem só de palpite inicial.
 """
 

@@ -1,5 +1,9 @@
 # Guia de Calibração, Avaliação de Homografia e Ferramentas de Auxílio — Task 2
 
+> Todos os comandos deste documento rodam de dentro de `backend/ai/` (`cd backend/ai`). Os
+> modelos de quadra `assets/court_3x3_*.json` agora ficam na biblioteca
+> [`libs/homography`](../../libs/homography/README.md); os caminhos antigos continuam aceitos.
+
 **Repositório:** `TailUFPB/Visao-Computacional-Esportes-2026.2`  
 **Issue:** [#20 — Task 2: Melhorar a homografia (LPB + drones) e criar ferramenta de auxílio](https://github.com/TailUFPB/Visao-Computacional-Esportes-2026.2/issues/20)  
 **Autores:** Thiago Lorhan & Marco Filho  
@@ -19,7 +23,7 @@ Esta documentação consolida as entregas da **Task 2 (Issue #20)**, cujo objeti
 
 ## 2. Resultados Quantitativos (Critério de Pronto)
 
-As matrizes foram avaliadas pelo script [`scripts/eval_homography_metrics.py`](../scripts/eval_homography_metrics.py) com dimensões oficiais FIBA 3x3 ($15{,}0\text{ m} \times 11{,}0\text{ m}$) sobre o template de meia quadra `assets/Background_2.png` ($640 \times 366\text{ px}$).
+As matrizes foram avaliadas pelo script [`scripts/eval_homography_metrics.py`](../../backend/ai/scripts/eval_homography_metrics.py) com dimensões oficiais FIBA 3x3 ($15{,}0\text{ m} \times 11{,}0\text{ m}$) sobre o template de meia quadra `assets/Background_2.png` ($640 \times 366\text{ px}$).
 
 ### Tabela Comparativa de Erro de Reprojeção
 

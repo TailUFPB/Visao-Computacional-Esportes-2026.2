@@ -149,7 +149,7 @@ def cmd_freeze(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
     print(f"[*] {layout.manifest_json}: versão {manifest['version']}, "
           f"{len(manifest['files'])} arquivos, rótulos {manifest['labels']}")
     print(f"[*] Suba a pasta {layout.root}/ para o Drive em datasets/shooting/{args.version}/ "
-          "(ver docs/shooting_model.md).")
+          "(ver docs/modelos/arremesso.md).")
     return 0
 
 
