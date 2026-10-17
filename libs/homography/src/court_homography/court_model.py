@@ -1,20 +1,46 @@
 import json
-from typing import Dict, List, Tuple
+from pathlib import Path
+from typing import Dict, List, Tuple, Union
 
 import cv2
 import numpy as np
 
+TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
+# Nome curto -> arquivo dentro de templates/
+BUILTIN_TEMPLATES = {
+    "half": "court_3x3_half.json",  # meia quadra de 5x5 (15 x 14 m), usada nos vídeos da LPB
+    "fiba": "court_3x3_fiba.json",  # quadra oficial FIBA 3x3 (15 x 11 m)
+}
+
+
+def resolve_template(template: Union[str, Path]) -> Path:
+    """Aceita "half"/"fiba", um caminho existente ou um caminho antigo (assets/court_3x3_*.json).
+
+    Os JSONs de calibração antigos guardam "assets/court_3x3_fiba.json"; como os
+    templates agora vivem dentro da biblioteca, o nome do arquivo basta para achá-los.
+    """
+    name = str(template)
+    if name in BUILTIN_TEMPLATES:
+        return TEMPLATES_DIR / BUILTIN_TEMPLATES[name]
+    path = Path(template)
+    if path.is_file():
+        return path
+    builtin = TEMPLATES_DIR / path.name
+    if path.name in BUILTIN_TEMPLATES.values() and builtin.is_file():
+        return builtin
+    raise FileNotFoundError(f"Template de quadra não encontrado: {template}")
+
 
 class HalfCourtModel:
-    """Modelo métrico da meia quadra usada no 3x3 (assets/court_3x3_half.json).
+    """Modelo métrico da meia quadra usada no 3x3 (templates/court_3x3_half.json).
 
     Guarda keypoints, linhas e arcos em metros e converte para "pixels táticos"
     (minimapa) com uma escala fixa `px_per_m`, de forma que 1 m = px_per_m
     pixels no minimapa, nas estatísticas e nos heatmaps.
     """
 
-    def __init__(self, template_path: str = "assets/court_3x3_half.json", px_per_m: float = 20.0):
-        with open(template_path, "r", encoding="utf-8") as f:
+    def __init__(self, template_path: Union[str, Path] = "half", px_per_m: float = 20.0):
+        with open(resolve_template(template_path), "r", encoding="utf-8") as f:
             data = json.load(f)
 
         self.px_per_m = float(px_per_m)
@@ -97,3 +123,7 @@ class HalfCourtModel:
         bx, by = self.to_px(*self.basket_m)
         cv2.circle(img, (int(bx), int(by)), max(2, int(0.225 * self.px_per_m)), (0, 100, 255), 2)
         return img
+
+
+# Nome genérico para quem usa a biblioteca fora do basquete 3x3
+CourtModel = HalfCourtModel

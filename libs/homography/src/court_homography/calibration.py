@@ -17,7 +17,7 @@ from typing import Dict, List, Tuple
 import numpy as np
 from scipy.optimize import least_squares
 
-from .half_court import HalfCourtModel
+from .court_model import HalfCourtModel
 
 Pixel = Tuple[float, float]
 
@@ -173,3 +173,16 @@ def solve_homography(obs: CalibrationObservations, court: HalfCourtModel) -> Cal
 
     S = np.diag([court.px_per_m, court.px_per_m, 1.0])
     return CalibrationResult(H=S @ G, rms_m=rms, errors_m=errors)
+
+
+def load_calibration(path, px_per_m: float = 20.0) -> Tuple[CalibrationResult, HalfCourtModel]:
+    """Lê um JSON salvo pelo calibrador (pontos, linhas, arcos e "court_template") e resolve H.
+
+    Atalho para o caso comum: `result, court = load_calibration("jogo.json")`.
+    """
+    import json
+
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    court = HalfCourtModel(data.get("court_template", "half"), px_per_m=px_per_m)
+    return solve_homography(CalibrationObservations.from_json(data), court), court

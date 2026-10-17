@@ -23,8 +23,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.homography.court_calibration import CalibrationObservations, _residuals, solve_homography  # noqa: E402
-from src.homography.half_court import HalfCourtModel  # noqa: E402
+from court_homography.calibration import CalibrationObservations, _residuals, solve_homography  # noqa: E402
+from court_homography.court_model import HalfCourtModel  # noqa: E402
 
 
 def holdout_errors(calibration: dict, holdout: dict) -> dict:

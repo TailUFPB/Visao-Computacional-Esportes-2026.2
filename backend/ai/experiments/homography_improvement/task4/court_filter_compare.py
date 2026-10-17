@@ -20,7 +20,7 @@ sys.path.insert(0, str(HERE.parent))
 import game_config  # noqa: E402
 from geometry import project  # noqa: E402
 from src.core.court_filter_step import CourtFilterStep  # noqa: E402
-from src.homography.half_court import HalfCourtModel  # noqa: E402
+from court_homography.court_model import HalfCourtModel  # noqa: E402
 
 
 def compare(out):

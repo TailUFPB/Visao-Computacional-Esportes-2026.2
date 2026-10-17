@@ -4,8 +4,7 @@ import cv2
 import numpy as np
 import pytest
 
-from src.detectors.players.classes import PLAYER, REFEREE
-from src.homography.fixed_homography import (
+from court_homography import (
     compute_fixed_homography,
     court_region,
     foot_points,
@@ -13,6 +12,9 @@ from src.homography.fixed_homography import (
     points_inside_region,
     project_points,
 )
+
+# ids de classe do detector do SpotAI (só para os testes de filtro por classe)
+PLAYER, REFEREE = 3, 9
 
 # Homografia conhecida: escala 2x + translação (10, 20)
 KNOWN_H = np.array([[2.0, 0.0, 10.0], [0.0, 2.0, 20.0], [0.0, 0.0, 1.0]])

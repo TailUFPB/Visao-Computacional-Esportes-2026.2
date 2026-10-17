@@ -42,8 +42,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.homography.court_calibration import CalibrationObservations, solve_homography  # noqa: E402
-from src.homography.half_court import HalfCourtModel  # noqa: E402
+from court_homography.calibration import CalibrationObservations, solve_homography  # noqa: E402
+from court_homography.court_model import HalfCourtModel  # noqa: E402
 
 WINDOW = "Calibracao 3x3"
 MAX_DISPLAY_WIDTH = 1280

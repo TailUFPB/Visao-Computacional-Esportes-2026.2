@@ -1,9 +1,9 @@
 import json
 
+from court_homography import CalibrationObservations, HalfCourtModel, solve_homography
+
 from ..core.frame_data import FrameData
 from ..core.pipeline_step import PipelineStep
-from .court_calibration import CalibrationObservations, solve_homography
-from .half_court import HalfCourtModel
 
 
 class StaticHomographyStep(PipelineStep):

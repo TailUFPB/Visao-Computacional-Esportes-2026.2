@@ -30,8 +30,8 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(HERE.parent))
 
-from src.homography.court_calibration import CalibrationObservations, _residuals, solve_homography  # noqa: E402
-from src.homography.half_court import HalfCourtModel  # noqa: E402
+from court_homography.calibration import CalibrationObservations, _residuals, solve_homography  # noqa: E402
+from court_homography.court_model import HalfCourtModel  # noqa: E402
 
 GAMES = {
     'Paulista_E2': 'Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB',

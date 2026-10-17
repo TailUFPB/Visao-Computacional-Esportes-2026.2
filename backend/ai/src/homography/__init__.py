@@ -1,4 +1,4 @@
-from .half_court import HalfCourtModel
+from court_homography import HalfCourtModel
 from .homography_step import HomographyStep
 from .static_homography_step import StaticHomographyStep
 

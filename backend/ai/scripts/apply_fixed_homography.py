@@ -37,7 +37,7 @@ import cv2
 import numpy as np
 
 from src.detectors.players.classes import PLAYER_CLASS_IDS
-from src.homography.fixed_homography import (
+from court_homography import (
     FixedHomography,
     PointPairs,
     compute_fixed_homography,
