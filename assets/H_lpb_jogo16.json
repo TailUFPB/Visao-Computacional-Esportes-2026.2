@@ -1,0 +1,28 @@
+{
+  "H": [
+    [
+      1.004905472559598,
+      -7.653254060726088,
+      794.1328045580963
+    ],
+    [
+      1.1827720967298374,
+      0.837606094669356,
+      -952.8953519631702
+    ],
+    [
+      7.093922000692544e-05,
+      -0.014731223915942096,
+      1.0
+    ]
+  ],
+  "imagem": "videos/Jogo16_mediana.png",
+  "template": "assets/court_3x3_template.png",
+  "template_points": "assets/dst_homo_3x3.json",
+  "pixels_per_meter": 30.0,
+  "margin_px": 20.0,
+  "resolucao_origem": [
+    640,
+    360
+  ]
+}

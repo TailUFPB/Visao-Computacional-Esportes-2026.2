@@ -1,0 +1,70 @@
+{
+    "imagem_original": "C:/Users/João Vitor/Desktop/Visao-Computacional-Esportes-2026.2/Visao-Computacional-Esportes-2026.2/videos/Jogo3_FÚRIA_vs_ABPB_ref.png",
+    "imagem_target": "C:/Users/João Vitor/Desktop/Visao-Computacional-Esportes-2026.2/Visao-Computacional-Esportes-2026.2/assets/court_3x3_template.png",
+    "max_pontos_configurado": 6,
+    "fase_atual": "target",
+    "pontos_original": [
+        {
+            "id": 1,
+            "x": 638.0165289256192,
+            "y": 191.73553719008248
+        },
+        {
+            "id": 2,
+            "x": 631.4049586776854,
+            "y": 198.34710743801637
+        },
+        {
+            "id": 3,
+            "x": 592.5619834710739,
+            "y": 241.32231404958657
+        },
+        {
+            "id": 4,
+            "x": 504.95867768594997,
+            "y": 330.5785123966939
+        },
+        {
+            "id": 5,
+            "x": 234.71074380165268,
+            "y": 236.36363636363615
+        },
+        {
+            "id": 6,
+            "x": 366.94214876033027,
+            "y": 193.38842975206595
+        }
+    ],
+    "pontos_target": [
+        {
+            "id": 1,
+            "x": 21.0,
+            "y": 20.0
+        },
+        {
+            "id": 2,
+            "x": 48.0,
+            "y": 21.0
+        },
+        {
+            "id": 3,
+            "x": 172.0,
+            "y": 21.0
+        },
+        {
+            "id": 4,
+            "x": 318.0,
+            "y": 21.0
+        },
+        {
+            "id": 5,
+            "x": 318.0,
+            "y": 193.0
+        },
+        {
+            "id": 6,
+            "x": 173.0,
+            "y": 195.0
+        }
+    ]
+}

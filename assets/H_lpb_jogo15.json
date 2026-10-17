@@ -1,0 +1,28 @@
+{
+  "H": [
+    [
+      0.9728541702277823,
+      -7.4434095026815426,
+      776.5826130564047
+    ],
+    [
+      1.1500668235658227,
+      0.8230745273995782,
+      -928.4762012419868
+    ],
+    [
+      4.561456508264085e-05,
+      -0.01438312296077916,
+      1.0
+    ]
+  ],
+  "imagem": "videos/Jogo15_mediana.png",
+  "template": "assets/court_3x3_template.png",
+  "template_points": "assets/dst_homo_3x3.json",
+  "pixels_per_meter": 30.0,
+  "margin_px": 20.0,
+  "resolucao_origem": [
+    640,
+    360
+  ]
+}

@@ -1,27 +1,46 @@
+"""Mostra os pontos de um JSON sobre uma imagem, atualizando em tempo real
+quando o JSON muda. Serve tanto para o template quanto para o frame do vídeo.
+
+Formatos aceitos:
+  - {"dst_homo": [{"id", "x", "y"}, ...]}            (template)
+  - {"pontos_original": [...], "pontos_target": [...]}  (prepare_homography_points.py)
+
+Exemplos:
+    python scripts/show_homography_points.py --image assets/court_3x3_template.png --points assets/dst_homo_3x3.json
+    python scripts/show_homography_points.py --image videos/IMG_0106_frame_5s.png --points assets/pontos_3x3_drive.json --field pontos_original
+"""
+
+import argparse
 import json
 import os
+
 import cv2
+import numpy as np
 
-
-import sys
-
-HOMOGRAPHY_JSON = "dst_homo_3x3_outdoor.json"
 REFRESH_INTERVAL_MS = 50
 MARGIN_PX = 40
 
-def load_points(path: str):
+
+def read_image(path: str):
+    """cv2.imread falha com caminhos com acento no Windows; lê via NumPy."""
+    data = np.fromfile(path, dtype=np.uint8)
+    return cv2.imdecode(data, cv2.IMREAD_COLOR)
+
+
+def load_points(path: str, field: str):
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
+
+    if field == "auto":
+        field = "dst_homo" if "dst_homo" in data else "pontos_original"
+
     pts = {}
-    raw_points = data.get("dst_homo") or data.get("pontos_target") or []
-    for p in raw_points:
+    for index, p in enumerate(data.get(field, []), start=1):
         try:
-            pid = int(p["id"])
-            x = float(p["x"]) 
-            y = float(p["y"]) 
-        except Exception:
+            pid = int(p.get("id", index))
+            pts[pid] = (float(p["x"]), float(p["y"]))
+        except (KeyError, TypeError, ValueError):
             continue
-        pts[pid] = (x, y)
     return pts
 
 
@@ -33,8 +52,8 @@ def draw_points(img, points, circle_color=(0, 255, 0), text_color=(0, 0, 255), o
         cv2.putText(img, str(pid), (cx + 8, cy + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.6, text_color, 2, cv2.LINE_AA)
 
 
-def show_image_with_points(image_path: str, points_path: str, window_name: str):
-    img = cv2.imread(image_path)
+def show_image_with_points(image_path: str, points_path: str, field: str, window_name: str):
+    img = read_image(image_path)
     if img is None:
         raise FileNotFoundError(f"Imagem não encontrada: {image_path}")
 
@@ -49,16 +68,10 @@ def show_image_with_points(image_path: str, points_path: str, window_name: str):
 
         if mtime != last_mtime:
             last_mtime = mtime
-            points = load_points(points_path) if mtime is not None else {}
-            h, w = img.shape[:2]
+            points = load_points(points_path, field) if mtime is not None else {}
             img_copy = cv2.copyMakeBorder(
-                img,
-                MARGIN_PX,
-                MARGIN_PX,
-                MARGIN_PX,
-                MARGIN_PX,
-                cv2.BORDER_CONSTANT,
-                value=(0, 0, 0),
+                img, MARGIN_PX, MARGIN_PX, MARGIN_PX, MARGIN_PX,
+                cv2.BORDER_CONSTANT, value=(0, 0, 0),
             )
             draw_points(img_copy, points, offset=(MARGIN_PX, MARGIN_PX))
             cv2.imshow(window_name, img_copy)
@@ -70,20 +83,16 @@ def show_image_with_points(image_path: str, points_path: str, window_name: str):
 
 def main():
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    image_path = os.path.join(root, "assets", "Background_2.png")
-    
-    if len(sys.argv) > 1:
-        arg_path = sys.argv[1]
-        if os.path.exists(arg_path):
-            points_path = os.path.abspath(arg_path)
-        else:
-            points_path = os.path.join(root, "assets", arg_path)
-    else:
-        points_path = os.path.join(root, "assets", HOMOGRAPHY_JSON)
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--image", default=os.path.join(root, "assets", "court_3x3_template.png"))
+    p.add_argument("--points", default=os.path.join(root, "assets", "dst_homo_3x3.json"))
+    p.add_argument("--field", default="auto",
+                   choices=["auto", "dst_homo", "pontos_original", "pontos_target"],
+                   help="Qual lista de pontos do JSON desenhar")
+    args = p.parse_args()
 
-    print(f"Carregando pontos de: {points_path}")
     print("Mostrando a janela — atualizando em tempo real. Pressione qualquer tecla para fechar...")
-    show_image_with_points(image_path, points_path, os.path.basename(points_path))
+    show_image_with_points(args.image, args.points, args.field, os.path.basename(args.points))
     cv2.destroyAllWindows()
 
 

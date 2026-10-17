@@ -1,0 +1,106 @@
+{
+    "imagem_original": "videos/Jogo11_mediana.png",
+    "imagem_target": "assets/court_3x3_template.png",
+    "max_pontos_configurado": 10,
+    "fase_atual": "target",
+    "pontos_original": [
+        {
+            "id": 1,
+            "x": 588.0600000000001,
+            "y": 235.95000000000002,
+            "name": "key_baseline_left"
+        },
+        {
+            "id": 2,
+            "x": 502.15000000000003,
+            "y": 325.49,
+            "name": "key_baseline_right"
+        },
+        {
+            "id": 3,
+            "x": 367.84000000000003,
+            "y": 194.81000000000003,
+            "name": "free_throw_left"
+        },
+        {
+            "id": 4,
+            "x": 234.74000000000004,
+            "y": 237.16000000000003,
+            "name": "free_throw_right"
+        },
+        {
+            "id": 5,
+            "x": 313.39000000000004,
+            "y": 212.96000000000004,
+            "name": "free_throw_center"
+        },
+        {
+            "id": 6,
+            "x": 250.47000000000003,
+            "y": 194.81000000000003,
+            "name": "three_point_arc_top"
+        },
+        {
+            "id": 7,
+            "x": 629.2,
+            "y": 198.44000000000003,
+            "name": "three_point_baseline_left"
+        },
+        {
+            "id": 10,
+            "x": 524.4140000000001,
+            "y": 182.34700000000004,
+            "name": "three_point_arc_join_left"
+        }
+    ],
+    "pontos_target": [
+        {
+            "id": 1,
+            "x": 171.5,
+            "y": 20.0,
+            "name": "key_baseline_left"
+        },
+        {
+            "id": 2,
+            "x": 318.5,
+            "y": 20.0,
+            "name": "key_baseline_right"
+        },
+        {
+            "id": 3,
+            "x": 171.5,
+            "y": 194.0,
+            "name": "free_throw_left"
+        },
+        {
+            "id": 4,
+            "x": 318.5,
+            "y": 194.0,
+            "name": "free_throw_right"
+        },
+        {
+            "id": 5,
+            "x": 245.0,
+            "y": 194.0,
+            "name": "free_throw_center"
+        },
+        {
+            "id": 6,
+            "x": 245.0,
+            "y": 269.75,
+            "name": "three_point_arc_top"
+        },
+        {
+            "id": 7,
+            "x": 47.0,
+            "y": 20.0,
+            "name": "three_point_baseline_left"
+        },
+        {
+            "id": 10,
+            "x": 47.0,
+            "y": 109.7,
+            "name": "three_point_arc_join_left"
+        }
+    ]
+}

@@ -1,0 +1,28 @@
+{
+  "H": [
+    [
+      1.0351484757107086,
+      -7.846591374703005,
+      808.7857715551002
+    ],
+    [
+      1.2238102878607984,
+      0.8944338907114874,
+      -992.700631048881
+    ],
+    [
+      5.688400856227242e-05,
+      -0.015048381908780838,
+      1.0
+    ]
+  ],
+  "imagem": "videos/Jogo12_mediana.png",
+  "template": "assets/court_3x3_template.png",
+  "template_points": "assets/dst_homo_3x3.json",
+  "pixels_per_meter": 30.0,
+  "margin_px": 20.0,
+  "resolucao_origem": [
+    640,
+    360
+  ]
+}
