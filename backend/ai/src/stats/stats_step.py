@@ -11,6 +11,7 @@ from rich.table import Table
 from ..core.console import console
 from ..core.frame_data import FrameData
 from ..core.pipeline_step import PipelineStep
+from ..export import build_results, write_results
 from .player_heatmap_stats import PlayerHeatmapTracker
 
 class StatsStep(PipelineStep):
@@ -23,6 +24,7 @@ class StatsStep(PipelineStep):
         table_min_seconds: float = 3.0,
         pixels_per_meter: float = None,
         court_image: np.ndarray = None,
+        results_meta: dict = None,
     ):
         """
         Inicializa o step de estatísticas do jogador.
@@ -34,6 +36,8 @@ class StatsStep(PipelineStep):
             pixels_per_meter (float): Escala conhecida do template (ex.: HalfCourtModel.px_per_m).
                 Quando informada, substitui a estimativa via court_length_meters.
             court_image (np.ndarray): Fundo do shotmap. Se None, usa a quadra 5x5 procedural (300x161).
+            results_meta (dict): Metadados do jogo ("title", "court_template"...). Quando informado,
+                grava também results.json (contrato da API, ver docs/contrato-resultados.md).
         """
         self.tracker = tracker
         self.court_length_meters = court_length_meters
@@ -48,6 +52,7 @@ class StatsStep(PipelineStep):
         # True quando quem chamou lista os arquivos (ex.: main_3x3.py); senão o finish() lista
         self.defer_file_listing = False
         self.court_image = court_image
+        self.results_meta = results_meta
         self.scale_calibrated = False
 
     def process(self, data: FrameData) -> FrameData:
@@ -222,6 +227,9 @@ class StatsStep(PipelineStep):
         except Exception as e:
             console.print(f"[red]✘[/] Não foi possível salvar o CSV: {e}")
 
+        if self.results_meta:
+            self._save_results_json(df, base_path / "results.json")
+
         try:
             path_whole = base_path / "heatmap_whole.png"
             if self._save_heatmap(self.tracker.get_player_heatmap(blur_sigma=2.0), path_whole):
@@ -277,3 +285,25 @@ class StatsStep(PipelineStep):
         if not self.defer_file_listing:
             for label, path in self.saved_files:
                 console.print(f"   [dim]{label}:[/] {path}")
+
+    def _save_results_json(self, df: pd.DataFrame, path: pathlib.Path) -> None:
+        """results.json: o que `scripts/publish_results.py` envia para a API do site."""
+        tracker = self.tracker
+        try:
+            px_per_m = 1.0 / tracker._world_to_metres
+            results = build_results(
+                stats=df,
+                player_positions=tracker.player_positions,
+                player_teams=tracker.player_teams,
+                shots=tracker.recorded_shots,
+                team_names=self.team_names,
+                px_per_m=px_per_m,
+                court_width_m=tracker.court_width / px_per_m,
+                court_length_m=tracker.court_length / px_per_m,
+                game=self.results_meta,
+                fps=tracker.fps,
+            )
+            write_results(results, path)
+            self.saved_files.append(("Resultados para o site (results.json)", path))
+        except Exception as e:
+            console.print(f"[yellow]![/] Não foi possível gerar o results.json: {e}")

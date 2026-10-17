@@ -253,6 +253,10 @@ def main():
         min_track_seconds=1.0,
         pixels_per_meter=court.px_per_m,
         court_image=court_image,
+        results_meta={
+            "title": Path(args.video).stem,
+            "court_template": "half" if "half" in Path(args.court).stem else "fiba",
+        },
     )
     stats_step.defer_file_listing = True  # a lista de arquivos sai no resumo final, abaixo
 
