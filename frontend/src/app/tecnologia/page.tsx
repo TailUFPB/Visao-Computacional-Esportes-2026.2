@@ -50,13 +50,13 @@ export default function TechnologyPage() {
         e fica no ar de graça.
       </p>
 
-      <ol className="mt-10 grid gap-4 md:grid-cols-4" aria-label="Caminho de um vídeo até o site">
+      <ol className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4" aria-label="Caminho de um vídeo até o site">
         {LAYERS.map((l, i) => (
-          <li key={l.name} className="panel relative p-5">
-            <p className="font-display text-4xl text-cyan">{l.name}</p>
+          <li key={l.name} className="panel relative p-4 sm:p-5">
+            <p className="font-display text-3xl text-cyan sm:text-4xl">{l.name}</p>
             <p className="text-sm text-chalk/80">{l.where}</p>
             <p className="mt-3 text-sm leading-relaxed text-mute">{l.text}</p>
-            <code className="mt-4 block text-xs text-cyan/80">{l.path}</code>
+            <code className="mt-4 block break-all text-xs text-cyan/80">{l.path}</code>
             {i < LAYERS.length - 1 ? (
               <span aria-hidden className="absolute top-1/2 -right-3 hidden text-cyan md:block">
                 ➜
@@ -66,7 +66,7 @@ export default function TechnologyPage() {
         ))}
       </ol>
 
-      <section className="mt-20 grid items-center gap-10 lg:grid-cols-2">
+      <section className="mt-16 grid grid-cols-1 items-center gap-10 sm:mt-20 lg:grid-cols-2">
         <div>
           <h2 className="brush-title text-3xl sm:text-5xl">Homografia</h2>
           <p className="mt-4 leading-relaxed text-chalk/90">
@@ -86,10 +86,18 @@ export default function TechnologyPage() {
         <HomographyFigure />
       </section>
 
-      <section className="mt-20">
+      <section className="mt-16 sm:mt-20">
         <h2 className="brush-title text-3xl sm:text-5xl">Principais decisões</h2>
-        <div className="mt-8 overflow-x-auto rounded-xl border border-line">
-          <table className="w-full min-w-[560px] text-left">
+        <dl className="panel mt-8 divide-y divide-line/50 md:hidden">
+          {DECISIONS.map(([d, why]) => (
+            <div key={d} className="p-4">
+              <dt className="font-semibold">{d}</dt>
+              <dd className="mt-1 text-sm leading-relaxed text-mute">{why}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-8 hidden overflow-x-auto rounded-xl border border-line md:block">
+          <table className="w-full text-left">
             <thead className="bg-court/10 text-cyan">
               <tr>
                 <th scope="col" className="px-4 py-3">Decisão</th>
@@ -116,11 +124,11 @@ function HomographyFigure() {
   const camera = "40,190 300,190 250,70 95,70";
   return (
     <figure className="panel p-5">
-      <svg viewBox="0 0 560 230" className="w-full" role="img" aria-label="A quadra vista pela câmera em perspectiva é transformada na quadra vista de cima">
+      <svg viewBox="0 0 560 235" className="w-full" role="img" aria-label="A quadra vista pela câmera em perspectiva é transformada na quadra vista de cima">
         <polygon points={camera} fill="#0b1530" stroke="#eef3ff" strokeWidth={2} />
         <polygon points="122,190 218,190 205,130 135,130" fill="none" stroke="#eef3ff" strokeOpacity={0.7} strokeWidth={1.5} />
         <circle cx={150} cy={160} r={6} fill="#1ec8ff" />
-        <text x={170} y={215} fill="#9aa6bd" fontSize={13} textAnchor="middle">imagem da câmera</text>
+        <text x={170} y={220} fill="#9aa6bd" fontSize={17} textAnchor="middle">imagem da câmera</text>
         <text x={360} y={125} fill="#1ec8ff" fontSize={22} textAnchor="middle" fontFamily="var(--font-display)">H</text>
         <path d="M325 135 H395" stroke="#1ec8ff" strokeWidth={2} markerEnd="url(#arrow)" />
         <defs>
@@ -131,7 +139,7 @@ function HomographyFigure() {
         <rect x={420} y={40} width={120} height={150} fill="#0b1530" stroke="#eef3ff" strokeWidth={2} />
         <rect x={459} y={128} width={42} height={62} fill="none" stroke="#eef3ff" strokeOpacity={0.7} strokeWidth={1.5} />
         <circle cx={468} cy={160} r={6} fill="#1ec8ff" />
-        <text x={480} y={215} fill="#9aa6bd" fontSize={13} textAnchor="middle">quadra em metros</text>
+        <text x={480} y={220} fill="#9aa6bd" fontSize={17} textAnchor="middle">quadra em metros</text>
       </svg>
       <figcaption className="mt-2 text-sm text-mute">
         O mesmo jogador (ponto ciano) antes e depois da homografia.

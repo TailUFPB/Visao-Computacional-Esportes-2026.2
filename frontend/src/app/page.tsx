@@ -28,52 +28,59 @@ const METRICS = [
 export default function Home() {
   return (
     <>
-      <section className="mx-auto grid max-w-6xl items-center gap-10 [&>*]:min-w-0 px-4 pt-10 pb-20 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
+      <section className="mx-auto grid max-w-6xl items-center gap-10 [&>*]:min-w-0 px-4 pt-8 pb-12 sm:px-6 sm:pt-10 sm:pb-20 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
         <div>
           <p className="spaced text-xs text-mute sm:text-sm">VISÃO COMPUTACIONAL E ESPORTES</p>
           <h1 className="mt-5 font-display text-[clamp(4.5rem,22vw,11rem)] leading-[0.82] text-chalk [text-shadow:0_0_60px_rgba(30,200,255,0.35)]">
             SpotAI
           </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-chalk/90">
+          <p className="mt-6 max-w-xl text-base leading-relaxed text-chalk/90 sm:text-lg">
             Scouting automático para a Liga Paraibana de Basquete 3x3. A visão computacional assiste ao vídeo da
             partida e entrega as estatísticas de cada jogador, sem anotação manual jogo a jogo.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-8 grid gap-3 sm:flex sm:flex-wrap">
             <Link
               href="/jogos"
-              className="rounded-lg bg-gradient-to-r from-court to-cyan px-5 py-3 font-semibold text-abyss transition-opacity hover:opacity-90"
+              className="rounded-lg bg-gradient-to-r from-court to-cyan px-5 py-3 text-center font-semibold text-abyss transition-opacity hover:opacity-90"
             >
               Ver jogos analisados
             </Link>
-            <Link href="/tecnologia" className="rounded-lg border border-line px-5 py-3 text-chalk hover:border-cyan/70">
+            <Link href="/tecnologia" className="rounded-lg border border-line px-5 py-3 text-center text-chalk hover:border-cyan/70">
               Entender a tecnologia
             </Link>
           </div>
         </div>
-        <HeroCourt />
+        <div className="mx-auto w-full max-w-sm lg:max-w-none">
+          <HeroCourt />
+        </div>
       </section>
 
-      <section id="como-funciona" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <section id="como-funciona" className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
         <h2 className="brush-title text-4xl sm:text-6xl">Como funciona</h2>
-        <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* No celular vira lista compacta (número ao lado do texto); a partir de sm, os cards do slide. */}
+        <ol className="mt-8 grid gap-5 sm:mt-10 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           {STEPS.map(([title, text], i) => (
-            <li key={title} className="panel p-5">
-              <span className="font-display text-4xl text-cyan">{String(i + 1).padStart(2, "0")}</span>
-              <h3 className="mt-1 font-semibold">{title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-mute">{text}</p>
+            <li key={title} className="flex gap-4 sm:block sm:rounded-[0.875rem] sm:border sm:border-line sm:bg-panel sm:p-5">
+              <span className="w-10 shrink-0 font-display text-3xl leading-none text-cyan sm:w-auto sm:text-4xl">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <div>
+                <h3 className="font-semibold sm:mt-1">{title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-mute sm:mt-2">{text}</p>
+              </div>
             </li>
           ))}
         </ol>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
         <h2 className="brush-title text-4xl sm:text-6xl">Métricas e saídas</h2>
         <p className="spaced mt-4 text-xs font-semibold text-cyan">POR JOGADOR E POR TIME</p>
-        <dl className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 lg:grid-cols-4">
           {METRICS.map(([name, unit]) => (
-            <div key={name} className="panel p-6">
-              <dt className="font-display text-5xl leading-none">{name}</dt>
-              <dd className="mt-2 text-mute">{unit}</dd>
+            <div key={name} className="panel p-4 sm:p-6">
+              <dt className="font-display text-3xl leading-none sm:text-5xl">{name}</dt>
+              <dd className="mt-2 text-sm text-mute sm:text-base">{unit}</dd>
             </div>
           ))}
         </dl>
@@ -82,7 +89,7 @@ export default function Home() {
         </p>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h2 className="brush-title text-4xl sm:text-6xl">Últimos jogos</h2>
           <Link href="/jogos" className="text-cyan hover:underline">

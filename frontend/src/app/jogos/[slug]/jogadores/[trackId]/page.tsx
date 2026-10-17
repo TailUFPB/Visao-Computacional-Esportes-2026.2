@@ -44,25 +44,25 @@ async function PlayerView({ params }: { params: Promise<{ slug: string; trackId:
       <Link href={`/jogos/${slug}`} className="text-sm text-mute hover:text-chalk">
         Voltar para {game.title}
       </Link>
-      <h1 className="mt-6 text-4xl font-semibold">{playerName(player)}</h1>
+      <h1 className="mt-6 text-3xl font-semibold sm:text-4xl">{playerName(player)}</h1>
       <p className="mt-2 flex items-center gap-2 text-mute">
         <span className="h-2.5 w-2.5 rounded-full" style={{ background: player.team?.color ?? "var(--mute)" }} />
         {player.team?.name ?? "Sem time atribuído"} · ID {player.track_id} no rastreamento
       </p>
 
-      <dl className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3">
+      <dl className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
         {stats.map(([label, value, unit]) => (
-          <div key={label} className="panel p-5">
+          <div key={label} className="panel p-4 sm:p-5">
             <dt className="text-sm text-mute">{label}</dt>
-            <dd className="mt-1 flex items-baseline gap-2">
-              <span className="font-display text-5xl leading-none text-cyan">{value}</span>
+            <dd className="mt-1 flex flex-wrap items-baseline gap-x-2">
+              <span className="font-display text-4xl leading-none whitespace-nowrap text-cyan sm:text-5xl">{value}</span>
               <span className="text-sm text-mute">{unit}</span>
             </dd>
           </div>
         ))}
       </dl>
 
-      <div className="mt-10 grid gap-8 md:grid-cols-2">
+      <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-2">
         <figure>
           <figcaption className="mb-3 font-semibold">Onde passou mais tempo</figcaption>
           <div className="panel p-3">
