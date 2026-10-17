@@ -36,6 +36,9 @@ outputs/
 # Grafo do graphify (gerado localmente com `graphify update .`)
 graphify-out/
 
+# Configuração pessoal do Claude Code (hooks, skills); cada um mantém a sua
+.claude/
+
 # OS
 .DS_Store
 
