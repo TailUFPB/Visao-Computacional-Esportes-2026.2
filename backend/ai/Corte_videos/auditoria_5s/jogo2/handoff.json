@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "task_id": "T001",
+  "parent_task_id": "LPB-5S",
+  "spec_version": "v2",
+  "attempt": 3,
+  "worker_outcome": "READY_FOR_REVIEW",
+  "requested_state": "REVIEW",
+  "worktree": "~/programacao/tail/lpb-5s-worktrees/audit-12",
+  "branch": "feature/prep-video/audit-5s-12",
+  "expected_initial_state": {
+    "base_revision": "a61720afae90cef23adc124408cdd94e3665b758",
+    "working_tree": "clean",
+    "verified": true
+  },
+  "assignment_envelope": {
+    "path": "~/programacao/tail/visao-computacional-3x3/.agents/workflow/assignments/ASSIGN-T001-1.json",
+    "pre_dispatch_state": "READY",
+    "runtime_state_ref": "~/programacao/tail/visao-computacional-3x3/.agents/workflow/state.json#/tasks/T001/state",
+    "runtime_state_observed": "RUNNING",
+    "descriptor_ref": "~/programacao/tail/visao-computacional-3x3/.agents/workflow/contracts/T001.json",
+    "descriptor_state_observed": "DRAFT"
+  },
+  "sdd_hashes_verified": {
+    "constitution": "872324b655401d76db0bf79f35124f8c9c1e9d352c12314e1e08ca806dcaab37",
+    "spec": "7b36b369165366f0b80a874a74d1bb11beb0ac909e39797c4e9ff95e1b84aade",
+    "plan": "bdfc12271d0b7dc7970caa290707efdae8af88a7bf79814ff7a9cfb7e11841c5",
+    "task": "eedf4e6ec5315b6320f2b9ea0fc2842064ca26ec5ae4a4231863686c5cf6518c"
+  },
+  "starting_revision": "a61720afae90cef23adc124408cdd94e3665b758",
+  "artifact_consistency": "verified",
+  "deadline_or_termination_condition": "two-game audit handoff",
+  "timeout": "PT90M",
+  "commit_policy": "one_new_corrective_commit_text_only",
+  "skills": [
+    {
+      "name": "task-worker",
+      "origin": "global",
+      "version": null,
+      "sha256": "74513f91fee3db4a6cf8c0ccbc91d676470932f4be8c298720099b2ab9de15bf"
+    }
+  ],
+  "changed_files": [
+    "Corte_videos/auditoria_5s/jogo1/cuts.csv",
+    "Corte_videos/auditoria_5s/jogo1/audit.json",
+    "Corte_videos/auditoria_5s/jogo1/coverage.json",
+    "Corte_videos/auditoria_5s/jogo1/observations.md",
+    "Corte_videos/auditoria_5s/jogo2/cuts.csv",
+    "Corte_videos/auditoria_5s/jogo2/audit.json",
+    "Corte_videos/auditoria_5s/jogo2/coverage.json",
+    "Corte_videos/auditoria_5s/jogo2/observations.md",
+    "Corte_videos/auditoria_5s/jogo2/handoff.json"
+  ],
+  "generated_files": [
+    "~/programacao/tail/lpb-5s-worktrees/audit-12/Corte_videos/partidas_limpas/audit-scratch/jogo1",
+    "~/programacao/tail/lpb-5s-worktrees/audit-12/Corte_videos/partidas_limpas/audit-scratch/jogo2",
+    "~/programacao/tail/lpb-5s-worktrees/audit-12/Corte_videos/partidas_limpas/audit-scratch/limits"
+  ],
+  "out_of_scope_changes": [
+    "Auxiliary evidence was generated at ~/programacao/tail/lpb-5s-worktrees/audit-12/Corte_videos/partidas_limpas/audit-scratch/limits outside the two contracted scratch subdirectories; it is not tracked, not product output, and was used only for full-resolution scoreboard checks."
+  ],
+  "acceptance_evidence": [
+    {
+      "criterion": "Cobertura temporal sistemática 1 fps dos dois jogos",
+      "evidence": "J1 coverage.json lista 35 pranchas; J2 coverage.json lista 36 pranchas, ambas em Corte_videos/auditoria_5s/."
+    },
+    {
+      "criterion": "Cortes somente em bola morta por mais de cinco segundos",
+      "evidence": "J1 audit.json: 3 cortes/82 s; J2 audit.json: 7 cortes/126 s, com motivo, limites, placar e pranchas citadas."
+    },
+    {
+      "criterion": "Refinamento solicitado na revisão T001-review-2",
+      "evidence": "J2 coverage.json registra pranchas 5 fps full_5fps boards149–150, 160–162 e 172–176. Como não confirmam bola morta e retomada segura, os três candidatos foram excluídos."
+    }
+  ],
+  "verification": [
+    {
+      "command": "git diff --check",
+      "result": "passed",
+      "output_ref": null
+    },
+    {
+      "command": "python CSV/audit validation (schema, >5 s, duration, no overlap, totals)",
+      "result": "passed",
+      "output_ref": null
+    },
+    {
+      "command": "manual result.schema.json field/type check (jsonschema module unavailable)",
+      "result": "passed",
+      "output_ref": "Corte_videos/partidas_limpas/audit-scratch/"
+    },
+    {
+      "command": "5 fps sequential contact sheets for three rework candidates",
+      "result": "passed",
+      "output_ref": "Corte_videos/partidas_limpas/audit-scratch/jogo2/full_5fps/boards/"
+    }
+  ],
+  "convergence_evidence": [
+    "Rework addresses every review finding: observed J2 coverage corrected, J1 injury boundary extended, and machine-result fields normalized."
+  ],
+  "failure_type": "none",
+  "commit": null,
+  "affected_descendants": [
+    "T004",
+    "T007",
+    "T008",
+    "T009"
+  ],
+  "risks_or_blocks": [
+    "Jogo 2 loses court framing for long portions after 00:08:15; no unsupported cuts were recorded for those portions.",
+    "Independent review is required before rendering."
+  ],
+  "commit_note": "Final corrective commit hash is supplied to coordinator in the structured return because a commit cannot contain its own hash."
+}

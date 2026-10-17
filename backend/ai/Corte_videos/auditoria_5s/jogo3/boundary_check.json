@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "task_id": "T011",
+  "attempt": 1,
+  "jogo": 3,
+  "source_path": "~/programacao/tail/visao-computacional-3x3/Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo3_BOTAFOGO_vs_BOTAFOGO_B.mp4",
+  "source_sha256": "bdb0e445abb967fda1a7d98886ac6e93f32323fca45615972fa6398a9f711166",
+  "duration_seconds": 926.019002,
+  "metodo": "Frames extraidos da fonte em 1280x720 (resolucao integral, sem crop) a 10 fps em [inicio-3, inicio+2] e [fim-2, fim+3]; 1 fps em todo o trecho removido, com prancha geral e tira ampliada do placar. Todas as pranchas abertas e inspecionadas visualmente.",
+  "criterio_veredito": "Confirmar, encurtar, dividir ou remover. Nunca criar corte novo nem alargar limites. Em duvida, preservar.",
+  "cuts": [
+    {
+      "id": "J3-C01",
+      "veredito": "confirmado",
+      "inicio_antigo": "00:00:42",
+      "fim_antigo": "00:01:56",
+      "inicio_novo": "00:00:42",
+      "fim_novo": "00:01:56",
+      "duracao_segundos": 74,
+      "placar_inicio": "Botafogo 0; Botafogo B 1",
+      "placar_fim": "Botafogo 0; Botafogo B 1",
+      "placar_dentro": [
+        {"intervalo": "00:00:42 a 00:01:55", "placar": "Botafogo 0; Botafogo B 1", "observacao": "leitura a 1 fps de todos os 74 instantes; nenhuma alteracao de placar"}
+      ],
+      "mudanca_de_placar_dentro": false,
+      "cobranca_ou_reposicao_dentro": false,
+      "bola_viva_dentro": false,
+      "ultimo_instante_com_bola_viva_antes": "anterior a 00:00:39; nenhuma bola em quadra na janela varrida",
+      "primeiro_instante_de_acao_apos": "posterior a 00:01:58.9; quadra ainda parada ao fim da janela varrida",
+      "evidencia": [
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C01/SHEET_INI_01.jpg", "intervalo": "00:00:39.0-00:00:40.1", "observacao": "placar 0-1; atletas dispersos caminhando, nenhuma bola em quadra, nenhuma disputa"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C01/SHEET_INI_03.jpg", "intervalo": "00:00:41.4-00:00:42.5", "observacao": "cruzamento do limite inicial (42 s) sem qualquer posse viva; cena identica antes e depois"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C01/SHEET_INI_05.jpg", "intervalo": "00:00:43.8-00:00:43.9", "observacao": "quadra segue parada apos o inicio do corte"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C01/SHEET_FIM_02.jpg", "intervalo": "00:01:55.2-00:01:56.3", "observacao": "cruzamento do limite final (116 s); os dois times ja posicionados mas imoveis, sem bola em quadra"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C01/SHEET_FIM_04.jpg", "intervalo": "00:01:57.6-00:01:58.7", "observacao": "retomada ainda nao ocorreu quase 3 s apos o fim do corte; nenhuma acao viva foi removida"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C01/PLACAR_01.jpg", "intervalo": "00:00:42-00:01:17", "observacao": "placar 0-1 em todos os instantes a 1 fps"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C01/PLACAR_02.jpg", "intervalo": "00:01:18-00:01:53", "observacao": "placar 0-1 em todos os instantes a 1 fps"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C01/PLACAR_03.jpg", "intervalo": "00:01:54-00:01:55", "observacao": "placar 0-1 ate o ultimo instante removido"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C01/SHEET_DENTRO_02.jpg", "intervalo": "00:01:18-00:01:53", "observacao": "troca de equipes e reposicionamento; nenhum drible, arremesso, reposicao efetiva ou cobranca"}
+      ],
+      "motivo": "Paralisacao prolongada com bola morta em toda a extensao. Nenhuma bola viva, cobranca, reposicao efetiva ou mudanca de placar dentro do trecho removido; os dois limites cruzam cena estatica. Limites mantidos."
+    },
+    {
+      "id": "J3-C02",
+      "veredito": "confirmado",
+      "inicio_antigo": "00:09:20",
+      "fim_antigo": "00:10:12",
+      "inicio_novo": "00:09:20",
+      "fim_novo": "00:10:12",
+      "duracao_segundos": 52,
+      "placar_inicio": "Botafogo 12; Botafogo B 11",
+      "placar_fim": "Botafogo 12; Botafogo B 11",
+      "placar_dentro": [
+        {"intervalo": "00:09:20 a 00:10:11", "placar": "Botafogo 12; Botafogo B 11", "observacao": "leitura a 1 fps de todos os 52 instantes; nenhuma alteracao de placar"}
+      ],
+      "mudanca_de_placar_dentro": false,
+      "cobranca_ou_reposicao_dentro": false,
+      "bola_viva_dentro": false,
+      "ultimo_instante_com_bola_viva_antes": "anterior a 00:09:17; a bola ja aparece imovel no piso, fora de posse, em 00:09:17.0",
+      "primeiro_instante_de_acao_apos": "00:10:12.0, quando a arbitragem ainda segura a bola; entrega ao cobrador e lance livre ocorrem depois, ja preservados",
+      "evidencia": [
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C02/SHEET_INI_01.jpg", "intervalo": "00:09:17.0-00:09:18.1", "observacao": "bola parada no piso no canto inferior direito, sem jogador proximo; placar 12-11; bola ja morta 3 s antes do inicio do corte"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C02/SHEET_INI_03.jpg", "intervalo": "00:09:19.4-00:09:20.5", "observacao": "cruzamento do limite inicial (560 s); pessoa de preto recolhe a bola fora de quadra, atletas caminham sem disputa"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C02/SHEET_FIM_02.jpg", "intervalo": "00:10:12.0-00:10:13.1", "observacao": "primeiro frame preservado (612.0 s) mostra a arbitragem ainda com a bola em maos; a entrega comeca depois do fim do corte"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C02/fim/f_0021.jpg", "intervalo": "00:10:12.0", "observacao": "frame integral 1280x720: arbitragem controla a bola, cobrador ainda nao a recebeu"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C02/SHEET_FIM_04.jpg", "intervalo": "00:10:13.6-00:10:14.7", "observacao": "cobrador ja com a bola em maos preparando o lance livre; toda a cobranca esta preservada fora do corte"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C02/PLACAR_01.jpg", "intervalo": "00:09:20-00:09:55", "observacao": "placar 12-11 em todos os instantes a 1 fps"},
+        {"prancha": "~/programacao/tail/lpb-5s-worktrees/bounds-34/Corte_videos/partidas_limpas/bounds-scratch/jogo3/J3-C02/PLACAR_02.jpg", "intervalo": "00:09:56-00:10:11", "observacao": "placar 12-11 ate o ultimo instante removido; o ponto do lance livre (13-11) so aparece depois, fora do corte"}
+      ],
+      "motivo": "Bola morta em toda a extensao, com a bola recolhida antes do inicio do corte e a cobranca de lance livre integralmente preservada apos 00:10:12. Nenhum ponto ou acao viva dentro do trecho removido. Limites mantidos."
+    }
+  ],
+  "total_cuts": 2,
+  "cuts_confirmados": 2,
+  "cuts_ajustados": 0,
+  "cuts_removidos": 0,
+  "cuts_csv_alterado": false,
+  "audit_json_alterado": false,
+  "render_novo_necessario": false
+}

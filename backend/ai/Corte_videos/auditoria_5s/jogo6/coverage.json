@@ -1,0 +1,12 @@
+{
+  "source": "Jogo6_GUARANI_vs_BOTAFOGO.mp4",
+  "duration_seconds": 936.020998,
+  "method": "Pranchas consecutivas de 25 frames a 1 fps; cada prancha foi aberta e inspecionada visualmente. Candidato confirmado refinado a 5 fps.",
+  "boards_viewed": ["board_000.jpg","board_001.jpg","board_002.jpg","board_003.jpg","board_004.jpg","board_005.jpg","board_006.jpg","board_007.jpg","board_008.jpg","board_009.jpg","board_010.jpg","board_011.jpg","board_012.jpg","board_013.jpg","board_014.jpg","board_015.jpg","board_016.jpg","board_017.jpg","board_018.jpg","board_019.jpg","board_020.jpg","board_021.jpg","board_022.jpg","board_023.jpg","board_024.jpg","board_025.jpg","board_026.jpg","board_027.jpg","board_028.jpg","board_029.jpg","board_030.jpg","board_031.jpg","board_032.jpg","board_033.jpg","board_034.jpg","board_035.jpg","board_036.jpg","board_037.jpg"],
+  "coverage_seconds": [[0,936.020998]],
+  "refined_regions": [
+    {"range_seconds":[215,280],"fps":5,"files":"refine_5fps/t215.jpg through t275.jpg"},
+    {"range_seconds":[195,300],"fps":1,"files":"~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/partidas_limpas/audit-scratch/jogo6/boundaries_fullres/t195.jpg through t300.jpg","purpose":"limite inicial auditado por segundo; t213/t214 determina início conservador"},
+    {"range_seconds":[278,284],"fps":5,"files":"~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/partidas_limpas/audit-scratch/jogo6/boundary_end_5fps/t278.0.jpg through t284.0.jpg","purpose":"check e passe da retomada; fim recuado para 00:04:41"}
+  ]
+}

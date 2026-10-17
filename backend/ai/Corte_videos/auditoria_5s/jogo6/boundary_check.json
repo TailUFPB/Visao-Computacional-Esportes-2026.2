@@ -1,0 +1,103 @@
+{
+  "task_id": "T012",
+  "attempt": 1,
+  "jogo": 6,
+  "source": {
+    "filename": "Jogo6_GUARANI_vs_BOTAFOGO.mp4",
+    "sha256": "67041e39d1a77b5fbd4e51bf950bc8193a4910896466d585ee0c98f3ff60eb87",
+    "duration_seconds": 936.020998,
+    "resolucao": "1280x720",
+    "fps": 30
+  },
+  "cuts_csv": "Corte_videos/auditoria_5s/jogo6/cuts.csv",
+  "veredito_jogo": "todos os cortes confirmados",
+  "metodo": "Para o unico corte integrado, frames extraidos da fonte em resolucao integral 1280x720 sem crop: 10 fps em [inicio-3, inicio+2] = [211,216] e em [fim-2, fim+3] = [279,284]; 1 fps em todo o trecho removido [214,281] para leitura do placar; refinamento a 30 fps em [213.4,214.6] e [280.6,282.0] nas duas transicoes. Todas as pranchas foram abertas e inspecionadas visualmente.",
+  "cuts": [
+    {
+      "id": "jogo6-corte-1",
+      "video": "Jogo6_GUARANI_vs_BOTAFOGO.mp4",
+      "veredito": "confirmado",
+      "inicio_antigo": "00:03:34",
+      "fim_antigo": "00:04:41",
+      "inicio_novo": "00:03:34",
+      "fim_novo": "00:04:41",
+      "duracao_segundos": 67,
+      "previous_bounds": null,
+      "placar_inicio": "GUARANI 3 - DYNAMITE 1",
+      "placar_fim": "GUARANI 3 - DYNAMITE 1",
+      "placar_dentro": [
+        {"tempo": "00:03:34", "placar": "GUARANI 3 - DYNAMITE 1"},
+        {"tempo": "00:03:45", "placar": "GUARANI 3 - DYNAMITE 1"},
+        {"tempo": "00:04:00", "placar": "GUARANI 3 - DYNAMITE 1"},
+        {"tempo": "00:04:15", "placar": "GUARANI 3 - DYNAMITE 1"},
+        {"tempo": "00:04:30", "placar": "GUARANI 3 - DYNAMITE 1"},
+        {"tempo": "00:04:41", "placar": "GUARANI 3 - DYNAMITE 1"}
+      ],
+      "placar_mudou_dentro": false,
+      "placar_amostragem": "68 frames a 1 fps de 00:03:34 a 00:04:41, todos lidos: placar constante GUARANI 3 - DYNAMITE 1 em todos eles",
+      "ultimo_instante_bola_viva_antes": 213.567,
+      "primeiro_instante_acao_depois": 281.433,
+      "margem_inicio_segundos": 0.433,
+      "margem_fim_segundos": 0.433,
+      "acoes_procuradas_dentro_do_corte": {
+        "bola_viva": false,
+        "drible": false,
+        "arremesso": false,
+        "cobranca_lance_livre": false,
+        "reposicao_efetiva": false,
+        "mudanca_de_placar": false
+      },
+      "evidencia": {
+        "pranchas_limite_inicial_10fps": [
+          "bounds-scratch/jogo6/boards/start_10fps_01.jpg (211.0-211.8)",
+          "bounds-scratch/jogo6/boards/start_10fps_02.jpg (211.9-212.7)",
+          "bounds-scratch/jogo6/boards/start_10fps_03.jpg (212.8-213.6)",
+          "bounds-scratch/jogo6/boards/start_10fps_04.jpg (213.7-214.5)",
+          "bounds-scratch/jogo6/boards/start_10fps_05.jpg (214.6-215.4)",
+          "bounds-scratch/jogo6/boards/start_10fps_06.jpg (215.5-215.9)"
+        ],
+        "pranchas_limite_inicial_zoom": [
+          "bounds-scratch/jogo6/boards/zoom_start_01.jpg (213.4/213.5/213.6)",
+          "bounds-scratch/jogo6/boards/zoom_start_02.jpg (213.7/213.8/213.9)",
+          "bounds-scratch/jogo6/boards/zoom_start_03.jpg (214.0/214.1/214.2)",
+          "bounds-scratch/jogo6/boards/f30_start_01.jpg (30 fps, 213.400-213.667)",
+          "bounds-scratch/jogo6/boards/f30_start_02.jpg (30 fps, 213.700-213.967)"
+        ],
+        "pranchas_limite_final_10fps": [
+          "bounds-scratch/jogo6/boards/end_10fps_01.jpg (279.0-279.8)",
+          "bounds-scratch/jogo6/boards/end_10fps_02.jpg (279.9-280.7)",
+          "bounds-scratch/jogo6/boards/end_10fps_03.jpg (280.8-281.6)",
+          "bounds-scratch/jogo6/boards/end_10fps_04.jpg (281.7-282.5)",
+          "bounds-scratch/jogo6/boards/end_10fps_05.jpg (282.6-283.4)",
+          "bounds-scratch/jogo6/boards/end_10fps_06.jpg (283.5-283.9)"
+        ],
+        "pranchas_limite_final_zoom": [
+          "bounds-scratch/jogo6/boards/zoom_end_01.jpg a zoom_end_05.jpg (2x, 279.0-283.5)",
+          "bounds-scratch/jogo6/boards/topo_end_01.jpg a topo_end_04.jpg (1.8x faixa superior, 279.6-281.8)",
+          "bounds-scratch/jogo6/boards/f30_end_01.jpg (15 fps, 280.900-281.433)",
+          "bounds-scratch/jogo6/boards/f30_end_02.jpg (15 fps, 281.500-281.900)"
+        ],
+        "pranchas_placar_1fps": [
+          "bounds-scratch/jogo6/boards/score_01.jpg (214-236)",
+          "bounds-scratch/jogo6/boards/score_02.jpg (237-259)",
+          "bounds-scratch/jogo6/boards/score_03.jpg (260-281)"
+        ],
+        "scratch_root": "~/programacao/tail/lpb-5s-worktrees/bounds-56/Corte_videos/partidas_limpas/"
+      },
+      "observacao": "Limite inicial: em 211.0-213.0 ha disputa viva sob a cesta direita com bola visivel no ar. A 30 fps, a jogadora do GUARANI dribla a bola junto aos pes em 213.400, 213.433, 213.467, 213.500, 213.533 e 213.567; a partir de 213.600 a bola nao aparece mais em quadra e ela segue caminhando de maos vazias. De 213.700 a 215.900 nao ha bola em quadra, as jogadoras se dispersam e a oficial sinaliza com o braco erguido em 214.4. O corte comeca em 214.000, ou seja 0.433 s depois do ultimo frame com bola viva; nenhum drible, passe, arremesso ou bola em voo cai dentro do corte. Limite final: de 279.0 a 281.367 a bola permanece nas maos da pessoa de preto na lateral esquerda, fora de jogo, enquanto as jogadoras apenas se posicionam e uma delas se alonga com os bracos acima da cabeca. Em 281.433 a bola deixa as maos dela e em 281.500-281.900 aparece em movimento no piso a esquerda; a jogadora so a recebe por volta de 282.500 e a retomada com check e passe ocorre depois de 283.0. O corte termina em 281.000, 0.433 s antes do primeiro movimento da bola; a entrega, o check e o passe de retomada ficam integralmente preservados. Placar: 68 leituras a 1 fps de 00:03:34 a 00:04:41 mostram GUARANI 3 - DYNAMITE 1 sem alteracao, o que exclui ponto marcado e, portanto, cobranca de lance livre convertida dentro do trecho removido.",
+      "motivo": "Nenhuma bola viva, drible, arremesso, cobranca de lance livre, reposicao efetiva ou mudanca de placar dentro do corte; ambos os limites verificados a 10 fps em resolucao integral e refinados a 30 fps. Limites mantidos como integrados."
+    }
+  ],
+  "ressalva_margem": "A margem observada nos dois limites e de 0.433 s, pouco abaixo da margem de referencia de 0.5 s do metodo. O contrato do cuts.csv usa HH:MM:SS, entao qualquer ajuste moveria o limite em 1 s inteiro e removeria mais 2 s de bola morta sem ganho de acao preservada. Como nenhuma acao viva cai dentro do corte, o veredito e confirmado e o cuts.csv nao foi alterado.",
+  "validacao_csv": {
+    "cortes": 1,
+    "todos_maiores_que_5s": true,
+    "ordenado": true,
+    "sem_sobreposicao": true,
+    "dentro_da_duracao": true,
+    "duracao_fonte_segundos": 936.020998
+  },
+  "cuts_csv_alterado": false,
+  "audit_json_alterado": false,
+  "requer_novo_render": false
+}

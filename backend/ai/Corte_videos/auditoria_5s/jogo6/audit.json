@@ -1,0 +1,36 @@
+{
+  "source": {
+    "filename": "Jogo6_GUARANI_vs_BOTAFOGO.mp4",
+    "duration_seconds": 936.020998,
+    "sha256": "67041e39d1a77b5fbd4e51bf950bc8193a4910896466d585ee0c98f3ff60eb87",
+    "sha256_inventory_ref": ".agents/workflow/source-inventory.json"
+  },
+  "output_name_mapping_proposed": {
+    "source_filename": "Jogo6_GUARANI_vs_BOTAFOGO.mp4",
+    "visual_overlay": "GUARANI versus DYNAMITE",
+    "proposed_clean_output_filename": "Jogo6_GUARANI_vs_DYNAMITE.mp4",
+    "status": "visually confirmed; source remains unchanged"
+  },
+  "cuts": [
+    {
+      "inicio": "00:03:34",
+      "fim": "00:04:41",
+      "duration_seconds": 67,
+      "motivo": "jogo interrompido: espera prolongada com equipes paradas antes da retomada",
+      "confidence": "high",
+      "score_start": "GUARANI 3 – DYNAMITE 1",
+      "score_end": "GUARANI 3 – DYNAMITE 1",
+      "evidence": [
+        "~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/partidas_limpas/audit-scratch/jogo6/boards_1fps/board_008.jpg through board_010.jpg (00:03:20–00:04:34)",
+        "~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/partidas_limpas/audit-scratch/jogo6/refine_5fps/t220.jpg through t275.jpg (5 fps)",
+        "~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/partidas_limpas/audit-scratch/jogo6/boundaries_fullres/t213.jpg (ação viva), t214.jpg (jogo parado), t220.jpg e t270.jpg (placar 3–1)",
+        "~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/partidas_limpas/audit-scratch/jogo6/boundary_end_5fps/t281.0.jpg through t284.0.jpg (5 fps; check e passe de retomada preservados)"
+      ],
+      "boundary_observation": "Ação viva ainda é visível em 00:03:33; em 00:03:34 as jogadoras já estão dispersas e o jogo está parado. A sequência em 5 fps de 00:04:38–00:04:44 mostra o check da oficial e o passe de retomada; por cautela, o corte termina em 00:04:41 e preserva integralmente esse movimento. Os placares nos limites internos inspecionados em resolução integral (00:03:40 e 00:04:30) são ambos GUARANI 3 – DYNAMITE 1."
+    }
+  ],
+  "rejected_or_preserved": [
+    "Pausas ordinárias observadas a 1 fps sem confirmação visual de bola morta acima de 5 s foram preservadas.",
+    "Não foram removidas reposições, cobranças ou posses lentas."
+  ]
+}

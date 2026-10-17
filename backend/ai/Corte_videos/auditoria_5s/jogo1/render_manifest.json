@@ -1,0 +1,126 @@
+{
+  "jogo": 1,
+  "task_id": "T013",
+  "attempt": 1,
+  "source": {
+    "path": "Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo1_GUARANI_vs_MANIACAS.mp4",
+    "sha256": "478e7c675fd0b0a32b546c0edc6d46ac902906e3d702e408dbce677b05106c9b",
+    "duration": 856.009002,
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "vcodec": "av1",
+    "acodec": "aac"
+  },
+  "output": {
+    "path": "Corte_videos/partidas_limpas/LPB_5s/Jogo1_GUARANI_vs_MANIACAS.mp4",
+    "name": "Jogo1_GUARANI_vs_MANIACAS.mp4",
+    "sha256": "1411d06e5f99b14df2f35e497c77faf33278ea5d020ab761f0a4da3cc5512adc",
+    "size_bytes": 220444831,
+    "duration": 790.00898,
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "vcodec": "h264",
+    "acodec": "aac"
+  },
+  "cuts_csv": {
+    "path": "Corte_videos/auditoria_5s/jogo1/cuts.csv",
+    "sha256": "a6ee131e2035ed716b19ba8846d78aa1aef928b2f387f634e9f7fcec00784af5"
+  },
+  "cuts": [
+    {
+      "inicio": "00:08:26",
+      "fim": "00:08:32",
+      "inicio_s": 506,
+      "fim_s": 512,
+      "duracao_s": 6,
+      "motivo": "jogo_interrompido"
+    },
+    {
+      "inicio": "00:11:21",
+      "fim": "00:12:21",
+      "inicio_s": 681,
+      "fim_s": 741,
+      "duracao_s": 60,
+      "motivo": "jogador_caido"
+    }
+  ],
+  "kept_segments": [
+    {
+      "start": 0,
+      "end": 506
+    },
+    {
+      "start": 512,
+      "end": 681
+    },
+    {
+      "start": 741,
+      "end": 856.009002
+    }
+  ],
+  "removed_seconds": 66.0,
+  "expected_duration": 790.009002,
+  "actual_duration": 790.00898,
+  "delta": 2.2e-05,
+  "tolerance": 0.4,
+  "decode_check": {
+    "command": "ffmpeg -v error -i Corte_videos/partidas_limpas/LPB_5s/Jogo1_GUARANI_vs_MANIACAS.mp4 -f null -",
+    "result": "sem erros (stderr vazio, exit code 0)"
+  },
+  "junctions": [
+    {
+      "cut": 1,
+      "output_time": 506.0,
+      "frame_index_N_minus_1": 15179,
+      "frame_index_N": 15180,
+      "fonte_frame_last_kept": 15179,
+      "fonte_frame_first_resumed": 15360,
+      "psnr_prev_db": 40.171181,
+      "psnr_next_db": 40.141233,
+      "psnr_negative_control_db": {
+        "out_Nminus1_vs_fonte_first_resumed": 20.411803,
+        "out_N_vs_fonte_last_kept": 20.445406
+      },
+      "evidence_sheet": "/private/tmp/claude-501/-Users-chaves-programacao/db36f1ec-82b9-44ea-a475-42af222b7d8e/scratchpad/T013/sheets/jogo1_corte1.png (arquivo temporario fora do repositorio, nao versionado)",
+      "observation": "Extracao por indice exato de frame (select=eq(n,N)). Saida frame 15179 (N-1) e fonte frame 15179 (last_kept) mostram cena identica: placar GUARANI 9 MANIACAS 6, mesmo agrupamento de jogadoras em quadra, mesma pose (PSNR=40.17dB). Saida frame 15180 (N) e fonte frame 15360 (first_resumed, t=512s) mostram a retomada identica: jogadoras em nova formacao apos arremesso, placar 9-6 inalterado (PSNR=40.14dB). Controle negativo cruzado confirma que os pares nao correspondentes divergem fortemente (20.41dB e 20.45dB, muito abaixo do limiar de 25dB), excluindo coincidencia. Sem quadro congelado, duplicado ou preto na juncao.",
+      "status": "ok"
+    },
+    {
+      "cut": 2,
+      "output_time": 675.0,
+      "frame_index_N_minus_1": 20249,
+      "frame_index_N": 20250,
+      "fonte_frame_last_kept": 20429,
+      "fonte_frame_first_resumed": 22230,
+      "psnr_prev_db": 40.307032,
+      "psnr_next_db": 43.996488,
+      "psnr_negative_control_db": {
+        "out_Nminus1_vs_fonte_first_resumed": 17.717197,
+        "out_N_vs_fonte_last_kept": 17.718219
+      },
+      "evidence_sheet": "/private/tmp/claude-501/-Users-chaves-programacao/db36f1ec-82b9-44ea-a475-42af222b7d8e/scratchpad/T013/sheets/jogo1_corte2.png (arquivo temporario fora do repositorio, nao versionado)",
+      "observation": "Saida frame 20249 (N-1) e fonte frame 20429 (last_kept, t=681s) mostram a mesma formacao de jogadoras perto do garrafao, placar 13-6 (PSNR=40.31dB). Saida frame 20250 (N) e fonte frame 22230 (first_resumed, t=741s) mostram a retomada identica apos a parada por jogadora caida, placar 13-6 inalterado (PSNR=44.00dB). Controle negativo cruzado (17.72dB em ambos os pares) confirma alinhamento correto de indices, sem artefato visual na juncao.",
+      "status": "ok"
+    }
+  ],
+  "render": {
+    "command": "ffmpeg -y -i ~/programacao/tail/visao-computacional-3x3/Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo1_GUARANI_vs_MANIACAS.mp4 -filter_complex \"[0:v]trim=start=0:end=506,setpts=PTS-STARTPTS[v0];[0:a]atrim=start=0:end=506,asetpts=PTS-STARTPTS[a0];[0:v]trim=start=512:end=681,setpts=PTS-STARTPTS[v1];[0:a]atrim=start=512:end=681,asetpts=PTS-STARTPTS[a1];[0:v]trim=start=741,setpts=PTS-STARTPTS[v2];[0:a]atrim=start=741,asetpts=PTS-STARTPTS[a2];[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[outv][outa]\" -map \"[outv]\" -map \"[outa]\" -c:v libx264 -crf 19 -preset fast -r 30 -c:a aac -threads 3 ~/programacao/tail/lpb-5s-worktrees/render-12b/Corte_videos/partidas_limpas/LPB_5s/Jogo1_GUARANI_vs_MANIACAS.mp4",
+    "parameters": {
+      "vcodec": "libx264",
+      "crf": 19,
+      "preset": "fast",
+      "acodec": "aac",
+      "threads": 3,
+      "fps": 30,
+      "note": "Re-render integral (nao reaproveitamento) a partir dos cuts.csv corrigidos e integrados por T010; substitui a saida de T004 (T013 tentativa 1)."
+    }
+  },
+  "supersedes": {
+    "task": "T004",
+    "manifest": "~/programacao/tail/lpb-5s-worktrees/render-12/Corte_videos/auditoria_5s/jogo1/render_manifest.json",
+    "reason": "T010 (integrado) removeu o corte 1 original do jogo 1 e recuou o fim dos dois cortes restantes; a saida de T004 usava cuts.csv desatualizado e ficou obsoleta."
+  },
+  "verified_at": "2026-09-08T01:26:01Z"
+}

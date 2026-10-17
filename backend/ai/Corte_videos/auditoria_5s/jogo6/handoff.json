@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "task_id": "T003",
+  "parent_task_id": "LPB-5S",
+  "spec_version": "v2",
+  "attempt": 3,
+  "worker_outcome": "READY_FOR_REVIEW",
+  "requested_state": "REVIEW",
+  "worktree": "~/programacao/tail/lpb-5s-worktrees/audit-56",
+  "branch": "feature/prep-video/audit-5s-56",
+  "expected_initial_state": {"base_revision": "31f0d88d3682bb4407375fa18fc8d956e98878a7", "verified": true},
+  "assignment_envelope": {
+    "path": "~/programacao/tail/visao-computacional-3x3/.agents/workflow/assignments/ASSIGN-T003-3.json",
+    "pre_dispatch_state": "READY",
+    "runtime_state_ref": "~/programacao/tail/visao-computacional-3x3/.agents/workflow/state.json#/tasks/T003/state",
+    "runtime_state_observed": "RUNNING",
+    "descriptor_ref": "~/programacao/tail/visao-computacional-3x3/.agents/workflow/contracts/T003.json",
+    "descriptor_state_observed": "DRAFT"
+  },
+  "sdd_hashes_verified": {
+    "constitution": "872324b655401d76db0bf79f35124f8c9c1e9d352c12314e1e08ca806dcaab37",
+    "spec": "7b36b369165366f0b80a874a74d1bb11beb0ac909e39797c4e9ff95e1b84aade",
+    "plan": "bdfc12271d0b7dc7970caa290707efdae8af88a7bf79814ff7a9cfb7e11841c5",
+    "task": "eedf4e6ec5315b6320f2b9ea0fc2842064ca26ec5ae4a4231863686c5cf6518c"
+  },
+  "starting_revision": "31f0d88d3682bb4407375fa18fc8d956e98878a7",
+  "skills": [{"name": "task-worker", "origin": "global", "sha256": "74513f91fee3db4a6cf8c0ccbc91d676470932f4be8c298720099b2ab9de15bf"}],
+  "changed_files": ["Corte_videos/auditoria_5s/jogo6/cuts.csv", "Corte_videos/auditoria_5s/jogo6/audit.json", "Corte_videos/auditoria_5s/jogo6/coverage.json", "Corte_videos/auditoria_5s/jogo6/observations.md", "Corte_videos/auditoria_5s/jogo6/handoff.json", "Corte_videos/auditoria_5s/jogo6/validation.json"],
+  "generated_files": ["Corte_videos/auditoria_5s/jogo6/validation.json"],
+  "out_of_scope_changes": [],
+  "acceptance_evidence": [
+    {"criterion": "FR-001 / SC-001 — cobertura integral por pranchas", "evidence": "Jogo 5: 34/34 pranchas; Jogo 6: 38/38 pranchas, registradas nos coverage.json. O intervalo de Jogo 6 foi refinado em 5 fps e os limites em resolução integral por segundo."},
+    {"criterion": "FR-002, FR-003 e SC-002 — remoção somente de bola morta superior a 5 s", "evidence": "Jogo 6 contém uma espera confirmada de 67 s, 00:03:34–00:04:41. A sequência 5 fps de 00:04:38–00:04:44 confirmou o check/passe de retomada, ambos preservados. Jogo 5 não recebe corte: a faixa 00:10:10–00:10:45 segue incerta porque o overlay LPB encobre a ação."},
+    {"criterion": "FR-005 / contrato csv.md — CSV de quatro colunas e motivo legado", "evidence": "jogo6/cuts.csv tem exatamente video,inicio,fim,motivo e usa jogo_interrompido; Jogo 5 mantém apenas o cabeçalho."},
+    {"criterion": "FR-006, FR-011 e SC-003 — rastreabilidade, placar e limites conservadores", "evidence": "Em Jogo 6, t213 mostra ação viva e t214 jogo parado. A sequência 5 fps t281.0–t284.0 prova que 00:04:41 foi preservado antes do check/passe de retomada. Full-res t220 e t270 mostram GUARANI 3 – DYNAMITE 1. Os caminhos absolutos estão em audit.json e coverage.json."}
+  ],
+  "review_evidence_paths": {
+    "jogo5_1fps": "~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/partidas_limpas/audit-scratch/jogo5/boards_1fps",
+    "jogo5_refine": "~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/partidas_limpas/audit-scratch/jogo5/refine_5fps",
+    "jogo6_1fps": "~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/partidas_limpas/audit-scratch/jogo6/boards_1fps",
+    "jogo6_refine": "~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/partidas_limpas/audit-scratch/jogo6/refine_5fps",
+    "jogo6_boundaries_fullres": "~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/partidas_limpas/audit-scratch/jogo6/boundaries_fullres",
+    "jogo6_boundary_end_5fps": "~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/partidas_limpas/audit-scratch/jogo6/boundary_end_5fps"
+  },
+  "verification": [
+    {"command": "jq empty Corte_videos/auditoria_5s/jogo5/{audit,coverage}.json Corte_videos/auditoria_5s/jogo6/{audit,coverage,handoff,validation}.json", "result": "passed", "output_ref": "~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/auditoria_5s/jogo6/validation.json#/json_parse"},
+    {"command": "node CSV validator: header, HH:MM:SS, duration bounds, non-overlap and duration >5 s", "result": "passed", "output_ref": "~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/auditoria_5s/jogo6/validation.json#/csv_contract"},
+    {"command": "git diff --check", "result": "passed", "output_ref": "~/programacao/tail/lpb-5s-worktrees/audit-56/Corte_videos/auditoria_5s/jogo6/validation.json#/diff_check"}
+  ],
+  "convergence_evidence": ["A tentativa 3 responde ao parecer T003-review-2: a sequência 5 fps de 00:04:38–00:04:44 determinou o fim em 00:04:41, preservando check e passe de retomada."],
+  "failure_type": "none",
+  "commit": null,
+  "commit_note": "O SHA do commit corretivo é entregue ao coordenador com este handoff; este arquivo permanece não autoemendado.",
+  "affected_descendants": ["T006", "T007", "T008", "T009"],
+  "risks_or_blocks": ["Revisão independente continua obrigatória. O overlay LPB do Jogo 5 permanece preservado por encobrir a ação."],
+  "cost": {"usd": null, "note": "No monetary usage is exposed by the runtime."}
+}
