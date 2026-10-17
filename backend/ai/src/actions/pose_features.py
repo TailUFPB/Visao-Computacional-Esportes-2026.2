@@ -1,6 +1,6 @@
 import numpy as np
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional, Tuple
 
 from ..core.coco_skeleton import (
@@ -26,6 +26,8 @@ class PoseFeatures:
     torso_height: float            # px, escala para normalizações
     valid: bool                    # torso detectável (2 ombros + >=1 quadril)
     hip_line_y: float = np.nan     # px (y da imagem); com a câmera fixa, mede o salto
+    # (17, 3) [x, y, conf] de origem: o modelo temporal usa a pose inteira
+    keypoints: Optional[np.ndarray] = field(default=None, compare=False, repr=False)
 
     @classmethod
     def invalid(cls) -> "PoseFeatures":
@@ -92,6 +94,7 @@ class PoseFeatureExtractor:
             torso_height=torso_height,
             valid=True,
             hip_line_y=hip_line_y,
+            keypoints=keypoints,
         )
 
     @staticmethod
