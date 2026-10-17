@@ -57,7 +57,7 @@ class ManualHalfcourtTest(unittest.TestCase):
                 "homography_matrix": np.eye(3).tolist(),
             }
             old_json.write_text(json.dumps(data), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "outro background"):
+            with self.assertRaisesRegex(ValueError, "foi criado para"):
                 HomographyTuner(camera, target, old_json, root / "new.json")
 
     def test_filter_uses_entire_background_and_preserves_aspect(self) -> None:
