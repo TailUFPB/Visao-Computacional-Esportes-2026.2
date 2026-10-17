@@ -17,6 +17,8 @@ runs/
 **/videos/*
 !**/videos/*_30s.mp4
 data/
+# exceção: jogos de demonstração do site (dados sintéticos, pequenos)
+!frontend/src/data/
 teste/
 *.zip
 *.mp4
