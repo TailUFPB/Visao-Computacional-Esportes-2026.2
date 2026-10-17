@@ -10,6 +10,7 @@ Subcomandos:
 Uso:
     uv run python scripts/shot_dataset.py mine
     uv run python scripts/shot_dataset.py split --val-games LPB1_Jogo11 LPB3_Jogo4
+    uv run python scripts/shot_dataset.py split --add --val-games LPB2_Jogo5   # jogos novos
     uv run python scripts/shot_dataset.py status
     uv run python scripts/shot_dataset.py freeze --version v1
     uv run python scripts/shot_dataset.py merge-outcomes --from data/shooting_pedro --dry-run
@@ -31,11 +32,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.actions.learned_shooting_classifier import create_shooting_state_manager
 from src.actions.shot_dataset import (
+    LABEL_REBOUND,
     LABEL_SHOT,
     GameSplit,
     GameTracks,
     MiningConfig,
     ShotDatasetLayout,
+    extend_game_split,
     load_clips,
     load_rims,
     merge_outcomes,
@@ -60,24 +63,40 @@ def cmd_mine(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
         print(f"ERROR: nenhum cache em {layout.tracks_dir} (rode extract_shot_tracks.py).", file=sys.stderr)
         return 1
 
-    clips = load_clips(layout.clips_csv)
     for game_id in games:
         tracks = GameTracks.load(layout.tracks_path(game_id))
         # Sempre a regra (model_path=None): o pré-anotador não depende do modelo
         replay = replay_game(tracks, create_shooting_state_manager(model_path=None),
                              min_crop_height_px=args.min_crop_height)
         candidates = mine_candidates(tracks, replay, config)
+        # Relê o CSV só agora, depois do replay (lento): rótulos gravados enquanto
+        # isso, por um anotador aberto, não se perdem.
+        clips = load_clips(layout.clips_csv)
         before = len(clips)
         clips = merge_new_clips(clips, candidates, int(round(config.merge_window_s * tracks.fps)))
+        save_clips(layout.clips_csv, clips)
         by_source = Counter(c.source for c in candidates)
         print(f"[*] {game_id}: {len(candidates)} candidatos {dict(by_source)} -> "
               f"{len(clips) - before} novos em clips.csv")
-    save_clips(layout.clips_csv, clips)
-    print(f"[*] {layout.clips_csv}: {len(clips)} clipes")
+    print(f"[*] {layout.clips_csv}: {len(load_clips(layout.clips_csv))} clipes")
     return 0
 
 
 def cmd_split(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
+    if args.add:
+        if not layout.splits_json.exists():
+            print(f"ERROR: {layout.splits_json} não existe; rode `split` sem --add.", file=sys.stderr)
+            return 1
+        old = GameSplit.load(layout.splits_json)
+        try:
+            split = extend_game_split(old, layout.game_ids(), args.val_games or [])
+        except ValueError as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            return 1
+        split.save(layout.splits_json)
+        print(f"[*] treino +{sorted(set(split.train) - set(old.train))}")
+        print(f"[*] validação +{sorted(set(split.val) - set(old.val))}")
+        return 0
     if layout.splits_json.exists() and not args.force:
         print(f"ERROR: {layout.splits_json} já existe. Trocar o split invalida comparações "
               "anteriores; use --force se for isso mesmo.", file=sys.stderr)
@@ -100,7 +119,7 @@ def cmd_split(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
 def cmd_status(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
     clips = load_clips(layout.clips_csv)
     split = GameSplit.load(layout.splits_json) if layout.splits_json.exists() else None
-    labels = ("shot", "no_shot", "unsure", "")
+    labels = ("shot", "no_shot", LABEL_REBOUND, "unsure", "")
 
     print(f"{'jogo':<24}{'split':<7}" + "".join(f"{(l or 'pendente'):>10}" for l in labels))
     for game_id in sorted({c.game_id for c in clips} | set(layout.game_ids())):
@@ -186,6 +205,8 @@ def main() -> int:
     split.add_argument("--val-fraction", type=float, default=0.3)
     split.add_argument("--seed", type=int, default=0)
     split.add_argument("--force", action="store_true")
+    split.add_argument("--add", action="store_true",
+                       help="mantém o split atual e acrescenta os jogos novos (--val-games vão para validação)")
 
     sub.add_parser("status", help="contagens de rótulos")
 

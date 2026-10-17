@@ -23,6 +23,7 @@ from src.actions.shot_dataset import (
     ShotEvent,
     TrackRecorderStep,
     detect_events,
+    extend_game_split,
     load_clips,
     make_game_split,
     match_events,
@@ -30,6 +31,7 @@ from src.actions.shot_dataset import (
     mine_candidates,
     replay_game,
     save_clips,
+    update_clips,
 )
 from src.core.frame_data import FrameData
 
@@ -224,6 +226,21 @@ def test_clips_roundtrip_and_merge(tmp_path):
     assert merged[0].label == LABEL_SHOT
 
 
+def test_update_clips_keeps_rows_written_by_others(tmp_path):
+    path = tmp_path / "clips.csv"
+    mine = Clip("G", 1, 100, 70, 130, "rule")
+    save_clips(path, [mine])
+    in_memory = load_clips(path)                         # o anotador abre o arquivo
+    save_clips(path, [mine, Clip("H", 2, 50, 20, 80, "rule")])  # `mine` de outro jogo grava depois
+
+    in_memory[0].label, in_memory[0].center_frame = LABEL_SHOT, 105  # release muda o clip_id
+    update_clips(path, in_memory)
+    on_disk = {c.game_id: c for c in load_clips(path)}
+    assert set(on_disk) == {"G", "H"}
+    assert on_disk["G"].label == LABEL_SHOT and on_disk["G"].center_frame == 105
+    assert len(load_clips(path)) == 2
+
+
 def test_load_clips_rejects_unknown_label(tmp_path):
     path = tmp_path / "clips.csv"
     save_clips(path, [Clip("G", 1, 100, 70, 130, "rule")])
@@ -260,6 +277,16 @@ def test_game_split_is_deterministic_and_disjoint():
         split.check_covers(games + ["G_novo"])
     with pytest.raises(ValueError):
         GameSplit(train=["A", "B"], val=["B"])
+
+
+def test_extend_game_split_keeps_assigned_games():
+    old = GameSplit(train=["A", "B"], val=["C"])
+    split = extend_game_split(old, ["A", "B", "C", "D", "E", "F"], val_games=["E"])
+    assert split == GameSplit(train=["A", "B", "D", "F"], val=["C", "E"])
+    with pytest.raises(ValueError):
+        extend_game_split(old, ["A", "B", "C", "D"], val_games=["A"])  # já está no treino
+    with pytest.raises(ValueError):
+        extend_game_split(old, ["A", "B", "C", "D"], val_games=["X"])  # sem cache
 
 
 def test_canonical_class_map_translates_rfdetr_ids():

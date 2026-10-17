@@ -132,6 +132,25 @@ def save_clips(path: Union[str, Path], clips: Iterable[Clip]) -> None:
     os.replace(tmp, path)
 
 
+def clip_key(clip: Clip) -> Tuple[str, int, int, int]:
+    """Identidade estável do clipe: o clip_id muda quando o release é marcado, a janela não."""
+    return clip.game_id, clip.track_id, clip.start_frame, clip.end_frame
+
+
+def update_clips(path: Union[str, Path], changed: Iterable[Clip]) -> None:
+    """Grava só os clipes alterados, relendo o arquivo antes.
+
+    Assim, o anotador aberto não apaga o que outro processo (ex.: `mine` de
+    um jogo novo) gravou depois que ele leu o CSV.
+    """
+    changed_by_key = {clip_key(c): c for c in changed}
+    on_disk = load_clips(path)
+    keys = {clip_key(c) for c in on_disk}
+    merged = [changed_by_key.get(clip_key(c), c) for c in on_disk]
+    merged += [c for k, c in changed_by_key.items() if k not in keys]
+    save_clips(path, merged)
+
+
 def merge_new_clips(existing: List[Clip], new: Iterable[Clip], merge_frames: int) -> List[Clip]:
     """Acrescenta só os candidatos que não coincidem (mesmo jogador, ±merge_frames) com um existente."""
     merged = list(existing)

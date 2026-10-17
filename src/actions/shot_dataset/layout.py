@@ -92,6 +92,25 @@ def make_game_split(game_ids: Sequence[str], val_fraction: float, seed: int = 0)
     return GameSplit(train=[g for g in games if g not in val], val=val)
 
 
+def extend_game_split(split: GameSplit, game_ids: Sequence[str], val_games: Sequence[str] = ()) -> GameSplit:
+    """Acrescenta ao split os jogos ainda sem lado, sem mover os já atribuídos.
+
+    `val_games` vão para a validação; os demais jogos novos, para o treino.
+    """
+    assigned = set(split.train) | set(split.val)
+    moved = sorted(set(val_games) & assigned)
+    if moved:
+        raise ValueError(f"Jogos já têm split (use --force para refazer): {moved}")
+    unknown = sorted(set(val_games) - set(game_ids))
+    if unknown:
+        raise ValueError(f"Jogos sem cache: {unknown}")
+    new = sorted(set(game_ids) - assigned)
+    return GameSplit(
+        train=sorted(split.train + [g for g in new if g not in val_games]),
+        val=sorted(split.val + list(val_games)),
+    )
+
+
 def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
     """Congela uma versão do dataset: sha256 de cada arquivo + contagens de rótulos."""
     files = sorted(layout.tracks_dir.glob("*.npz")) + [
