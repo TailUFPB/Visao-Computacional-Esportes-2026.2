@@ -1,24 +1,21 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 
 export const metadata: Metadata = { title: "Equipe" };
 
 // Posições na quadra como no slide "Time" do kickoff (coordenadas do SVG 0-100 x 0-110).
+// Fotos em public/equipe/, recortadas em círculo a partir do slide.
 const COURT_PLAYERS = [
-  { name: "Thiago Lorhan", x: 50, y: 22 },
-  { name: "João Vitor Chaves", x: 18, y: 36 },
-  { name: "João Vitor Sampaio", x: 82, y: 34 },
-  { name: "Marco Filho", x: 30, y: 80 },
-  { name: "Pedro Veloso", x: 72, y: 80 },
+  { name: "Thiago Lorhan", photo: "thiago", x: 50, y: 22 },
+  { name: "João Vitor Chaves", photo: "joao-chaves", x: 18, y: 36 },
+  { name: "João Vitor Sampaio", photo: "joao-sampaio", x: 82, y: 34 },
+  { name: "Marco Filho", photo: "marco", x: 30, y: 80 },
+  { name: "Pedro Veloso", photo: "pedro", x: 72, y: 80 },
 ];
-const BENCH = ["Carlos Vitor", "Sarah Calixto"];
-
-const initials = (name: string) =>
-  name
-    .split(" ")
-    .filter((w) => w.length > 2)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("");
+const BENCH = [
+  { name: "Carlos Vitor", photo: "carlos" },
+  { name: "Sarah Calixto", photo: "sarah" },
+];
 
 export default function TeamPage() {
   return (
@@ -48,7 +45,7 @@ export default function TeamPage() {
                 className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center"
                 style={{ left: `${p.x}%`, top: `${(p.y / 110) * 100}%` }}
               >
-                <Avatar name={p.name} />
+                <Avatar name={p.name} photo={p.photo} />
                 <span className="mt-1 max-w-[7rem] text-xs font-semibold sm:text-sm">{p.name}</span>
               </li>
             ))}
@@ -56,10 +53,10 @@ export default function TeamPage() {
         </div>
 
         <ul className="mx-auto flex w-full max-w-xs flex-row justify-around gap-6 rounded-xl border-2 border-dashed border-chalk/70 p-6 lg:flex-col lg:items-center">
-          {BENCH.map((name) => (
-            <li key={name} className="flex flex-col items-center text-center">
-              <Avatar name={name} />
-              <span className="mt-2 text-sm font-semibold">{name}</span>
+          {BENCH.map((p) => (
+            <li key={p.name} className="flex flex-col items-center text-center">
+              <Avatar name={p.name} photo={p.photo} />
+              <span className="mt-2 text-sm font-semibold">{p.name}</span>
             </li>
           ))}
         </ul>
@@ -68,10 +65,14 @@ export default function TeamPage() {
   );
 }
 
-function Avatar({ name }: { name: string }) {
+function Avatar({ name, photo }: { name: string; photo: string }) {
   return (
-    <span className="grid h-12 w-12 place-items-center rounded-full border-2 border-court bg-night font-display text-xl text-cyan shadow-[0_0_18px_rgba(37,99,235,0.45)] sm:h-16 sm:w-16 sm:text-2xl">
-      {initials(name)}
-    </span>
+    <Image
+      src={`/equipe/${photo}.png`}
+      alt={name}
+      width={160}
+      height={160}
+      className="h-14 w-14 rounded-full border-2 border-court bg-night object-cover shadow-[0_0_18px_rgba(37,99,235,0.45)] sm:h-20 sm:w-20"
+    />
   );
 }

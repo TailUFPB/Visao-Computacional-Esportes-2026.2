@@ -55,7 +55,7 @@ src/
     court.tsx                   quadra 3x3 em SVG (metros → SVG) com camadas de heatmap e arremessos
     game-explorer.tsx           parte interativa da página do jogo (client component)
     hero-court.tsx              quadra animada da home
-    site-header.tsx, site-footer.tsx, tail-mark.tsx, game-card.tsx, demo-notice.tsx
+    site-header.tsx, site-footer.tsx, game-card.tsx, demo-notice.tsx
   lib/
     api.ts                      busca dados (API ou demo), com cache de minutos ('use cache')
     types.ts                    tipos espelhados de backend/api/spotai_api/schemas.py
