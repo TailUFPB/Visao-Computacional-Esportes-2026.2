@@ -36,6 +36,7 @@ def replay_game(
     crop_padding: float = 0.15,
     window_requests: Optional[Iterable[WindowKey]] = None,
     on_frame: Optional[Callable[[int, int], None]] = None,
+    on_window: Optional[Callable[[int, Window], None]] = None,
 ) -> ReplayResult:
     """Roda o ShootingDetectionStep frame a frame sobre o cache.
 
@@ -46,6 +47,8 @@ def replay_game(
             devolvidas (para montar o dataset de treino).
         on_frame: chamado após cada frame com (frames feitos, total) —
             para barra de progresso.
+        on_window: chamado com (índice da observação, janela) para cada
+            observação avaliada, sem guardar as janelas (ver feature_cache.py).
     """
     pose_estimator = CachedPoseEstimator()
     step = ShootingDetectionStep(
@@ -83,6 +86,8 @@ def replay_game(
                 result.evaluated[i] = True
                 if (track_id, frame_id) in requested:
                     result.windows[(track_id, frame_id)] = state_manager.get_window(track_id)
+                if on_window is not None:
+                    on_window(i, state_manager.get_window(track_id))
         if on_frame is not None:
             on_frame(done, len(frames))
 
