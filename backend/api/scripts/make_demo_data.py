@@ -1,4 +1,4 @@
-"""Gera sample_data/demo-*.json: jogos SINTÉTICOS no formato results.json v1.
+"""Gera sample_data/demo-*.json (e a cópia em frontend/src/data/demo/): jogos SINTÉTICOS no formato results.json v1.
 
 Servem só para o site e a API funcionarem antes do primeiro jogo real ser
 processado. Os títulos deixam claro que são dados de demonstração.
@@ -12,6 +12,8 @@ from pathlib import Path
 import numpy as np
 
 OUT_DIR = Path(__file__).resolve().parents[1] / "sample_data"
+# o site usa a mesma cópia quando SPOTAI_API_URL não está configurada
+FRONTEND_DIR = Path(__file__).resolve().parents[3] / "frontend" / "src" / "data" / "demo"
 COURT_W, COURT_L, CELL = 15.0, 11.0, 0.5
 FPS, DURATION_S = 30.0, 600.0
 BASKET = (7.5, 1.575)
@@ -87,7 +89,8 @@ def make_game(seed: int, slug: str, title: str, played_at: str, teams: list[tupl
 
 
 def main() -> None:
-    OUT_DIR.mkdir(exist_ok=True)
+    for directory in (OUT_DIR, FRONTEND_DIR):
+        directory.mkdir(parents=True, exist_ok=True)
     games = [
         make_game(7, "demo-claros-vs-escuros", "Demonstração · Claros x Escuros (dados sintéticos)", "2026-10-10",
                   [("Claros", "#e8f1ff"), ("Escuros", "#1ec8ff")]),
@@ -95,9 +98,10 @@ def main() -> None:
                   [("Azul", "#2563eb"), ("Branco", "#f5f5f5")]),
     ]
     for game in games:
-        path = OUT_DIR / f"{game['game']['slug']}.json"
-        path.write_text(json.dumps(game, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-        print(f"salvo: {path}")
+        for directory in (OUT_DIR, FRONTEND_DIR):
+            path = directory / f"{game['game']['slug']}.json"
+            path.write_text(json.dumps(game, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            print(f"salvo: {path}")
 
 
 if __name__ == "__main__":
