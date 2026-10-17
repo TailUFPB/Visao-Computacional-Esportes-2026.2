@@ -5,10 +5,14 @@ esqueletos de pose por jogador, destaque amarelo (SHOOTING) quando o
 classificador temporal liga, e overlay opcional de features/score para
 calibrar os thresholds do ShootingRuleConfig.
 
+Usa o modelo aprendido (--shot-model) quando o arquivo existe; senao, a
+regra. Janela e histerese vem do modelo, salvo se passadas explicitamente.
+
 Uso:
     uv run python scripts/run_shooting_detection_on_video.py --input videos/meu_video.mp4
     uv run python scripts/run_shooting_detection_on_video.py --input videos/meu_video.mp4 --debug-features
     uv run python scripts/run_shooting_detection_on_video.py --input videos/meu_video.mp4 --output out.mp4 --enter 0.55
+    uv run python scripts/run_shooting_detection_on_video.py --input videos/meu_video.mp4 --shot-model none   # so a regra
 
 Sem --output, o resultado sai ao lado do input com sufixo _sd
 (videos/meu_video.mp4 -> videos/meu_video_sd.mp4).
@@ -30,14 +34,15 @@ import cv2
 import numpy as np
 
 from src.actions import (
+    DEFAULT_SHOOTING_MODEL_PATH,
     PoseFeatureExtractor,
-    RuleBasedShootingClassifier,
     ShootingDetectionStep,
     ShootingStateManager,
+    create_shooting_state_manager,
 )
 from src.core.draw_step import DrawStep
 from src.core.frame_data import FrameData
-from src.detectors.players.classes import CLASS_NAMES, PLAYER_CLASS_IDS
+from src.detectors.players.classes import PLAYER_CLASS_IDS
 from src.detectors.players.detection_step import DetectionStep
 from src.detectors.players.rfdetr_detector import RFDETRDetector
 from src.pose import DEFAULT_POSE_WEIGHTS, PoseEstimator
@@ -93,10 +98,16 @@ def parse_args() -> argparse.Namespace:
         "--pose-weights", type=Path, default=Path(DEFAULT_POSE_WEIGHTS)
     )
     parser.add_argument(
-        "--window", type=int, default=24, help="Janela temporal em frames (~0.8s @ 30fps)."
+        "--shot-model",
+        default=DEFAULT_SHOOTING_MODEL_PATH,
+        help="Modelo de arremesso (.joblib). 'none' ou arquivo ausente = regra.",
     )
-    parser.add_argument("--enter", type=float, default=0.6, help="Score para ligar o estado SHOOTING.")
-    parser.add_argument("--exit", type=float, default=0.35, help="Score para desligar o estado SHOOTING.")
+    parser.add_argument(
+        "--window", type=int, default=None,
+        help="Janela temporal em frames. Default: a do modelo (regra: 24, ~0.8s @ 30fps).",
+    )
+    parser.add_argument("--enter", type=float, default=None, help="Score para ligar o estado SHOOTING.")
+    parser.add_argument("--exit", type=float, default=None, help="Score para desligar o estado SHOOTING.")
     parser.add_argument(
         "--debug-features",
         action="store_true",
@@ -156,23 +167,23 @@ def main() -> int:
     print(f"[*] input:        {args.input}")
     print(f"[*] output:       {args.output}")
     print(f"[*] confidence:   {args.conf}")
-    print(f"[*] window/enter/exit: {args.window}/{args.enter}/{args.exit}")
 
+    # RFDETRDetector ja devolve os ids e nomes canonicos de classes.py
     detector = RFDETRDetector(weights_path=str(weights), confidence=args.conf)
-    # RF-DETR carregado a partir de .pth nao garante class_names persistido —
-    # injetamos as 11 classes do dataset para o DrawStep.
-    detector.class_names = CLASS_NAMES
 
     tracker = ByteTrackTracker(frame_rate=args.fps)
 
     pose_estimator = PoseEstimator(weights_path=str(args.pose_weights))
     feature_extractor = PoseFeatureExtractor()
-    state_manager = ShootingStateManager(
-        classifier=RuleBasedShootingClassifier(),
+    state_manager = create_shooting_state_manager(
+        model_path=None if args.shot_model.lower() == "none" else args.shot_model,
         window_size=args.window,
         enter_score=args.enter,
         exit_score=args.exit,
     )
+    print(f"[*] classificador: {type(state_manager.classifier).__name__} "
+          f"(window/enter/exit: {state_manager.window_size}/"
+          f"{state_manager.enter_score}/{state_manager.exit_score})")
     shooting_detection = ShootingDetectionStep(
         pose_estimator=pose_estimator,
         state_manager=state_manager,

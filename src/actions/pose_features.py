@@ -1,7 +1,7 @@
 import numpy as np
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Tuple
 
 from ..core.coco_skeleton import (
     NOSE,
@@ -25,6 +25,7 @@ class PoseFeatures:
     wrist_above_nose: bool         # melhor punho acima do nariz
     torso_height: float            # px, escala para normalizações
     valid: bool                    # torso detectável (2 ombros + >=1 quadril)
+    hip_line_y: float = np.nan     # px (y da imagem); com a câmera fixa, mede o salto
 
     @classmethod
     def invalid(cls) -> "PoseFeatures":
@@ -90,6 +91,7 @@ class PoseFeatureExtractor:
             wrist_above_nose=wrist_above_nose,
             torso_height=torso_height,
             valid=True,
+            hip_line_y=hip_line_y,
         )
 
     @staticmethod
@@ -103,3 +105,13 @@ class PoseFeatureExtractor:
             return np.nan
         cos_angle = np.clip(np.dot(ba, bc) / norm, -1.0, 1.0)
         return float(np.degrees(np.arccos(cos_angle)))
+
+
+def best_arm(features: PoseFeatures) -> Tuple[float, float]:
+    """Retorna (wrist_rel_height, elbow_angle) do braço mais elevado."""
+    rel_l, rel_r = features.wrist_rel_height_left, features.wrist_rel_height_right
+    if np.isnan(rel_l) and np.isnan(rel_r):
+        return np.nan, np.nan
+    if np.isnan(rel_r) or (not np.isnan(rel_l) and rel_l >= rel_r):
+        return rel_l, features.elbow_angle_left
+    return rel_r, features.elbow_angle_right

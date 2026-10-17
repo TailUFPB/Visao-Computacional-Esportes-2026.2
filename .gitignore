@@ -2,28 +2,37 @@
 .venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
 .env
 
-# Modelos e dados (baixados do Drive, grandes demais para o git)
+# Pesos de modelo — baixar do Drive (ver README)
 models/
 fashionclip_trained/
-videos/*
-outputs/
-teste/
+runs/
 *.pt
 *.pth
+*.joblib
+
+# Vídeos, frames e datasets (grandes demais para o git)
+videos/*
+!videos/*_30s.mp4
+data/
+teste/
 *.zip
 *.mp4
+*.avi
+*.mov
 *.inprogress.*
 
-# Videos-fonte ficam locais. Versionar somente os clipes reprodutiveis de 30 s.
-!videos/*_30s.mp4
+# Saídas do pipeline
+outputs/
 
 # Calibração: o JSON é pequeno e versionado; a imagem de conferência não
 assets/calibration/*.png
-
-# Conferência de calibração: mesma regra, a imagem não é versionada
 assets/calibration/conferencia/*.png
+
+# Grafo do graphify (gerado localmente com `graphify update .`)
+graphify-out/
 
 # OS
 .DS_Store
