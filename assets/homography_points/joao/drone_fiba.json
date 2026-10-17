@@ -1,0 +1,107 @@
+{
+    "imagem_original": "outputs/homography/frame_outdoor.png",
+    "imagem_target": "assets/court_3x3_fiba.png",
+    "max_pontos_configurado": 8,
+    "fase_atual": "target",
+    "observacao": "fundo_garrafao_baixo está atrás das pernas de um jogador; posição extrapolada pela linha do garrafão.",
+    "pontos_original": [
+        {
+            "id": 1,
+            "nome": "fundo_lat_cima",
+            "x": 857,
+            "y": 1249
+        },
+        {
+            "id": 2,
+            "nome": "fundo_lat_baixo",
+            "x": 2678,
+            "y": 1173
+        },
+        {
+            "id": 3,
+            "nome": "fundo_garrafao_cima",
+            "x": 1511,
+            "y": 1222
+        },
+        {
+            "id": 4,
+            "nome": "fundo_garrafao_baixo",
+            "x": 2106,
+            "y": 1197
+        },
+        {
+            "id": 5,
+            "nome": "lance_livre_cima",
+            "x": 1498,
+            "y": 1438
+        },
+        {
+            "id": 6,
+            "nome": "lance_livre_baixo",
+            "x": 2293,
+            "y": 1398
+        },
+        {
+            "id": 7,
+            "nome": "topo_lat_cima",
+            "x": 90,
+            "y": 1987
+        },
+        {
+            "id": 8,
+            "nome": "topo_lat_baixo",
+            "x": 3716,
+            "y": 1712
+        }
+    ],
+    "pontos_target": [
+        {
+            "id": 1,
+            "nome": "fundo_lat_cima",
+            "x": 285.0,
+            "y": 10.0
+        },
+        {
+            "id": 2,
+            "nome": "fundo_lat_baixo",
+            "x": 285.0,
+            "y": 385.0
+        },
+        {
+            "id": 3,
+            "nome": "fundo_garrafao_cima",
+            "x": 285.0,
+            "y": 136.25
+        },
+        {
+            "id": 4,
+            "nome": "fundo_garrafao_baixo",
+            "x": 285.0,
+            "y": 258.75
+        },
+        {
+            "id": 5,
+            "nome": "lance_livre_cima",
+            "x": 140.0,
+            "y": 136.25
+        },
+        {
+            "id": 6,
+            "nome": "lance_livre_baixo",
+            "x": 140.0,
+            "y": 258.75
+        },
+        {
+            "id": 7,
+            "nome": "topo_lat_cima",
+            "x": 10.0,
+            "y": 10.0
+        },
+        {
+            "id": 8,
+            "nome": "topo_lat_baixo",
+            "x": 10.0,
+            "y": 385.0
+        }
+    ]
+}

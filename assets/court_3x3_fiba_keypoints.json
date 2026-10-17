@@ -1,0 +1,58 @@
+{
+  "fundo_lat_cima": [
+    285.0,
+    10.0
+  ],
+  "fundo_lat_baixo": [
+    285.0,
+    385.0
+  ],
+  "fundo_3pt_cima": [
+    285.0,
+    32.5
+  ],
+  "fundo_3pt_baixo": [
+    285.0,
+    362.5
+  ],
+  "fundo_garrafao_cima": [
+    285.0,
+    136.25
+  ],
+  "fundo_garrafao_baixo": [
+    285.0,
+    258.75
+  ],
+  "lance_livre_cima": [
+    140.0,
+    136.25
+  ],
+  "lance_livre_baixo": [
+    140.0,
+    258.75
+  ],
+  "topo_lat_cima": [
+    10.0,
+    10.0
+  ],
+  "topo_lat_baixo": [
+    10.0,
+    385.0
+  ],
+  "apice_circulo_ll": [
+    95.0,
+    197.5
+  ],
+  "apice_3pt": [
+    76.88,
+    197.5
+  ],
+  "centro_aro": [
+    245.62,
+    197.5
+  ],
+  "apice_meia_lua": [
+    214.38,
+    197.5
+  ]
+}

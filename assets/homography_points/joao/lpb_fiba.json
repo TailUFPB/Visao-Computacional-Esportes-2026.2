@@ -1,0 +1,71 @@
+{
+    "imagem_original": "outputs/homography/frame_lpb.png",
+    "imagem_target": "assets/court_3x3_fiba.png",
+    "max_pontos_configurado": 5,
+    "fase_atual": "target",
+    "observacao": "Cantos do garrafão por interseção de retas ajustadas no frame mediano do Jogo5. fundo_garrafao_cima fica fora do frame (x=1306.9) e não dá para clicar na ferramenta.",
+    "pontos_original": [
+        {
+            "id": 1,
+            "nome": "fundo_garrafao_baixo",
+            "x": 1123.7,
+            "y": 705.0
+        },
+        {
+            "id": 2,
+            "nome": "fundo_garrafao_cima",
+            "x": 1306.9,
+            "y": 530.2
+        },
+        {
+            "id": 3,
+            "nome": "lance_livre_cima",
+            "x": 829.4,
+            "y": 421.5
+        },
+        {
+            "id": 4,
+            "nome": "lance_livre_baixo",
+            "x": 569.4,
+            "y": 494.6
+        },
+        {
+            "id": 5,
+            "nome": "apice_meia_lua",
+            "x": 908.2,
+            "y": 507.5
+        }
+    ],
+    "pontos_target": [
+        {
+            "id": 1,
+            "nome": "fundo_garrafao_baixo",
+            "x": 285.0,
+            "y": 258.75
+        },
+        {
+            "id": 2,
+            "nome": "fundo_garrafao_cima",
+            "x": 285.0,
+            "y": 136.25
+        },
+        {
+            "id": 3,
+            "nome": "lance_livre_cima",
+            "x": 140.0,
+            "y": 136.25
+        },
+        {
+            "id": 4,
+            "nome": "lance_livre_baixo",
+            "x": 140.0,
+            "y": 258.75
+        },
+        {
+            "id": 5,
+            "nome": "apice_meia_lua",
+            "x": 214.38,
+            "y": 197.5
+        }
+    ]
+}
