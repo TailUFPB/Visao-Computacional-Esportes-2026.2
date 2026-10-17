@@ -1,18 +1,25 @@
 import os
 import subprocess
 
-# --- CONFIGURAÇÕES ---
-# Coloque seu usuário e senha do app.cvat.ai
+from dotenv import load_dotenv
 
-CVAT_USER = ""
-CVAT_PASS = ""
-PROJECT_ID = "" # Ex: "https://app.cvat.ai/projects/388009?page=1&pageSize=10" é de id 388009
+load_dotenv()
+
+# --- CONFIGURAÇÕES ---
+# Usuário e senha do app.cvat.ai vêm de variáveis de ambiente (ou do .env), nunca do código:
+#   CVAT_USER=... CVAT_PASS=... CVAT_PROJECT_ID=388009 uv run python scripts/upload_frames_to_cvat.py
+
+CVAT_USER = os.environ.get("CVAT_USER", "")
+CVAT_PASS = os.environ.get("CVAT_PASS", "")
+PROJECT_ID = os.environ.get("CVAT_PROJECT_ID", "")  # Ex: "https://app.cvat.ai/projects/388009?page=1&pageSize=10" é de id 388009
 
 # O diretório raiz onde o trator (os.walk) vai começar a cavar
 # Os frames precisam estar numa pasta de Frames, que deve estar organizada por jogo e depois por vídeo
 BASE_DIR = os.environ.get("CVAT_FRAMES_DIR", "data/jogadas_frames")
 
 def main():
+    if not (CVAT_USER and CVAT_PASS and PROJECT_ID):
+        raise SystemExit("Defina CVAT_USER, CVAT_PASS e CVAT_PROJECT_ID (variáveis de ambiente ou .env).")
     # Pega apenas as pastas principais (Ex: Botafogo_Cabo_Branco, Rop_Maniacos)
     pastas_jogos = [p for p in os.listdir(BASE_DIR) if os.path.isdir(os.path.join(BASE_DIR, p))]
 
