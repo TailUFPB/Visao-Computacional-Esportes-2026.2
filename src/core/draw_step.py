@@ -21,8 +21,10 @@ class DrawStep(PipelineStep):
         draw_frame_keypoints: bool = True,
         template_path: str = "assets/dst_homo.json",
         minimap_image_path: Optional[str] = None,
+        court_image: Optional[np.ndarray] = None,
         draw_poses: bool = False,
         highlight_shooting: bool = True,
+        draw_minimap_overlay: bool = True,
     ):
         self.overlay_size = overlay_size
         self.overlay_pos = overlay_pos
@@ -32,13 +34,17 @@ class DrawStep(PipelineStep):
         self.draw_frame_keypoints = draw_frame_keypoints
         self.draw_poses = draw_poses
         self.highlight_shooting = highlight_shooting
+        self.draw_minimap_overlay = draw_minimap_overlay
 
         self.template_points = self._carregar_template(template_path, self.minimap_size[1], self.minimap_size[0])
 
         self.draw_segmentation = draw_segmentation
         self.segmentation_alpha = float(np.clip(segmentation_alpha, 0.0, 1.0))
         
-        if minimap_image_path and os.path.exists(minimap_image_path):
+        if court_image is not None:
+            self.court_template = court_image.copy()
+            self.minimap_size = self.court_template.shape[:2]
+        elif minimap_image_path and os.path.exists(minimap_image_path):
             self.court_template = cv2.imread(minimap_image_path)
             self.minimap_size = self.court_template.shape[:2] 
         else:
@@ -150,16 +156,20 @@ class DrawStep(PipelineStep):
             return data.team_names.get(team_id, f"Time {team_id + 1}")
         return f"Time {team_id + 1}"
 
-    def _desenhar_minimapa(self, data: FrameData):
+    def render_minimap(self, data: FrameData) -> Optional[np.ndarray]:
+        """Gera a imagem do minimapa da quadra com jogadores e pontos projetados."""
         H = getattr(data, 'homography_matrix', None)
-        if H is None: return
+        if H is None:
+            return None
 
         minimap = self.court_template.copy()
-        player_feet, player_colors = [], []
+        player_feet, player_colors, player_ids = [], [], []
 
         for index, det in enumerate(data.detections):
             x1, y1, x2, y2 = det[:4]
             player_feet.append([(x1 + x2) / 2.0, y2])
+            track_id = int(det[6]) if len(det) > 6 else -1
+            player_ids.append(track_id)
             
             team_id = int(data.team_ids[index]) if hasattr(data, "team_ids") and index < len(data.team_ids) else -1
             player_colors.append(self.TEAM_COLOR_MAP.get(team_id, (200, 200, 200)))
@@ -168,13 +178,16 @@ class DrawStep(PipelineStep):
             pts_f = np.array(player_feet, dtype=np.float32).reshape(-1, 1, 2)
             pts_trans = cv2.perspectiveTransform(pts_f, H).reshape(-1, 2)
 
-            for (x, y), color in zip(pts_trans, player_colors):
+            for (x, y), color, tid in zip(pts_trans, player_colors, player_ids):
                 if not np.isfinite(x) or not np.isfinite(y): continue
                 xi, yi = int(x), int(y)
                 
                 if 0 <= xi <= self.minimap_size[1] and 0 <= yi <= self.minimap_size[0]:
                     cv2.circle(minimap, (xi, yi), 6, color, -1)
                     cv2.circle(minimap, (xi, yi), 6, (0, 0, 0), 1)
+                    if tid >= 0:
+                        cv2.putText(minimap, str(tid), (xi + 7, yi + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (0, 0, 0), 2)
+                        cv2.putText(minimap, str(tid), (xi + 7, yi + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (255, 255, 255), 1)
 
         # Desenha os keypoints da quadra projetados no minimapa
         if self.draw_minimap_keypoints and data.court_keypoints:
@@ -197,8 +210,9 @@ class DrawStep(PipelineStep):
                             cv2.putText(minimap, kp_id, (xi + 4, yi - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.3, (255, 255, 255), 1)
 
         # Desenha os keypoints do template (vermelho) no minimapa
-        if self.draw_template_keypoints and hasattr(self, 'template_points') and self.template_points:
-            for kp_id, (x, y) in self.template_points.items():
+        template_points = self.template_points or getattr(data, 'template_points', None)
+        if self.draw_template_keypoints and template_points:
+            for kp_id, (x, y) in template_points.items():
                 xi, yi = int(x), int(y)
                 if 0 <= xi <= self.minimap_size[1] and 0 <= yi <= self.minimap_size[0]:
                     cv2.circle(minimap, (xi, yi), 4, (0, 0, 255), -1) # Ponto vermelho
@@ -219,6 +233,14 @@ class DrawStep(PipelineStep):
                     # Desenha cruz vermelha (fina)
                     cv2.line(minimap, (xi - length, yi - length), (xi + length, yi + length), (0, 0, 255), 1)
                     cv2.line(minimap, (xi - length, yi + length), (xi + length, yi - length), (0, 0, 255), 1)
+
+        return minimap
+
+    def _desenhar_minimapa(self, data: FrameData):
+        minimap = self.render_minimap(data)
+        data.minimap_image = minimap
+        if minimap is None or not self.draw_minimap_overlay:
+            return
 
         # Desenha a sobreposição na imagem principal
         mini = cv2.resize(minimap, self.overlay_size)

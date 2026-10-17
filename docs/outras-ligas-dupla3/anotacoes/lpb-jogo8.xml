@@ -1,0 +1,968 @@
+<?xml version='1.0' encoding='utf-8'?>
+<annotations>
+  <version>1.1</version>
+  <image id="0" name="frame_000000.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="772.40" ytl="320.01" xbr="845.83" ybr="468.44" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="753.09" ytl="284.00" xbr="802.41" ybr="410.73" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="803.43" ytl="287.21" xbr="849.78" ybr="435.71" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="621.63" ytl="390.27" xbr="707.86" ybr="599.92" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="534.33" ytl="290.35" xbr="590.96" ybr="411.85" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="673.48" ytl="360.60" xbr="736.40" ybr="561.80" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="228.37" ytl="309.41" xbr="292.58" ybr="446.23" z_order="0">
+    </box>
+  </image>
+  <image id="1" name="frame_000220.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="612.42" ytl="385.86" xbr="694.00" ybr="601.34" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="359.73" ytl="318.38" xbr="434.66" ybr="451.48" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="496.74" ytl="318.24" xbr="560.11" ybr="479.07" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="560.86" ytl="380.82" xbr="654.06" ybr="555.85" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="669.97" ytl="284.82" xbr="717.76" ybr="408.97" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="772.98" ytl="295.10" xbr="841.64" ybr="440.49" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="260.08" ytl="298.50" xbr="304.02" ybr="428.21" z_order="0">
+    </box>
+  </image>
+  <image id="2" name="frame_000440.jpg" width="1280" height="720">
+    <box label="arbitro" source="manual" occluded="0" xtl="125.36" ytl="319.59" xbr="190.09" ybr="469.49" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="314.00" ytl="314.65" xbr="379.60" ybr="494.80" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="486.32" ytl="362.01" xbr="606.27" ybr="534.67" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="846.67" ytl="313.93" xbr="917.20" ybr="457.54" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="452.15" ytl="355.73" xbr="584.12" ybr="515.72" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="713.01" ytl="279.31" xbr="761.50" ybr="395.04" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="556.10" ytl="320.62" xbr="638.42" ybr="474.01" z_order="0">
+    </box>
+  </image>
+  <image id="3" name="frame_000660.jpg" width="1280" height="720">
+    <box label="arbitro" source="manual" occluded="0" xtl="306.14" ytl="304.95" xbr="369.40" ybr="442.41" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="803.59" ytl="312.51" xbr="870.20" ybr="458.86" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="754.97" ytl="319.65" xbr="827.33" ybr="441.81" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="214.97" ytl="333.73" xbr="277.32" ybr="512.79" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="395.83" ytl="326.95" xbr="473.91" ybr="498.71" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="853.90" ytl="304.60" xbr="918.28" ybr="406.16" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="857.41" ytl="309.97" xbr="923.66" ybr="434.60" z_order="0">
+    </box>
+  </image>
+  <image id="4" name="frame_000880.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="manual" occluded="0" xtl="667.07" ytl="296.80" xbr="741.76" ybr="430.74" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="257.67" ytl="341.30" xbr="338.29" ybr="526.99" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="483.73" ytl="358.56" xbr="556.41" ybr="552.78" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="679.47" ytl="299.64" xbr="740.01" ybr="465.59" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="423.78" ytl="292.01" xbr="506.28" ybr="427.67" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="588.46" ytl="299.96" xbr="634.88" ybr="415.74" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="373.15" ytl="283.18" xbr="424.24" ybr="402.90" z_order="0">
+    </box>
+  </image>
+  <image id="5" name="frame_001100.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="430.42" ytl="323.83" xbr="491.75" ybr="472.66" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="483.29" ytl="310.80" xbr="560.75" ybr="435.29" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="495.55" ytl="331.67" xbr="606.39" ybr="469.98" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="819.97" ytl="303.18" xbr="889.38" ybr="445.83" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="434.05" ytl="305.97" xbr="487.71" ybr="434.95" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="975.62" ytl="285.63" xbr="1039.62" ybr="398.42" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="291.76" ytl="298.07" xbr="356.74" ybr="419.62" z_order="0">
+    </box>
+  </image>
+  <image id="6" name="frame_001320.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="811.37" ytl="278.24" xbr="864.42" ybr="410.44" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="315.74" ytl="308.19" xbr="376.96" ybr="470.28" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="747.01" ytl="318.40" xbr="844.47" ybr="446.81" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="740.93" ytl="321.61" xbr="838.39" ybr="463.94" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="784.50" ytl="273.89" xbr="843.50" ybr="405.95" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="397.89" ytl="288.25" xbr="448.43" ybr="409.77" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="513.27" ytl="343.16" xbr="580.46" ybr="507.84" z_order="0">
+    </box>
+  </image>
+  <image id="7" name="frame_001540.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="794.75" ytl="377.66" xbr="871.89" ybr="598.87" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="562.50" ytl="331.57" xbr="642.16" ybr="455.23" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="888.58" ytl="324.56" xbr="971.39" ybr="481.93" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="433.85" ytl="281.90" xbr="498.77" ybr="402.02" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="833.20" ytl="378.61" xbr="940.86" ybr="598.21" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="984.66" ytl="334.44" xbr="1031.99" ybr="509.82" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="523.00" ytl="323.33" xbr="610.67" ybr="453.12" z_order="0">
+    </box>
+  </image>
+  <image id="8" name="frame_001760.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="708.45" ytl="295.27" xbr="751.70" ybr="425.91" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="699.31" ytl="277.55" xbr="754.21" ybr="396.57" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="166.82" ytl="418.03" xbr="309.72" ybr="676.13" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="251.15" ytl="424.93" xbr="396.65" ybr="641.43" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="172.25" ytl="296.70" xbr="234.07" ybr="425.36" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="594.23" ytl="347.93" xbr="669.65" ybr="511.53" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="331.33" ytl="332.47" xbr="393.15" ybr="474.42" z_order="0">
+    </box>
+  </image>
+  <image id="9" name="frame_001980.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="833.00" ytl="283.17" xbr="899.26" ybr="390.62" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="284.68" ytl="324.90" xbr="376.21" ybr="462.62" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="670.64" ytl="310.28" xbr="735.23" ybr="471.99" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="449.09" ytl="338.55" xbr="534.19" ybr="487.72" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="499.04" ytl="271.05" xbr="555.81" ybr="395.05" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="553.10" ytl="322.11" xbr="622.07" ybr="462.77" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="913.10" ytl="298.34" xbr="984.98" ybr="416.39" z_order="0">
+    </box>
+  </image>
+  <image id="10" name="frame_002200.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="manual" occluded="0" xtl="863.30" ytl="276.60" xbr="903.90" ybr="383.15" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="606.79" ytl="335.98" xbr="685.27" ybr="494.40" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="773.60" ytl="372.44" xbr="866.97" ybr="581.16" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="826.95" ytl="296.05" xbr="906.70" ybr="418.47" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="616.94" ytl="447.75" xbr="759.01" ybr="675.32" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="527.18" ytl="289.56" xbr="585.51" ybr="414.95" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="423.08" ytl="282.07" xbr="472.18" ybr="400.90" z_order="0">
+    </box>
+  </image>
+  <image id="11" name="frame_002420.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="716.44" ytl="411.92" xbr="812.66" ybr="590.51" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="675.07" ytl="277.62" xbr="727.00" ybr="403.83" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="812.07" ytl="424.40" xbr="899.99" ybr="628.24" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="580.19" ytl="286.56" xbr="629.83" ybr="411.13" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="1096.94" ytl="324.05" xbr="1168.95" ybr="495.38" z_order="0">
+    </box>
+    <box label="arbitro" source="file" occluded="0" xtl="95.08" ytl="409.89" xbr="175.56" ybr="649.05" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="686.63" ytl="304.16" xbr="737.68" ybr="452.40" z_order="0">
+    </box>
+  </image>
+  <image id="12" name="frame_002640.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="580.83" ytl="336.35" xbr="645.71" ybr="496.14" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="383.79" ytl="316.78" xbr="461.43" ybr="456.64" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="740.50" ytl="342.16" xbr="819.93" ybr="542.00" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="560.30" ytl="324.12" xbr="621.27" ybr="446.56" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="950.80" ytl="314.63" xbr="1024.14" ybr="473.25" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="1045.43" ytl="310.07" xbr="1135.73" ybr="457.41" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="117.09" ytl="377.13" xbr="210.88" ybr="577.11" z_order="0">
+    </box>
+  </image>
+  <image id="13" name="frame_002860.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="783.31" ytl="301.36" xbr="843.08" ybr="417.22" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="402.54" ytl="289.50" xbr="444.63" ybr="411.82" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="902.67" ytl="270.17" xbr="948.64" ybr="384.70" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="209.01" ytl="345.77" xbr="299.83" ybr="554.38" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="699.91" ytl="362.12" xbr="784.53" ybr="544.15" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="981.54" ytl="293.22" xbr="1037.31" ybr="428.62" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="712.04" ytl="302.49" xbr="783.93" ybr="388.87" z_order="0">
+    </box>
+  </image>
+  <image id="14" name="frame_003080.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="587.95" ytl="375.73" xbr="686.43" ybr="502.60" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="1013.34" ytl="340.88" xbr="1101.12" ybr="515.48" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="243.36" ytl="368.88" xbr="316.97" ybr="572.50" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="1014.91" ytl="307.92" xbr="1083.35" ybr="454.67" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="376.18" ytl="291.80" xbr="430.66" ybr="413.11" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="779.29" ytl="357.86" xbr="854.14" ybr="570.02" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="572.28" ytl="450.31" xbr="703.45" ybr="554.67" z_order="0">
+    </box>
+  </image>
+  <image id="15" name="frame_003300.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="563.94" ytl="298.54" xbr="614.41" ybr="410.09" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="1104.32" ytl="304.44" xbr="1160.77" ybr="460.72" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="195.20" ytl="308.06" xbr="248.84" ybr="449.11" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="743.29" ytl="355.35" xbr="835.29" ybr="525.05" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="654.86" ytl="335.23" xbr="715.97" ybr="525.35" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="1033.82" ytl="321.93" xbr="1082.63" ybr="490.56" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="625.23" ytl="336.56" xbr="681.81" ybr="507.98" z_order="0">
+    </box>
+  </image>
+  <image id="16" name="frame_003520.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="348.30" ytl="341.68" xbr="416.03" ybr="527.15" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="891.13" ytl="287.12" xbr="947.01" ybr="411.08" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="95.10" ytl="350.23" xbr="172.96" ybr="537.30" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="606.69" ytl="397.94" xbr="709.91" ybr="589.80" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="700.94" ytl="384.30" xbr="794.36" ybr="579.59" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="873.11" ytl="302.33" xbr="943.46" ybr="443.89" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="179.43" ytl="304.02" xbr="249.98" ybr="441.52" z_order="0">
+    </box>
+  </image>
+  <image id="17" name="frame_003740.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="626.24" ytl="279.35" xbr="678.08" ybr="401.36" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="1124.76" ytl="369.16" xbr="1204.03" ybr="544.66" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="1091.59" ytl="323.10" xbr="1150.69" ybr="486.83" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="44.75" ytl="401.44" xbr="122.34" ybr="650.86" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="679.23" ytl="305.30" xbr="736.09" ybr="454.61" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="867.92" ytl="402.27" xbr="980.40" ybr="650.45" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="731.77" ytl="411.54" xbr="819.40" ybr="599.33" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="1010.67" ytl="306.56" xbr="1073.90" ybr="472.27" z_order="0">
+    </box>
+  </image>
+  <image id="18" name="frame_003960.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="manual" occluded="0" xtl="759.52" ytl="367.62" xbr="862.72" ybr="641.06" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="355.19" ytl="414.30" xbr="454.97" ybr="666.57" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="203.82" ytl="418.44" xbr="302.96" ybr="696.00" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="817.30" ytl="372.59" xbr="890.51" ybr="587.04" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="413.85" ytl="283.34" xbr="514.59" ybr="426.82" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="6.32" ytl="356.82" xbr="95.61" ybr="549.29" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="533.81" ytl="311.94" xbr="603.76" ybr="453.14" z_order="0">
+    </box>
+  </image>
+  <image id="19" name="frame_004180.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="658.46" ytl="309.84" xbr="732.32" ybr="472.31" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="719.25" ytl="281.08" xbr="774.11" ybr="415.84" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="363.01" ytl="285.02" xbr="409.05" ybr="410.21" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="642.86" ytl="281.17" xbr="733.32" ybr="444.29" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="1044.78" ytl="304.87" xbr="1123.23" ybr="459.90" z_order="0">
+    </box>
+  </image>
+  <image id="20" name="frame_004400.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="manual" occluded="0" xtl="587.70" ytl="293.65" xbr="628.95" ybr="431.14" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="785.16" ytl="279.89" xbr="842.18" ybr="408.38" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="927.43" ytl="329.70" xbr="986.40" ybr="486.47" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="717.94" ytl="276.14" xbr="778.40" ybr="393.18" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="932.99" ytl="287.90" xbr="991.96" ybr="340.40" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="362.82" ytl="272.70" xbr="414.30" ybr="409.94" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="540.65" ytl="296.03" xbr="593.40" ybr="432.16" z_order="0">
+    </box>
+  </image>
+  <image id="21" name="frame_004620.jpg" width="1280" height="720">
+    <box label="arbitro" source="manual" occluded="0" xtl="124.66" ytl="331.60" xbr="181.01" ybr="492.50" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="875.74" ytl="277.65" xbr="922.63" ybr="404.98" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="920.36" ytl="300.31" xbr="980.36" ybr="442.50" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="548.91" ytl="286.84" xbr="601.19" ybr="411.79" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="591.50" ytl="295.54" xbr="643.59" ybr="422.55" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="421.16" ytl="341.57" xbr="503.18" ybr="536.54" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="559.10" ytl="372.22" xbr="631.64" ybr="556.57" z_order="0">
+    </box>
+  </image>
+  <image id="22" name="frame_004840.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="501.58" ytl="288.61" xbr="558.84" ybr="421.80" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="425.67" ytl="419.75" xbr="532.65" ybr="645.71" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="766.35" ytl="279.82" xbr="839.53" ybr="409.37" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="688.80" ytl="386.73" xbr="781.57" ybr="609.08" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="219.52" ytl="304.82" xbr="287.64" ybr="441.33" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="725.11" ytl="268.30" xbr="786.87" ybr="376.00" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="594.62" ytl="310.47" xbr="650.21" ybr="449.51" z_order="0">
+    </box>
+  </image>
+  <image id="23" name="frame_005060.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="839.63" ytl="351.61" xbr="927.02" ybr="541.43" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="968.57" ytl="318.35" xbr="1076.55" ybr="476.90" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="559.32" ytl="280.04" xbr="622.91" ybr="410.73" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="1002.74" ytl="306.00" xbr="1080.30" ybr="456.60" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="835.68" ytl="352.80" xbr="910.60" ybr="497.45" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="281.04" ytl="281.66" xbr="329.73" ybr="426.21" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="604.29" ytl="288.38" xbr="693.81" ybr="438.26" z_order="0">
+    </box>
+  </image>
+  <image id="24" name="frame_005280.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="862.37" ytl="269.09" xbr="933.71" ybr="389.54" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="605.47" ytl="354.27" xbr="674.91" ybr="500.58" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="603.56" ytl="327.45" xbr="678.68" ybr="468.42" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="903.71" ytl="296.77" xbr="973.57" ybr="416.05" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="228.41" ytl="298.04" xbr="279.26" ybr="435.70" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="741.92" ytl="317.00" xbr="796.52" ybr="465.96" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="649.15" ytl="281.11" xbr="706.63" ybr="408.29" z_order="0">
+    </box>
+  </image>
+  <image id="25" name="frame_005500.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="971.39" ytl="289.70" xbr="1031.90" ybr="409.77" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="373.25" ytl="290.50" xbr="418.15" ybr="414.33" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="1187.39" ytl="294.87" xbr="1259.91" ybr="425.57" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="978.45" ytl="307.05" xbr="1048.51" ybr="453.73" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="1159.00" ytl="295.24" xbr="1210.40" ybr="437.60" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="751.63" ytl="298.28" xbr="828.57" ybr="396.69" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="775.20" ytl="297.20" xbr="818.90" ybr="377.68" z_order="0">
+    </box>
+  </image>
+  <image id="26" name="frame_005720.jpg" width="1280" height="720">
+    <box label="arbitro" source="manual" occluded="0" xtl="444.88" ytl="272.67" xbr="489.51" ybr="399.90" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="851.64" ytl="336.73" xbr="951.29" ybr="512.51" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="563.55" ytl="288.76" xbr="614.02" ybr="412.93" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="812.09" ytl="326.96" xbr="884.66" ybr="490.63" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="914.38" ytl="293.22" xbr="968.00" ybr="406.50" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="813.70" ytl="343.34" xbr="885.76" ybr="507.00" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="895.40" ytl="265.06" xbr="945.87" ybr="389.23" z_order="0">
+    </box>
+  </image>
+  <image id="27" name="frame_005940.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="423.72" ytl="328.66" xbr="471.69" ybr="507.80" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="740.19" ytl="306.78" xbr="800.97" ybr="458.15" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="635.45" ytl="282.32" xbr="687.93" ybr="400.99" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="256.81" ytl="335.58" xbr="315.04" ybr="509.31" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="331.87" ytl="279.10" xbr="377.85" ybr="414.27" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="707.56" ytl="303.96" xbr="764.93" ybr="426.03" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="786.56" ytl="310.29" xbr="849.09" ybr="462.69" z_order="0">
+    </box>
+  </image>
+  <image id="28" name="frame_006160.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="390.79" ytl="327.27" xbr="444.88" ybr="496.42" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="500.69" ytl="329.00" xbr="549.90" ybr="499.66" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="818.53" ytl="311.43" xbr="897.64" ybr="433.79" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="1015.81" ytl="347.93" xbr="1091.55" ybr="533.39" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="1070.55" ytl="354.14" xbr="1171.76" ybr="511.09" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="743.36" ytl="304.28" xbr="811.29" ybr="426.27" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="258.98" ytl="298.47" xbr="330.48" ybr="432.21" z_order="0">
+    </box>
+  </image>
+  <image id="29" name="frame_006380.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="990.45" ytl="347.01" xbr="1064.85" ybr="498.45" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="795.77" ytl="309.89" xbr="866.86" ybr="425.48" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="380.05" ytl="290.00" xbr="412.20" ybr="402.91" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="749.01" ytl="302.48" xbr="829.14" ybr="394.36" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="177.99" ytl="335.55" xbr="232.51" ybr="513.73" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="337.55" ytl="339.96" xbr="391.39" ybr="524.18" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="972.02" ytl="340.45" xbr="1085.68" ybr="476.59" z_order="0">
+    </box>
+  </image>
+  <image id="30" name="frame_006600.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="842.43" ytl="325.41" xbr="910.09" ybr="472.70" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="861.30" ytl="325.26" xbr="909.28" ybr="455.50" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="812.27" ytl="291.92" xbr="860.25" ybr="422.16" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="234.72" ytl="282.80" xbr="312.01" ybr="572.28" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="946.37" ytl="315.12" xbr="1012.68" ybr="450.58" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="503.45" ytl="395.08" xbr="584.36" ybr="583.23" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="118.71" ytl="314.53" xbr="183.09" ybr="470.80" z_order="0">
+    </box>
+  </image>
+  <image id="31" name="frame_006820.jpg" width="1280" height="720">
+    <box label="arbitro" source="manual" occluded="0" xtl="449.88" ytl="275.96" xbr="493.42" ybr="408.40" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="936.42" ytl="304.71" xbr="987.29" ybr="457.05" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="888.93" ytl="337.15" xbr="948.67" ybr="518.06" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="979.95" ytl="362.04" xbr="1051.68" ybr="571.15" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="1150.90" ytl="320.43" xbr="1213.78" ybr="450.78" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="886.56" ytl="300.10" xbr="924.10" ybr="421.90" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="841.82" ytl="298.69" xbr="911.66" ybr="454.12" z_order="0">
+    </box>
+  </image>
+  <image id="32" name="frame_007040.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="558.80" ytl="310.72" xbr="638.45" ybr="465.63" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="887.81" ytl="295.72" xbr="945.05" ybr="411.83" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="415.89" ytl="302.83" xbr="474.23" ybr="452.76" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="714.39" ytl="283.00" xbr="767.40" ybr="375.16" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="362.64" ytl="289.77" xbr="406.42" ybr="412.63" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="824.42" ytl="302.52" xbr="886.22" ybr="414.58" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="809.94" ytl="287.54" xbr="854.06" ybr="387.41" z_order="0">
+    </box>
+  </image>
+  <image id="33" name="frame_007260.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="640.54" ytl="345.21" xbr="731.34" ybr="536.70" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="249.19" ytl="302.82" xbr="304.83" ybr="435.58" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="443.31" ytl="389.25" xbr="541.31" ybr="625.14" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="548.57" ytl="281.91" xbr="596.16" ybr="400.43" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="472.91" ytl="340.45" xbr="530.19" ybr="477.78" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="286.37" ytl="314.99" xbr="345.69" ybr="473.61" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="677.32" ytl="289.99" xbr="723.57" ybr="425.75" z_order="0">
+    </box>
+  </image>
+  <image id="34" name="frame_007480.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="manual" occluded="0" xtl="530.40" ytl="283.10" xbr="592.60" ybr="415.40" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="660.13" ytl="366.02" xbr="774.28" ybr="567.64" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="815.49" ytl="297.84" xbr="872.43" ybr="426.26" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="581.36" ytl="302.15" xbr="651.29" ybr="434.98" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="146.65" ytl="330.16" xbr="210.53" ybr="485.01" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="581.14" ytl="353.40" xbr="683.90" ybr="554.68" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="816.35" ytl="282.60" xbr="850.08" ybr="408.33" z_order="0">
+    </box>
+  </image>
+  <image id="35" name="frame_007700.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="816.84" ytl="297.58" xbr="872.43" ybr="428.78" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="779.18" ytl="271.83" xbr="823.92" ybr="383.93" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="1229.75" ytl="442.06" xbr="1280.39" ybr="703.30" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="248.54" ytl="291.64" xbr="297.11" ybr="436.30" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="1007.77" ytl="393.64" xbr="1106.58" ybr="612.78" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="1047.88" ytl="365.26" xbr="1125.02" ybr="519.67" z_order="0">
+    </box>
+  </image>
+  <image id="36" name="frame_007920.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="manual" occluded="0" xtl="1028.46" ytl="323.30" xbr="1115.86" ybr="506.58" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="1102.06" ytl="348.44" xbr="1202.29" ybr="554.49" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="572.69" ytl="273.15" xbr="606.94" ybr="388.02" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="713.68" ytl="283.09" xbr="763.76" ybr="407.55" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="278.96" ytl="330.74" xbr="339.65" ybr="488.48" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="983.68" ytl="307.66" xbr="1049.28" ybr="467.43" z_order="0">
+    </box>
+  </image>
+  <image id="37" name="frame_008140.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="502.42" ytl="310.69" xbr="593.00" ybr="469.05" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="863.42" ytl="340.00" xbr="934.70" ybr="524.84" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="316.80" ytl="327.33" xbr="391.96" ybr="481.15" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="924.31" ytl="298.90" xbr="999.50" ybr="451.18" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="928.45" ytl="289.92" xbr="980.87" ybr="421.44" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="832.32" ytl="356.21" xbr="932.37" ybr="558.03" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="650.84" ytl="314.83" xbr="709.21" ybr="466.70" z_order="0">
+    </box>
+  </image>
+  <image id="38" name="frame_008360.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="664.02" ytl="345.49" xbr="739.03" ybr="552.43" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="105.23" ytl="335.82" xbr="183.06" ybr="499.78" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="384.10" ytl="367.71" xbr="461.99" ybr="566.39" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="602.40" ytl="306.51" xbr="656.30" ybr="434.17" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="803.98" ytl="294.34" xbr="855.19" ybr="428.11" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="715.00" ytl="286.19" xbr="771.11" ybr="416.32" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="517.69" ytl="292.32" xbr="594.55" ybr="403.19" z_order="0">
+    </box>
+  </image>
+  <image id="39" name="frame_008580.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="625.22" ytl="338.33" xbr="682.95" ybr="517.01" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="251.79" ytl="315.89" xbr="297.39" ybr="464.38" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="617.62" ytl="292.77" xbr="662.18" ybr="445.57" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="510.74" ytl="287.35" xbr="562.73" ybr="404.70" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="348.58" ytl="335.39" xbr="424.74" ybr="511.60" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="825.25" ytl="330.06" xbr="926.35" ybr="510.26" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="659.13" ytl="362.39" xbr="757.05" ybr="562.26" z_order="0">
+    </box>
+  </image>
+  <image id="40" name="frame_008800.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="688.70" ytl="307.49" xbr="749.24" ybr="449.34" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="477.16" ytl="297.65" xbr="539.18" ybr="425.69" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="530.27" ytl="328.76" xbr="611.72" ybr="498.15" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="177.59" ytl="298.86" xbr="238.20" ybr="437.26" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="672.09" ytl="374.42" xbr="764.44" ybr="581.92" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="161.89" ytl="408.50" xbr="285.10" ybr="661.89" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="444.35" ytl="294.41" xbr="507.20" ybr="411.24" z_order="0">
+    </box>
+  </image>
+  <image id="41" name="frame_009020.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="416.42" ytl="290.92" xbr="466.64" ybr="422.65" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="820.07" ytl="427.80" xbr="919.30" ybr="631.70" z_order="0">
+    </box>
+    <box label="arbitro" source="file" occluded="0" xtl="162.96" ytl="400.21" xbr="241.05" ybr="625.99" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="695.23" ytl="302.89" xbr="754.42" ybr="453.40" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="931.57" ytl="310.96" xbr="992.74" ybr="449.57" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="1009.59" ytl="308.22" xbr="1070.92" ybr="470.73" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="1079.78" ytl="334.36" xbr="1150.28" ybr="491.83" z_order="0">
+    </box>
+  </image>
+  <image id="42" name="frame_009240.jpg" width="1280" height="720">
+    <box label="arbitro" source="manual" occluded="0" xtl="279.55" ytl="302.10" xbr="334.33" ybr="436.21" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="694.25" ytl="293.17" xbr="749.42" ybr="403.77" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="424.90" ytl="305.52" xbr="486.02" ybr="434.90" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="740.94" ytl="273.73" xbr="774.80" ybr="396.50" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="771.00" ytl="285.56" xbr="804.86" ybr="408.33" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="561.93" ytl="310.56" xbr="622.33" ybr="444.85" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="895.62" ytl="295.83" xbr="953.20" ybr="429.01" z_order="0">
+    </box>
+  </image>
+  <image id="43" name="frame_009460.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="614.48" ytl="281.20" xbr="686.12" ybr="408.56" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="568.56" ytl="344.56" xbr="667.80" ybr="512.02" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="820.62" ytl="306.22" xbr="879.79" ybr="421.42" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="784.85" ytl="273.82" xbr="848.16" ybr="393.88" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="344.94" ytl="307.97" xbr="397.40" ybr="450.66" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="397.00" ytl="283.47" xbr="441.00" ybr="402.70" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="579.49" ytl="283.06" xbr="633.13" ybr="412.45" z_order="0">
+    </box>
+  </image>
+  <image id="44" name="frame_009680.jpg" width="1280" height="720">
+    <box label="arbitro" source="manual" occluded="0" xtl="154.75" ytl="313.65" xbr="208.70" ybr="461.85" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="1051.20" ytl="352.97" xbr="1139.05" ybr="553.87" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="674.06" ytl="464.73" xbr="770.00" ybr="718.74" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="358.14" ytl="514.86" xbr="476.91" ybr="719.77" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="334.41" ytl="333.97" xbr="433.05" ybr="513.76" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="1025.08" ytl="350.86" xbr="1102.19" ybr="515.19" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="747.60" ytl="346.44" xbr="836.31" ybr="527.65" z_order="0">
+    </box>
+  </image>
+  <image id="45" name="frame_009900.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="453.64" ytl="305.93" xbr="504.46" ybr="454.65" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="612.79" ytl="325.09" xbr="704.24" ybr="422.86" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="162.20" ytl="284.08" xbr="207.35" ybr="446.19" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="733.28" ytl="292.20" xbr="779.99" ybr="371.23" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="728.62" ytl="305.45" xbr="795.24" ybr="435.70" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="619.46" ytl="332.06" xbr="707.39" ybr="505.08" z_order="0">
+    </box>
+  </image>
+  <image id="46" name="frame_010120.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="719.40" ytl="277.74" xbr="768.43" ybr="393.83" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="996.43" ytl="280.40" xbr="1045.46" ybr="396.48" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="981.02" ytl="294.12" xbr="1044.66" ybr="421.41" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="710.65" ytl="321.19" xbr="771.39" ybr="488.39" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="507.81" ytl="305.76" xbr="556.84" ybr="455.06" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="755.01" ytl="284.37" xbr="815.75" ybr="408.72" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="358.88" ytl="284.27" xbr="417.97" ybr="406.79" z_order="0">
+    </box>
+  </image>
+  <image id="47" name="frame_010340.jpg" width="1280" height="720">
+    <box label="arbitro" source="manual" occluded="0" xtl="375.93" ytl="290.00" xbr="449.90" ybr="389.12" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="367.94" ytl="325.22" xbr="438.20" ybr="480.62" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="1090.70" ytl="402.46" xbr="1276.96" ybr="650.82" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="1176.75" ytl="336.85" xbr="1249.60" ybr="445.37" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="643.82" ytl="309.20" xbr="688.74" ybr="463.03" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="457.72" ytl="324.96" xbr="521.58" ybr="492.80" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="668.25" ytl="315.08" xbr="731.02" ybr="475.01" z_order="0">
+    </box>
+  </image>
+  <image id="48" name="frame_010560.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="1109.58" ytl="315.03" xbr="1169.17" ybr="474.93" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="639.72" ytl="321.35" xbr="706.46" ybr="431.89" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="403.80" ytl="285.36" xbr="449.27" ybr="412.34" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="565.35" ytl="304.34" xbr="635.76" ybr="407.86" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="920.95" ytl="296.44" xbr="978.11" ybr="422.45" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="1108.50" ytl="309.22" xbr="1196.43" ybr="423.48" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="876.18" ytl="270.79" xbr="912.10" ybr="384.75" z_order="0">
+    </box>
+  </image>
+  <image id="49" name="frame_010780.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="405.91" ytl="347.52" xbr="473.21" ybr="536.17" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="853.31" ytl="391.15" xbr="938.43" ybr="636.31" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="971.62" ytl="341.57" xbr="1047.47" ybr="522.19" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="142.10" ytl="340.36" xbr="203.66" ybr="519.21" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="917.41" ytl="355.74" xbr="1002.46" ybr="547.86" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="206.45" ytl="300.28" xbr="265.57" ybr="432.19" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="1045.43" ytl="284.32" xbr="1131.05" ybr="551.61" z_order="0">
+    </box>
+  </image>
+  <image id="50" name="frame_011000.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="705.70" ytl="300.77" xbr="757.41" ybr="435.63" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="773.07" ytl="303.12" xbr="848.76" ybr="462.86" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="1220.52" ytl="312.46" xbr="1268.39" ybr="461.54" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="942.37" ytl="282.41" xbr="988.77" ybr="397.76" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="999.77" ytl="285.19" xbr="1053.97" ybr="400.45" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="993.80" ytl="400.31" xbr="1124.95" ybr="579.93" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="405.33" ytl="269.54" xbr="458.52" ybr="412.91" z_order="0">
+    </box>
+  </image>
+  <image id="51" name="frame_011220.jpg" width="1280" height="720">
+    <box label="arbitro" source="manual" occluded="0" xtl="255.17" ytl="305.68" xbr="314.20" ybr="438.96" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="931.36" ytl="292.27" xbr="1052.04" ybr="496.43" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="994.10" ytl="326.99" xbr="1069.45" ybr="501.66" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="222.07" ytl="403.67" xbr="330.11" ybr="642.65" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="866.19" ytl="373.12" xbr="936.10" ybr="589.17" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="841.05" ytl="288.98" xbr="936.71" ybr="521.08" z_order="0">
+    </box>
+  </image>
+  <image id="52" name="frame_011440.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="669.11" ytl="300.56" xbr="718.89" ybr="434.84" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="969.23" ytl="307.83" xbr="1032.00" ybr="433.12" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="779.06" ytl="318.08" xbr="843.64" ybr="482.44" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="513.08" ytl="289.88" xbr="572.27" ybr="436.68" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="222.54" ytl="330.26" xbr="275.21" ybr="489.03" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="907.20" ytl="385.73" xbr="1023.94" ybr="561.41" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="1008.75" ytl="401.04" xbr="1128.46" ybr="610.56" z_order="0">
+    </box>
+  </image>
+  <image id="53" name="frame_011660.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="533.70" ytl="327.25" xbr="596.80" ybr="503.98" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="644.93" ytl="305.77" xbr="711.24" ybr="437.29" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="372.31" ytl="290.60" xbr="417.58" ybr="408.14" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="903.43" ytl="285.43" xbr="956.99" ybr="400.55" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="814.02" ytl="305.61" xbr="864.74" ybr="450.76" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="281.24" ytl="313.95" xbr="339.75" ybr="461.33" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="580.68" ytl="286.53" xbr="626.74" ybr="410.06" z_order="0">
+    </box>
+  </image>
+  <image id="54" name="frame_011880.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="file" occluded="0" xtl="1051.27" ytl="305.36" xbr="1135.98" ybr="436.09" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="293.81" ytl="293.60" xbr="349.09" ybr="425.58" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="698.54" ytl="363.59" xbr="854.92" ybr="595.40" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="876.39" ytl="314.33" xbr="920.72" ybr="469.91" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="564.76" ytl="373.24" xbr="657.51" ybr="550.27" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="837.10" ytl="310.98" xbr="889.60" ybr="456.36" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="588.39" ytl="292.94" xbr="650.12" ybr="403.24" z_order="0">
+    </box>
+  </image>
+  <image id="55" name="frame_012100.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="701.36" ytl="369.96" xbr="764.17" ybr="581.01" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="695.84" ytl="272.67" xbr="752.72" ybr="451.46" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="132.94" ytl="394.63" xbr="209.67" ybr="618.60" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="1000.69" ytl="319.05" xbr="1062.40" ybr="468.58" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="782.87" ytl="381.95" xbr="889.09" ybr="621.28" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="1082.36" ytl="321.26" xbr="1165.50" ybr="491.73" z_order="0">
+    </box>
+  </image>
+  <image id="56" name="frame_012320.jpg" width="1280" height="720">
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="805.47" ytl="268.80" xbr="865.70" ybr="362.87" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="1000.11" ytl="276.80" xbr="1048.40" ybr="394.76" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="979.09" ytl="288.47" xbr="1030.05" ybr="419.71" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="794.35" ytl="269.89" xbr="868.07" ybr="402.39" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="405.32" ytl="291.03" xbr="440.64" ybr="416.67" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="876.15" ytl="322.73" xbr="973.20" ybr="474.96" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="883.88" ytl="321.30" xbr="962.00" ybr="452.57" z_order="0">
+    </box>
+  </image>
+  <image id="57" name="frame_012540.jpg" width="1280" height="720">
+    <box label="arbitro" source="manual" occluded="0" xtl="14.64" ytl="333.17" xbr="72.76" ybr="502.63" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="592.94" ytl="300.19" xbr="642.23" ybr="437.66" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="847.10" ytl="274.75" xbr="893.15" ybr="390.27" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="870.19" ytl="291.14" xbr="917.75" ybr="421.39" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="281.72" ytl="336.13" xbr="370.94" ybr="519.11" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="520.05" ytl="283.87" xbr="568.63" ybr="405.64" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="562.46" ytl="353.46" xbr="641.84" ybr="548.96" z_order="0">
+    </box>
+  </image>
+  <image id="58" name="frame_012760.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="file" occluded="0" xtl="799.90" ytl="345.82" xbr="889.97" ybr="519.66" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="861.45" ytl="287.44" xbr="900.37" ybr="399.50" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="891.06" ytl="302.60" xbr="939.74" ybr="444.73" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="514.35" ytl="342.46" xbr="579.41" ybr="464.37" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="226.91" ytl="309.86" xbr="289.14" ybr="448.77" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="563.75" ytl="344.27" xbr="647.41" ybr="464.85" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="732.36" ytl="359.62" xbr="796.52" ybr="547.82" z_order="0">
+    </box>
+  </image>
+  <image id="59" name="frame_012980.jpg" width="1280" height="720">
+    <box label="jogador_claro" source="manual" occluded="0" xtl="956.20" ytl="328.90" xbr="1021.87" ybr="552.60" z_order="0">
+    </box>
+    <box label="jogador_claro" source="manual" occluded="0" xtl="606.70" ytl="295.26" xbr="666.54" ybr="396.11" z_order="0">
+    </box>
+    <box label="arbitro" source="manual" occluded="0" xtl="383.38" ytl="287.27" xbr="437.67" ybr="418.90" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="manual" occluded="0" xtl="934.15" ytl="322.22" xbr="1021.92" ybr="582.19" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="604.86" ytl="320.66" xbr="674.02" ybr="477.69" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="1002.75" ytl="312.01" xbr="1072.94" ybr="469.70" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="924.52" ytl="265.88" xbr="974.21" ybr="374.00" z_order="0">
+    </box>
+  </image>
+  <image id="60" name="frame_013200.jpg" width="1280" height="720">
+    <box label="arbitro" source="manual" occluded="0" xtl="177.34" ytl="302.59" xbr="237.46" ybr="442.27" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="572.46" ytl="327.15" xbr="630.34" ybr="480.20" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="553.29" ytl="335.43" xbr="618.41" ybr="504.03" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="612.08" ytl="290.40" xbr="674.88" ybr="422.91" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="1098.98" ytl="339.69" xbr="1173.79" ybr="518.89" z_order="0">
+    </box>
+    <box label="jogador_escuro" source="file" occluded="0" xtl="920.30" ytl="336.85" xbr="991.82" ybr="513.58" z_order="0">
+    </box>
+    <box label="jogador_claro" source="file" occluded="0" xtl="909.71" ytl="390.94" xbr="1014.19" ybr="566.01" z_order="0">
+    </box>
+  </image>
+</annotations>

@@ -1,0 +1,47 @@
+{
+  "task_id": "T006",
+  "attempt": 2,
+  "jogo": 5,
+  "source": {
+    "path": "Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo5_GUARANI_vs_BOTAFOGO.mp4",
+    "sha256": "0f7cd1e135753e278dae3a012ef58d9bf69f53fce3369d1fd81d0c0810d5b9fa",
+    "duration": 838.01
+  },
+  "output": {
+    "path": "Corte_videos/partidas_limpas/LPB_5s/Jogo5_GUARANI_vs_BOTAFOGO.mp4",
+    "name": "Jogo5_GUARANI_vs_BOTAFOGO.mp4",
+    "sha256": "0f7cd1e135753e278dae3a012ef58d9bf69f53fce3369d1fd81d0c0810d5b9fa",
+    "size_bytes": 117510331,
+    "duration": 838.01,
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "vcodec": "av1",
+    "acodec": "aac"
+  },
+  "cuts_csv": {
+    "path": "Corte_videos/auditoria_5s/jogo5/cuts.csv",
+    "sha256": "59de7ff11c98f915fd1bc3cfc83cff29b4eb22d9f41d9cbf9e55738f71bc3b90"
+  },
+  "cuts": [],
+  "kept_segments": [
+    {"start": 0.0, "end": 838.01}
+  ],
+  "expected_duration": 838.01,
+  "actual_duration": 838.01,
+  "delta": 0.0,
+  "tolerance": 0.2,
+  "decode_check": {
+    "command": "ffmpeg -v error -i Jogo5_GUARANI_vs_BOTAFOGO.mp4 -f null -",
+    "result": "ok, sem erros, saída vazia, exit 0"
+  },
+  "junctions": [],
+  "junctions_note": "cuts.csv contém apenas o cabeçalho (cuts_count=0); não há junções a inspecionar. Modo copy_identical_sha256 confirmado: sha256 da saída é idêntico ao da fonte.",
+  "render": {
+    "attempt_1_reused": true,
+    "command_if_rerendered": null,
+    "parameters": null,
+    "note": "Saída da tentativa 1 reaproveitada sem re-encode; verificação completa (ffprobe, decode integral, sha256, duração) confirmou conformidade total com a aceitação do contrato. Não houve necessidade de re-renderizar."
+  },
+  "verified_at": "2026-09-07T23:53:12Z"
+}

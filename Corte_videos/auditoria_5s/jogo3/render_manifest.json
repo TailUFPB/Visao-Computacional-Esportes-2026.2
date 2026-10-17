@@ -1,0 +1,82 @@
+{
+  "task_id": "T005",
+  "attempt": 3,
+  "jogo": 3,
+  "source": {
+    "path": "Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo3_BOTAFOGO_vs_BOTAFOGO_B.mp4",
+    "sha256": "bdb0e445abb967fda1a7d98886ac6e93f32323fca45615972fa6398a9f711166",
+    "duration": 926.019002
+  },
+  "output": {
+    "path": "Corte_videos/partidas_limpas/LPB_5s/Jogo3_BOTAFOGO_vs_BOTAFOGO_B.mp4",
+    "name": "Jogo3_BOTAFOGO_vs_BOTAFOGO_B.mp4",
+    "original_attempt_1_name": "Jogo3_BOTAFOGO_vs_BOTAFOGO_B_5s.mp4",
+    "renamed": true,
+    "sha256": "60e53b3d18fc623389843a5f6d0d8b3cc5c991753cd19356c3e6d3de00c3808e",
+    "size_bytes": 238575488,
+    "duration": 800.018866,
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "vcodec": "h264",
+    "acodec": "aac"
+  },
+  "cuts": {
+    "source_file": "Corte_videos/auditoria_5s/jogo3/cuts.csv",
+    "sha256": "c755f668f5e61dbd3f2cf7bf27e52e337235a9af05cfe6384c1ac5922459e51e",
+    "entries": [
+      {"video": "Jogo3_BOTAFOGO_vs_BOTAFOGO_B.mp4", "inicio": "00:00:42", "fim": "00:01:56", "motivo": "jogo_interrompido", "inicio_s": 42, "fim_s": 116, "duracao_s": 74},
+      {"video": "Jogo3_BOTAFOGO_vs_BOTAFOGO_B.mp4", "inicio": "00:09:20", "fim": "00:10:12", "motivo": "jogo_interrompido", "inicio_s": 560, "fim_s": 612, "duracao_s": 52}
+    ]
+  },
+  "kept_segments": [
+    {"start_s": 0, "end_s": 42},
+    {"start_s": 116, "end_s": 560},
+    {"start_s": 612, "end_s": 926.019002}
+  ],
+  "expected_duration": 800.019002,
+  "actual_duration": 800.018866,
+  "delta": -0.000136,
+  "tolerance": 0.4,
+  "decode_check": {
+    "command": "ffmpeg -v error -i Corte_videos/partidas_limpas/LPB_5s/Jogo3_BOTAFOGO_vs_BOTAFOGO_B.mp4 -f null -",
+    "result": "sem erros (stderr vazio, exit_code=0)"
+  },
+  "junctions": [
+    {
+      "cut": {"inicio": "00:00:42", "fim": "00:01:56"},
+      "output_time": 42.0,
+      "evidence_sheet": "sheet gerada em scratch local (nao versionada): render34/sheets_v2/jogo3_c1.png",
+      "sampling_correction_note": "Revisao de T005@2 (REWORK) apontou que a amostragem anterior em t_saida-0.033s (0.033 < 1/30 = 0.033333s) capturava o PRIMEIRO frame retomado, nao o ultimo mantido, por o seek do ffmpeg arredondar para o proximo frame com PTS >= alvo. Reamostrado por indice absoluto de frame via filtro select (decodificacao integral desde o inicio, sem seek fracionario): N=round(t_saida*30); frame anterior=N-1; frame posterior=N.",
+      "output_frame_index": {"N_minus_1": 1259, "N": 1260},
+      "source_frame_index": {"last_kept": 1259, "first_resumed": 3480},
+      "psnr_db": {"N_minus_1_vs_last_kept": 41.05, "N_vs_first_resumed": 40.92},
+      "observation": "SAIDA n=1259 (=N-1, t=41.9667s) e visualmente identica a FONTE n=1259 (ultimo frame mantido, t=41.9667s, PSNR average 41.05 dB): mesmo placar BOTAFOGO 0 x BOTAFOGO B 1, mesma disposicao de jogadores em disputa de bola proxima ao garrafao. SAIDA n=1260 (=N, t=42.0000s) e visualmente identica a FONTE n=3480 (primeiro frame retomado, t=116.0000s, PSNR average 40.92 dB): mesmo placar, jogadores avancando em direcao a cesta. Continuidade de acao e placar confirmada por inspecao visual da prancha (Read) e por PSNR; sem quadro congelado, salto perceptivel ou repeticao de trecho.",
+      "status": "ok"
+    },
+    {
+      "cut": {"inicio": "00:09:20", "fim": "00:10:12"},
+      "output_time": 486.0,
+      "evidence_sheet": "sheet gerada em scratch local (nao versionada): render34/sheets_v2/jogo3_c2.png",
+      "sampling_correction_note": "Idem: reamostrado por indice absoluto de frame em vez de t_saida-0.033s.",
+      "output_frame_index": {"N_minus_1": 14579, "N": 14580},
+      "source_frame_index": {"last_kept": 16799, "first_resumed": 18360},
+      "psnr_db": {"N_minus_1_vs_last_kept": 39.95, "N_vs_first_resumed": 39.29},
+      "observation": "SAIDA n=14579 (=N-1, t=485.9667s) e visualmente identica a FONTE n=16799 (ultimo frame mantido, t=559.9667s, PSNR average 39.95 dB): mesmo placar BOTAFOGO 12 x BOTAFOGO B 11, jogador #27 branco na mesma posicao proximo a linha de 3 pontos. SAIDA n=14580 (=N, t=486.0000s) e visualmente identica a FONTE n=18360 (primeiro frame retomado, t=612.0000s, PSNR average 39.29 dB): mesmo placar, jogada seguinte com disputa proxima ao garrafao. Continuidade confirmada por inspecao visual da prancha (Read) e por PSNR; sem quadro congelado, salto perceptivel ou repeticao de trecho.",
+      "status": "ok"
+    }
+  ],
+  "render": {
+    "attempt_1_reused": true,
+    "command_if_rerendered": null,
+    "parameters": {
+      "vcodec": "libx264",
+      "crf": 19,
+      "preset": "fast",
+      "acodec": "aac",
+      "threads": 3,
+      "fps": 30
+    }
+  },
+  "verified_at": "2026-09-08T00:08:00Z"
+}

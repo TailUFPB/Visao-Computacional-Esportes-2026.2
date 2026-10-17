@@ -1,0 +1,160 @@
+{
+  "trechos": {
+    "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_238s": {
+      "antes": {
+        "references": 24,
+        "consistent_identity_matches_optimal_mapping": 14,
+        "manual_identity_changes": 4,
+        "uncertain_references": 5,
+        "missing_references": 1,
+        "distinct_ids": 6,
+        "frames_with_more_than_six_projected": 3
+      },
+      "depois": {
+        "references": 24,
+        "consistent_identity_matches_optimal_mapping": 16,
+        "manual_identity_changes": 4,
+        "uncertain_references": 3,
+        "missing_references": 0,
+        "distinct_ids": 6,
+        "frames_with_more_than_six_projected": 4
+      },
+      "papel": "desenvolvimento"
+    },
+    "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_30s": {
+      "antes": {
+        "references": 22,
+        "consistent_identity_matches_optimal_mapping": 21,
+        "manual_identity_changes": 1,
+        "uncertain_references": 0,
+        "missing_references": 0,
+        "distinct_ids": 6,
+        "frames_with_more_than_six_projected": 6
+      },
+      "depois": {
+        "references": 22,
+        "consistent_identity_matches_optimal_mapping": 21,
+        "manual_identity_changes": 1,
+        "uncertain_references": 0,
+        "missing_references": 0,
+        "distinct_ids": 6,
+        "frames_with_more_than_six_projected": 6
+      },
+      "papel": "cego"
+    },
+    "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_447s": {
+      "antes": {
+        "references": 25,
+        "consistent_identity_matches_optimal_mapping": 21,
+        "manual_identity_changes": 2,
+        "uncertain_references": 1,
+        "missing_references": 0,
+        "distinct_ids": 6,
+        "frames_with_more_than_six_projected": 9
+      },
+      "depois": {
+        "references": 25,
+        "consistent_identity_matches_optimal_mapping": 21,
+        "manual_identity_changes": 2,
+        "uncertain_references": 1,
+        "missing_references": 0,
+        "distinct_ids": 6,
+        "frames_with_more_than_six_projected": 8
+      },
+      "papel": "cego"
+    },
+    "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_205s": {
+      "antes": {
+        "references": 16,
+        "consistent_identity_matches_optimal_mapping": 8,
+        "manual_identity_changes": 4,
+        "uncertain_references": 4,
+        "missing_references": 0,
+        "distinct_ids": 6,
+        "frames_with_more_than_six_projected": 50
+      },
+      "depois": {
+        "references": 16,
+        "consistent_identity_matches_optimal_mapping": 8,
+        "manual_identity_changes": 4,
+        "uncertain_references": 4,
+        "missing_references": 0,
+        "distinct_ids": 6,
+        "frames_with_more_than_six_projected": 31
+      },
+      "papel": "cego"
+    },
+    "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_30s": {
+      "antes": {
+        "references": 15,
+        "consistent_identity_matches_optimal_mapping": 8,
+        "manual_identity_changes": 3,
+        "uncertain_references": 4,
+        "missing_references": 0,
+        "distinct_ids": 6,
+        "frames_with_more_than_six_projected": 22
+      },
+      "depois": {
+        "references": 15,
+        "consistent_identity_matches_optimal_mapping": 7,
+        "manual_identity_changes": 6,
+        "uncertain_references": 1,
+        "missing_references": 0,
+        "distinct_ids": 6,
+        "frames_with_more_than_six_projected": 22
+      },
+      "papel": "cego"
+    },
+    "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_380s": {
+      "antes": {
+        "references": 11,
+        "consistent_identity_matches_optimal_mapping": 7,
+        "manual_identity_changes": 2,
+        "uncertain_references": 2,
+        "missing_references": 1,
+        "distinct_ids": 6,
+        "frames_with_more_than_six_projected": 3
+      },
+      "depois": {
+        "references": 11,
+        "consistent_identity_matches_optimal_mapping": 7,
+        "manual_identity_changes": 2,
+        "uncertain_references": 2,
+        "missing_references": 1,
+        "distinct_ids": 6,
+        "frames_with_more_than_six_projected": 5
+      },
+      "papel": "cego"
+    }
+  },
+  "totais": {
+    "antes_cego": {
+      "references": 89,
+      "consistent_identity_matches_optimal_mapping": 65,
+      "manual_identity_changes": 12,
+      "uncertain_references": 11,
+      "missing_references": 1
+    },
+    "antes_desenvolvimento": {
+      "references": 24,
+      "consistent_identity_matches_optimal_mapping": 14,
+      "manual_identity_changes": 4,
+      "uncertain_references": 5,
+      "missing_references": 1
+    },
+    "depois_cego": {
+      "references": 89,
+      "consistent_identity_matches_optimal_mapping": 64,
+      "manual_identity_changes": 15,
+      "uncertain_references": 8,
+      "missing_references": 1
+    },
+    "depois_desenvolvimento": {
+      "references": 24,
+      "consistent_identity_matches_optimal_mapping": 16,
+      "manual_identity_changes": 4,
+      "uncertain_references": 3,
+      "missing_references": 0
+    }
+  }
+}

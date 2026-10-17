@@ -1,0 +1,69 @@
+{
+  "task_id": "T005",
+  "attempt": 3,
+  "jogo": 4,
+  "source": {
+    "path": "Corte_videos/partidas_cortadas/Torneio 3X3 - LPB - 3/Jogo4_DYNAMITE_vs_GUARANI.mp4",
+    "sha256": "af16ad09925a755f667015c8f5d36fe494f029c960ff68d96bd3baabe63ae383",
+    "duration": 897.000998
+  },
+  "output": {
+    "path": "Corte_videos/partidas_limpas/LPB_5s/Jogo4_DYNAMITE_vs_GUARANI.mp4",
+    "name": "Jogo4_DYNAMITE_vs_GUARANI.mp4",
+    "original_attempt_1_name": "Jogo4_DYNAMITE_vs_GUARANI_5s.mp4",
+    "renamed": true,
+    "sha256": "652a7a182c4897f7e9393d61cedf19765d0833327f5c55d9b05099900984ec47",
+    "size_bytes": 238806363,
+    "duration": 835.000998,
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "vcodec": "h264",
+    "acodec": "aac"
+  },
+  "cuts": {
+    "source_file": "Corte_videos/auditoria_5s/jogo4/cuts.csv",
+    "sha256": "f85f580b0e7fdf3b2733ebc31f60f53078a142efccf422ab900df1449150932e",
+    "entries": [
+      {"video": "Jogo4_DYNAMITE_vs_GUARANI.mp4", "inicio": "00:09:18", "fim": "00:10:20", "motivo": "jogo_interrompido", "inicio_s": 558, "fim_s": 620, "duracao_s": 62}
+    ]
+  },
+  "kept_segments": [
+    {"start_s": 0, "end_s": 558},
+    {"start_s": 620, "end_s": 897.000998}
+  ],
+  "expected_duration": 835.000998,
+  "actual_duration": 835.000998,
+  "delta": 0.0,
+  "tolerance": 0.3,
+  "decode_check": {
+    "command": "ffmpeg -v error -i Corte_videos/partidas_limpas/LPB_5s/Jogo4_DYNAMITE_vs_GUARANI.mp4 -f null -",
+    "result": "sem erros (stderr vazio, exit_code=0)"
+  },
+  "junctions": [
+    {
+      "cut": {"inicio": "00:09:18", "fim": "00:10:20"},
+      "output_time": 558.0,
+      "evidence_sheet": "sheet gerada em scratch local (nao versionada): render34/sheets_v2/jogo4_c1.png",
+      "sampling_correction_note": "Revisao de T005@2 (REWORK) apontou que a amostragem anterior em t_saida-0.033s (0.033 < 1/30 = 0.033333s) capturava o PRIMEIRO frame retomado, nao o ultimo mantido, por o seek do ffmpeg arredondar para o proximo frame com PTS >= alvo. Reamostrado por indice absoluto de frame via filtro select (decodificacao integral desde o inicio, sem seek fracionario): N=round(t_saida*30); frame anterior=N-1; frame posterior=N.",
+      "output_frame_index": {"N_minus_1": 16739, "N": 16740},
+      "source_frame_index": {"last_kept": 16739, "first_resumed": 18600},
+      "psnr_db": {"N_minus_1_vs_last_kept": 40.27, "N_vs_first_resumed": 39.76},
+      "observation": "SAIDA n=16739 (=N-1, t=557.9667s) e visualmente identica a FONTE n=16739 (ultimo frame mantido, t=557.9667s, PSNR average 40.27 dB; indices coincidem pois nao ha corte anterior neste jogo): mesmo placar DYNAMITE 8 x GUARANI 15, mesma disposicao de jogadoras proximo ao garrafao. SAIDA n=16740 (=N, t=558.0000s) e visualmente identica a FONTE n=18600 (primeiro frame retomado, t=620.0000s, PSNR average 39.76 dB): mesmo placar, jogadoras nas mesmas posicoes de retomada. Continuidade de acao e placar confirmada por inspecao visual da prancha (Read) e por PSNR; sem quadro congelado, salto perceptivel ou repeticao de trecho.",
+      "status": "ok"
+    }
+  ],
+  "render": {
+    "attempt_1_reused": true,
+    "command_if_rerendered": null,
+    "parameters": {
+      "vcodec": "libx264",
+      "crf": 19,
+      "preset": "fast",
+      "acodec": "aac",
+      "threads": 3,
+      "fps": 30
+    }
+  },
+  "verified_at": "2026-09-08T00:08:00Z"
+}

@@ -3,6 +3,7 @@ import numpy as np
 
 from ..core.frame_data import FrameData
 from ..core.pipeline_step import PipelineStep
+from ..detectors.players.classes import REFEREE
 from ..segmentation.player_segmentation import PlayerSegmenter
 from .team_classifier import TeamClassifier
 from .team_vote_manager import TeamVoteManager
@@ -16,6 +17,7 @@ class TeamAssignmentStep(PipelineStep):
         vote_manager: TeamVoteManager,
         player_class_ids: Optional[List[int]] = None,
         team_names: Optional[Dict[int, str]] = None,
+        max_vote_overlap: Optional[float] = None,
     ):
         self.classifier = classifier
         self.segmenter = segmenter
@@ -23,6 +25,26 @@ class TeamAssignmentStep(PipelineStep):
         
         self.player_class_ids = set(player_class_ids) if player_class_ids else {0}
         self.team_names = team_names or {0: "Time 1", 1: "Time 2"}
+        # Fração da caixa coberta por outra pessoa acima da qual o jogador não vota:
+        # o recorte mistura dois uniformes. None = sempre vota.
+        self.max_vote_overlap = max_vote_overlap
+
+    def _covered_fraction(self, idx: int, detections) -> float:
+        """Maior fração da caixa `idx` coberta pela caixa de outra pessoa."""
+        x1, y1, x2, y2 = detections[idx][:4]
+        area = (x2 - x1) * (y2 - y1)
+        if area <= 0:
+            return 0.0
+        covered = 0.0
+        for other_idx, other in enumerate(detections):
+            class_id = int(other[5])
+            if other_idx == idx or (class_id not in self.player_class_ids and class_id != REFEREE):
+                continue
+            width = min(x2, other[2]) - max(x1, other[0])
+            height = min(y2, other[3]) - max(y1, other[1])
+            if width > 0 and height > 0:
+                covered = max(covered, width * height / area)
+        return covered
 
     def process(self, data: FrameData) -> FrameData:
         # 1. Prepara o FrameData
@@ -57,6 +79,12 @@ class TeamAssignmentStep(PipelineStep):
                 if last_team >= 0:
                     data.team_ids[idx] = last_team
                 continue
+
+            if self.max_vote_overlap is not None:
+                last_team = self.vote_manager.get_last_known_team(track_id)
+                if last_team >= 0 and self._covered_fraction(idx, data.detections) > self.max_vote_overlap:
+                    data.team_ids[idx] = last_team
+                    continue
 
             valid_indices.append(idx)
             valid_crops.append(crop)

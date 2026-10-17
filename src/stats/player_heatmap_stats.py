@@ -3,6 +3,8 @@ from typing import Dict, List, Optional, Tuple, Any
 import numpy as np
 import cv2
 import pandas as pd
+
+from ..detectors.players.classes import TEAM_PLAYER_CLASS_IDS
  
  
 class PlayerHeatmapTracker:
@@ -11,9 +13,18 @@ class PlayerHeatmapTracker:
             self,
             fps: float = 30,
             heatmap_resolution: float = 1.0,  # fixed: was 0.1 (metres), now 1.0 (pixels/units)
+            player_class_ids=TEAM_PLAYER_CLASS_IDS,
+            smoothing_alpha: float = 0.3,
+            max_speed_mps: float = 9.0,
     ):
         self.fps = fps
         self.heatmap_resolution = heatmap_resolution
+        # Só jogadores entram nas estatísticas (bola, aro, árbitro e número ficam de fora)
+        self.player_class_ids = set(player_class_ids)
+        # Média móvel exponencial da posição: tira o tremor da caixa, que somaria distância falsa
+        self.smoothing_alpha = smoothing_alpha
+        # Acima disso (~32 km/h) o salto é troca de ID ou erro de detecção, não corrida
+        self.max_speed_mps = max_speed_mps
  
         self.player_positions: Dict[int, List[Tuple[int, float, float]]] = defaultdict(list)
         self.player_distances: Dict[int, float] = defaultdict(float)
@@ -53,7 +64,6 @@ class PlayerHeatmapTracker:
         ys = [y for _, y in template.values()]
         width  = float(max(xs))
         length = float(max(ys))
-        print(f"[PlayerHeatmapTracker] Auto-detected court bounds: {width:.1f} x {length:.1f} (template units)")
         self.set_court_dimensions(width, length)
  
     def set_world_scale(self, pixels_per_metre: float):
@@ -120,20 +130,23 @@ class PlayerHeatmapTracker:
             if len(det) < 7:
                 continue
  
-            x1, y1, x2, y2, _, _, track_id = det[:7]
+            x1, y1, x2, y2, _, class_id, track_id = det[:7]
             track_id = int(track_id)
  
-            if track_id < 0:
+            if track_id < 0 or int(class_id) not in self.player_class_ids:
                 continue
  
-            center_px = np.array([(x1 + x2) / 2.0, (y1 + y2) / 2.0])
-            world_pt  = self._pixel_to_world(center_px, homography_matrix)
+            # A homografia só vale para pontos no chão: usa o pé, não o centro da caixa
+            foot_px  = np.array([(x1 + x2) / 2.0, y2])
+            world_pt = self._pixel_to_world(foot_px, homography_matrix)
  
             if not np.all(np.isfinite(world_pt)):
                 continue
  
             if not self._is_within_court(world_pt):
                 continue
+
+            world_pt = self._smooth(track_id, frame_id, world_pt)
  
             self.player_positions[track_id].append((frame_id, float(world_pt[0]), float(world_pt[1])))
             self._update_distance_and_speed(track_id, frame_id, world_pt)
@@ -160,6 +173,13 @@ class PlayerHeatmapTracker:
         world = world / world[2]
         return world[:2]
  
+    def _smooth(self, track_id: int, frame_id: int, world_pt: np.ndarray) -> np.ndarray:
+        prev = self._last_position.get(track_id)
+        # Sem histórico recente (>0,5 s), recomeça a média na posição atual
+        if prev is None or frame_id - self._last_frame[track_id] > self.fps * 0.5:
+            return world_pt
+        return self.smoothing_alpha * world_pt + (1 - self.smoothing_alpha) * prev
+
     def _update_distance_and_speed(self, track_id: int, frame_id: int, world_pt: np.ndarray):
         if track_id in self._last_position:
             prev_pt    = self._last_position[track_id]
@@ -169,11 +189,12 @@ class PlayerHeatmapTracker:
                 # distance in template units → convert to metres
                 dist_units = float(np.linalg.norm(world_pt - prev_pt))
                 dist_m     = dist_units * self._world_to_metres
-                self.player_distances[track_id] += dist_m
- 
                 dt = (frame_id - prev_frame) / self.fps
-                if dt > 0:
-                    speed_ms = dist_m / dt          # m/s
+                speed_ms = dist_m / dt if dt > 0 else 0.0
+
+                # Salto impossível: não conta distância nem velocidade (a posição nova vira a referência)
+                if speed_ms <= self.max_speed_mps:
+                    self.player_distances[track_id] += dist_m
                     self.player_speeds[track_id].append((frame_id, speed_ms))
  
         self._last_position[track_id] = world_pt
@@ -225,12 +246,12 @@ class PlayerHeatmapTracker:
  
         return hm
  
-    def get_stats_dataframe(self) -> pd.DataFrame:
+    def get_stats_dataframe(self, min_frames: int = 0) -> pd.DataFrame:
         rows = []
  
         for tid in self.player_positions.keys():
             positions = self.player_positions[tid]
-            if not positions:
+            if len(positions) < max(min_frames, 1):
                 continue
  
             # fixed: speeds are (frame_id, speed_m/s) tuples

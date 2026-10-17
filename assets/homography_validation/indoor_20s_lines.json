@@ -1,0 +1,53 @@
+{
+  "validation_lines": [
+    {
+      "name": "far sideline",
+      "axis": 0,
+      "value": 0,
+      "image_px": [
+        [
+          430,
+          166
+        ],
+        [
+          510,
+          178
+        ],
+        [
+          600,
+          190
+        ]
+      ]
+    },
+    {
+      "name": "baseline",
+      "axis": 1,
+      "value": 0,
+      "image_px": [
+        [
+          605,
+          230
+        ],
+        [
+          559,
+          280
+        ],
+        [
+          535,
+          306
+        ]
+      ]
+    }
+  ],
+  "validation_arcs": [],
+  "source_image": "assets/homography_validation/indoor_20s.png",
+  "source_time_s": 20,
+  "source_size_px": [
+    640,
+    360
+  ],
+  "source_sha256": "0537d547896f0e1411f01aa239404ddae37a8f2a78f18a784d7239b2b461b062",
+  "units": "nominal_m",
+  "dimension_note": "Nominal lane width 4.9 m / free-throw depth 5.8 m. Gym not surveyed; 14 m display extent assumed. Floor-line pixel alignment is the primary check.",
+  "annotation_note": "manual visual samples; approx 3px indoor / 4px outdoor uncertainty; not surveyed physical coordinates"
+}

@@ -1,0 +1,30 @@
+{
+  "note":"Manual identities from raw crops at five timestamps in a different 15-second interval, source time1200s. Created before inspecting selected tracker results; selected parameters frozen from first clip. Only clearly visible persons scored; camera cropping and very small shoe-only detections excluded. A curly-haired black player enters near the end. IDs reset per clip, so this does not test cross-clip identity persistence. No feet ground truth, no dense MOT annotation.",
+  "references":[
+    {"frame":30,"detection_index":0,"person":"pink18"},
+    {"frame":30,"detection_index":1,"person":"black1_blond"},
+    {"frame":30,"detection_index":2,"person":"pink_short"},
+    {"frame":30,"detection_index":3,"person":"black30"},
+    {"frame":30,"detection_index":4,"person":"black8_active"},
+    {"frame":30,"detection_index":5,"person":"pink17"},
+    {"frame":60,"detection_index":0,"person":"pink18"},
+    {"frame":60,"detection_index":1,"person":"black30"},
+    {"frame":60,"detection_index":2,"person":"black1_blond"},
+    {"frame":60,"detection_index":3,"person":"pink_short"},
+    {"frame":60,"detection_index":4,"person":"pink17"},
+    {"frame":60,"detection_index":5,"person":"black8_active"},
+    {"frame":120,"detection_index":0,"person":"pink_short"},
+    {"frame":120,"detection_index":1,"person":"pink17"},
+    {"frame":120,"detection_index":2,"person":"black1_blond"},
+    {"frame":120,"detection_index":3,"person":"black8_active"},
+    {"frame":120,"detection_index":4,"person":"pink18"},
+    {"frame":180,"detection_index":0,"person":"black8_active"},
+    {"frame":180,"detection_index":1,"person":"pink18"},
+    {"frame":180,"detection_index":2,"person":"pink17"},
+    {"frame":224,"detection_index":0,"person":"black30"},
+    {"frame":224,"detection_index":2,"person":"pink17"},
+    {"frame":224,"detection_index":3,"person":"pink18"},
+    {"frame":224,"detection_index":4,"person":"black8_active"},
+    {"frame":224,"detection_index":5,"person":"black_returning"}
+  ]
+}

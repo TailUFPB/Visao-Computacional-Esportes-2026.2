@@ -1,0 +1,16 @@
+{
+  "note": "Manual line samples in frame at 20 seconds, outside the 0-10 second calibration/replay interval. Frozen models; nominal dimensions, not a surveyed metric reference.",
+  "indoor": {
+    "validation_lines": [
+      {"name":"far sideline", "axis":0, "value":0, "image_px":[[430,166],[510,178],[600,190]]},
+      {"name":"baseline", "axis":1, "value":0, "image_px":[[605,230],[559,280],[535,306]]}
+    ], "validation_arcs": []
+  },
+  "outdoor": {
+    "validation_lines": [
+      {"name":"free throw", "axis":1, "value":5.8, "image_px":[[500,480],[740,468]]},
+      {"name":"left lane", "axis":0, "value":5.05, "image_px":[[500,445],[498,469]]},
+      {"name":"right lane", "axis":0, "value":9.95, "image_px":[[728,441],[747,456]]}
+    ], "validation_arcs": []
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "source_image":"assets/homography_validation/paulista_10m30s.jpg",
+  "source_time_s":630,
+  "source_frame_in_test":450,
+  "source_size_px":[1280,720],
+  "units":"nominal_m",
+  "annotation_note":"Manual visible arc samples outside the 600-610s calibration image interval. Curves distinct from the four yellow-lane seed corners. Same camera; dimensions assumed standard, not surveyed. About 3-5px visual annotation uncertainty. The line refinement uses some of these curve types in its training image; this is a temporal holdout, not withheld physical features.",
+  "validation_lines":[],
+  "validation_arcs":[
+    {"name":"two-point arc","center_m":[7.5,1.575],"radius_m":6.75,
+     "image_px":[[314,430],[312,466],[325,509],[350,548],[380,578],[423,610],[486,646],[601,692],[660,717]]},
+    {"name":"restricted-area arc","center_m":[7.5,1.575],"radius_m":1.25,
+     "image_px":[[862,380],[862,406],[890,426],[937,434],[985,434],[1049,432]]}
+  ]
+}

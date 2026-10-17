@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "jogo": 3,
+  "duration_seconds": 926.019002,
+  "coverage": {
+    "rate": "1 fps",
+    "frame_grid": "5x5; 25 segundos por prancha",
+    "interval": "00:00:00-00:15:26.019",
+    "sheets_viewed": "sheets_1fps/sheet_001.jpg até sheets_1fps/sheet_038.jpg (38/38, todas vistas)",
+    "candidate_refinement": [
+      {"rate": "5 fps", "interval": "00:00:20-00:02:20", "sheets_viewed": "refine_5fps_a/sheet_001.jpg até refine_5fps_a/sheet_024.jpg (24/24, todas vistas)"},
+      {"rate": "5 fps", "interval": "00:08:55-00:10:45", "sheets_viewed": "refine_5fps_b/sheet_001.jpg até refine_5fps_b/sheet_022.jpg (22/22, todas vistas)"},
+      {"rate": "1 fps", "interval": "00:00:25-00:00:35", "frames_viewed": "rework_c1/t_25.jpg até t_35.jpg (11/11, todos vistos)"},
+      {"rate": "1 fps", "interval": "00:01:55-00:02:06", "frames_viewed": "rework_c1/t_115.jpg até t_126.jpg (12/12, todos vistos)"},
+      {"rate": "1 fps", "interval": "00:00:42-00:02:05", "sheets_viewed": "rework_c1_post/sheet_001.jpg até sheet_004.jpg (4/4, todas vistas; 84 frames)"},
+      {"rate": "5 fps", "interval": "00:00:32-00:00:48", "sheets_viewed": "rework_c1_post/start_5fps/sheet_001.jpg até sheet_004.jpg (4/4, todas vistas)"},
+      {"rate": "5 fps", "interval": "00:01:56-00:02:06", "sheets_viewed": "rework_c1_post/end_5fps/sheet_001.jpg até sheet_002.jpg (2/2, todas vistas)"},
+      {"rate": "1 fps", "interval": "00:09:10-00:10:30", "frames_viewed": "rework_c2/t_550,t_552,t_554,t_556,t_558,t_560,t_600,t_602,t_604,t_606,t_608,t_610,t_612,t_614,t_616,t_618,t_620,t_622,t_624,t_626,t_628,t_630.jpg (22 frames vistos)"},
+      {"rate": "1 fps", "interval": "00:10:08-00:10:16", "frames_viewed": "rework_c2/t_608.jpg até t_616.jpg (9/9, todos vistos)"}
+    ]
+  },
+  "coverage_complete": true,
+  "unresolved_candidates": []
+}
