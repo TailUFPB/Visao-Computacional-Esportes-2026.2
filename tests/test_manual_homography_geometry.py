@@ -14,6 +14,7 @@ POINTS_JSON = (
 )
 
 
+@unittest.skipUnless(POINTS_JSON.is_file(), f"calibração local ausente: {POINTS_JSON}")
 class ManualHomographyGeometryTest(unittest.TestCase):
     def test_camera_anchors_project_to_target_anchors(self) -> None:
         with POINTS_JSON.open(encoding="utf-8") as file:
