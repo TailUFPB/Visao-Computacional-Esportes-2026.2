@@ -329,6 +329,44 @@ uv run python scripts/eval_shot_outcome.py         # regras x GBM no split por j
 - Resultado em `outputs/shooting/eval_outcome.json`, com a varredura de X
   da regra ball-in-basket na validação. `--save-model` grava o GBM.
 
+### 5d. Acerto/erro pelo movimento da rede
+
+```bash
+uv run python scripts/shot_dataset.py outcome-features \
+    --video LPB1_Jogo15=outputs/shooting/Jogo15_realinhado.mp4
+uv run python scripts/eval_outcome_rule.py --sweep
+```
+
+A regra proposta na task, `ball-in-basket` perto do aro, não tem sinal
+(ver 5c). O cache de tracks só guarda detecções com confiança ≥ 0,5, e a bola aparece
+em ~10% dos frames pós-release, só ~2 vezes perto do aro: "cruzou o aro de
+cima para baixo" aparece em 6 de 37 acertos e em 7 de 84 erros. A regra
+usa os pixels: a câmera é parada e o aro está em `rims.json`, e quando a
+bola entra, a rede balança.
+
+- Código em `src/actions/shot_dataset/net_motion.py`.
+- `outcome-features` lê, para cada arremesso, do release até release + 3 s,
+  e mede a diferença média entre frames numa caixa sobre a rede (0,2 a 1,3
+  larguras de aro abaixo do centro) e numa caixa de controle ao lado do aro.
+  Grava `data/shooting/outcome_features.csv`, que vai para o Drive: quem
+  não tem os vídeos consegue avaliar e treinar. Jogos sem vídeo são pulados
+  e as linhas de outros jogos ficam, então cada pessoa roda nos vídeos que
+  tem.
+- O comando recusa um vídeo com número de frames diferente do cache (outra
+  versão, com outros cortes, desalinha tudo sem dar erro). Para esses
+  jogos, passe a versão realinhada com `--video JOGO=caminho`.
+- `eval_outcome_rule.py` escolhe o limiar de `net_peak` no treino (maior
+  acurácia balanceada) e mede na validação: acurácia, F1 de make, matriz de
+  confusão e FG% real x previsto por jogo, sem os `unsure`. Resultado em
+  `outputs/shooting/eval_outcome_rule.json`.
+
+Primeiro resultado (v4, só os jogos com vídeo: treino 13, 14 e 15 com 22
+arremessos; validação 11, 12 e 16 com 32): limiar 8,35, **acurácia 0,81,
+F1 de make 0,70**, FG% previsto 31% contra 31% real. Os acertos perdidos
+ficaram logo abaixo do limiar (7,7–7,9); os falsos acertos têm pico alto
+(9–14), provavelmente bola que bate no aro e mexe a rede. O treino tem só
+5 acertos, então o limiar ainda é instável: faltam os jogos 1–4.
+
 ### 6. Usar no pipeline
 
 ```bash
