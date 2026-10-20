@@ -28,6 +28,19 @@ from .clips import (
 )
 from .events import EventMetrics, ShotEvent, detect_events, match_events
 from .layout import GameSplit, ShotDatasetLayout, dataset_fingerprint, make_game_split, write_manifest
+from .outcome import (
+    NetMotionConfig,
+    OutcomeFeatures,
+    OutcomeMetrics,
+    best_threshold,
+    compute_outcome_features,
+    labeled_pairs,
+    load_outcome_features,
+    net_motion_profile,
+    rule_predicts_make,
+    save_outcome_features,
+    summarize_profile,
+)
 from .replay import ReplayResult, replay_game
 from .rims import RimPosition, guess_rim, load_rims, save_rims
 from .tracks import CachedPoseEstimator, GameTracks, TrackRecorderStep
@@ -40,6 +53,9 @@ __all__ = [
     "same_shot_twins", "save_clips",
     "EventMetrics", "ShotEvent", "detect_events", "match_events",
     "GameSplit", "ShotDatasetLayout", "dataset_fingerprint", "make_game_split", "write_manifest",
+    "NetMotionConfig", "OutcomeFeatures", "OutcomeMetrics", "best_threshold", "compute_outcome_features",
+    "labeled_pairs", "load_outcome_features", "net_motion_profile", "rule_predicts_make", "save_outcome_features",
+    "summarize_profile",
     "ReplayResult", "replay_game",
     "RimPosition", "guess_rim", "load_rims", "save_rims",
     "CachedPoseEstimator", "GameTracks", "TrackRecorderStep",
