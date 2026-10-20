@@ -14,6 +14,20 @@
         "trocas": 9,
         "?": 10,
         "perdidas": 1
+      },
+      "pose + base": {
+        "refs": 58,
+        "certos": 36,
+        "trocas": 12,
+        "?": 7,
+        "perdidas": 1
+      },
+      "pose + frozen": {
+        "refs": 58,
+        "certos": 43,
+        "trocas": 7,
+        "?": 6,
+        "perdidas": 1
       }
     },
     "teste E2": {
@@ -29,6 +43,20 @@
         "certos": 21,
         "trocas": 6,
         "?": 3,
+        "perdidas": 1
+      },
+      "pose + base": {
+        "refs": 35,
+        "certos": 19,
+        "trocas": 8,
+        "?": 5,
+        "perdidas": 1
+      },
+      "pose + frozen": {
+        "refs": 35,
+        "certos": 23,
+        "trocas": 6,
+        "?": 4,
         "perdidas": 1
       }
     },
@@ -316,6 +344,20 @@
         "trocas": 3,
         "?": 7,
         "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 23,
+        "certos": 17,
+        "trocas": 4,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 23,
+        "certos": 20,
+        "trocas": 1,
+        "?": 2,
+        "perdidas": 0
       }
     },
     "desenvolvimento Final": {
@@ -468,6 +510,20 @@
         "certos": 15,
         "trocas": 5,
         "?": 2,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 25,
+        "certos": 13,
+        "trocas": 7,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 25,
+        "certos": 17,
+        "trocas": 4,
+        "?": 3,
         "perdidas": 0
       }
     },
@@ -755,6 +811,20 @@
         "trocas": 1,
         "?": 1,
         "perdidas": 1
+      },
+      "pose + base": {
+        "refs": 10,
+        "certos": 6,
+        "trocas": 1,
+        "?": 1,
+        "perdidas": 1
+      },
+      "pose + frozen": {
+        "refs": 10,
+        "certos": 6,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 1
       }
     },
     "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_447s": {
@@ -906,6 +976,20 @@
         "trocas": 2,
         "?": 5,
         "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 13,
+        "certos": 10,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 13,
+        "certos": 13,
+        "trocas": 0,
+        "?": 0,
+        "perdidas": 0
       }
     },
     "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_205s": {
@@ -1052,6 +1136,20 @@
         "perdidas": 0
       },
       "r1 depois (margem)": {
+        "refs": 10,
+        "certos": 7,
+        "trocas": 1,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 10,
+        "certos": 7,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + frozen": {
         "refs": 10,
         "certos": 7,
         "trocas": 1,

@@ -40,6 +40,11 @@ o ajuste interativo do tuner do Marco, que precisa de alguém na tela.
 
 ## 2. Times — regras de cor por jogo × `TeamClassifierColor`
 
+> **Correção (rodada 2):** a comparação desta seção é injusta com o classificador do Carlos. Ele
+> recebeu recortes da caixa inteira, com a quadra azul e o garrafão amarelo no histograma, mas foi
+> feito para recortes segmentados (`CourtTeamCalibrator`, como a Sarah usa no `main_3x3.py`). Sem
+> fundo, ele acerta 94,3% na E2 e 86,9% na Final, mais que as regras de cor. Ver a seção 7.
+
 Contra os rótulos CVAT de Sarah e Chaves (≈60 frames por partida; `task4/team_compare.py` →
 `times.json`). O classificador do Carlos foi ajustado sem rótulos com recortes dos trechos.
 
@@ -103,7 +108,7 @@ A busca de parâmetros do tracker (`task4/tune_dev.py`) mostrou pouca sensibilid
 | `assets/court_3x3_fiba.json` | **Adota** | Mesmo sistema de coordenadas do Thiago (x 0–15, y 0–11, cesta em 7,5; 1,575); um modelo de quadra só. |
 | `static_homography_step.py` | **Não adota** | O pipeline do Thiago não é por steps; a homografia fixa entra como `config/refined.json`. |
 | `court_filter_step.py` | **Adota em parte** | Mesmo teste (centro da base da caixa contra o retângulo com margem): 0 discordâncias em 42.286 pessoas (`filtro_quadra.json`). Ficou a ideia — limites vindos da config/modelo de quadra — sem a classe. |
-| `team_classifier_color.py` + `court_team_calibrator.py` | **Não adota** | Por detecção, perdeu para as regras por jogo nas duas partidas (77 × 92 % na E2; 49 × 72 % na Final) e não separa árbitro com 2 grupos. A ideia de cor por jogo em config foi adotada. |
+| `team_classifier_color.py` + `court_team_calibrator.py` | ~~Não adota~~ **Adota (rodada 2)** | A decisão abaixo veio da comparação injusta (recortes com fundo); ver a seção 7. Texto original: | Por detecção, perdeu para as regras por jogo nas duas partidas (77 × 92 % na E2; 49 × 72 % na Final) e não separa árbitro com 2 grupos. A ideia de cor por jogo em config foi adotada. |
 | `main_3x3.py` + `stats_step.py` | **Não adota agora** | Integrar o tracking v2 nele é feature nova; fora do escopo desta task. |
 
 ## 5. Melhorias de código
@@ -130,7 +135,69 @@ A busca de parâmetros do tracker (`task4/tune_dev.py`) mostrou pouca sensibilid
 3. Frente e costas da mesma atleta (logos vermelhos na frente, número verde atrás na E2) confundem a aparência.
 4. Teste cego pequeno (113 referências, 6 trechos de 60 s) e anotado por uma pessoa só.
 
+## 7. Rodada 2 (20/10) — time sem fundo, emendas e Re-ID maior
+
+Spec em `docs/superpowers/specs/2026-10-20-task4-rodada2-design.md`. Ponto de partida: a comparação
+com a versão da Sarah (`main_3x3.py`, commit `7c72e3a`), que mostrou o time dela melhor que o meu e
+a seção 2 injusta com o classificador do Carlos. No tracker do Thiago o time é uma trava dura
+(track e detecção de times diferentes não se ligam), então erro de time vira erro de identidade.
+
+**Protocolo.** Desenvolvimento = os 6 trechos da rodada 1. Teste = 4 trechos novos (E2 130 s e
+340 s; Final 115 s e 290 s), anotados às cegas e gravados no commit `6ff2195` antes de qualquer
+tracking neles; só entra quem aparece em 2 ou mais frames (58 referências). A combinação foi
+escolhida no desenvolvimento e congelada no commit `8402252` (`task4/r2_frozen.json`) antes de
+rodar no teste.
+
+### Time (rótulos CVAT, por detecção) — `task4/team_compare2.py` → `times_r2.json`
+
+| Método | E2 | Árbitro E2 | Final | Árbitro Final |
+|---|---|---|---|---|
+| Regras de cor (rodada 1, maior margem) | 92,0% | 100% | 72,1% | 81% |
+| Carlos com fundo (comparação injusta da rodada 1) | 74,6% | 0% | 49,4% | 0% |
+| Carlos + segmentação, 2 grupos (como a Sarah na E2) | 94,3% | 0% | 49,4% | 0% |
+| Carlos + segmentação, 3 grupos (como a Sarah na Final) | 74,3% | 0% | 86,9% | 81% |
+| **Híbrido + segmentação** (árbitro pela regra, 2 grupos entre os demais) | **94,0%** | **100%** | **86,9%** | **81%** |
+| **Híbrido + tronco pela pose** (sem modelo de segmentação) | 91,4% | 100% | 83,0% | 81% |
+
+O híbrido usa a mesma configuração nos dois jogos; na versão da Sarah é preciso escolher 2 ou 3
+grupos por jogo.
+
+### Identidade — `task4/r2_summary.py` → `tracking_r2.json`
+
+| Variante | Desenvolvimento (113) certos / trocas / ? | **Teste cego (58)** certos / trocas / ? |
+|---|---|---|
+| Rodada 1, regras (antes) | 79 / 16 / 16 | 30 / 12 / 13 |
+| Rodada 1, maior margem (depois) | 80 / 19 / 11 | 34 / 9 / 10 |
+| Híbrido pela pose, só ele | 80 / 21 / 12 | 36 / 12 / 7 |
+| **Rodada 2 congelada** | **99 / 11 / 5** | **43 / 7 / 6** |
+
+Teste por partida: E2 19 → 23 de 35; **Final 11 → 20 de 23** (1 troca).
+
+A rodada 2 congelada = híbrido pela pose + time com confiança abaixo de 0,05 vira `unknown` (não
+trava a associação) + pausa nas emendas do vídeo limpo (sem velocidade e com o gate de posição
+aberto; a pessoa é religada pela aparência) + Re-ID OSNet x1_0. Parâmetros do Thiago no resto.
+
+### O que foi testado e não entrou (desenvolvimento)
+
+| Ideia | Resultado |
+|---|---|
+| Segmentação no lugar da pose | 83/113: melhor no CVAT, pior no tracking; e exige um modelo a mais |
+| Time como custo em vez de trava, com voto por track | 30+ trocas: a trava dura protege a identidade |
+| Quota só sobre tracks ativos | sem efeito em 60 s |
+| Limiar de confiança 0,10 | pior que 0,05 |
+
+### Ressalvas
+
+- Teste pequeno (58 referências, 4 trechos) e anotação de uma pessoa só.
+- O trecho E2 340 s tem substituições e muita sobreposição: ficaram só 10 referências.
+- As emendas vêm de `Corte_videos/emendas` da branch da Sarah (cópia em `task4/emendas/`).
+
 ## Reproduzir
+
+Rodada 2: `task4/make_holdout.sh` (trechos de teste), `task4/r2_run.sh` e `task4/r2_track.sh`
+(variantes), `task4/r2_summary.py` (tabelas); a combinação final é
+`run_game.py --team-model pose --team-min-confidence 0.05 --params task4/r2_frozen.json`, depois da
+etapa `teams`. Pesos a mais: `models/reid/osnet_x1_0_msmt17.pth` (HuggingFace `kaiyangzhou/osnet`).
 
 ```bash
 bash experiments/homography_improvement/task4/make_segments.sh      # cortes

@@ -1,8 +1,6 @@
 ## Task 4 — versão do Chaves
 
-Branch `feature/integracao-paulista/chaves`: `feature/prep-video/joao-sarah` (já com o código do Carlos) + merge de `feature/validacao-pipeline/thiago-marco`. Relatório completo em `docs/task4-chaves/README.md`.
-
-**Dados:** as duas partidas do Paulista, 3 trechos de 60 s cada (início, meio, fim), a 15 fps.
+Branch `feature/integracao-paulista/chaves`: calibração da Sarah (solver do Carlos) + tracking v2 do Thiago, nas duas partidas do Paulista. Relatório completo em `docs/task4-chaves/README.md`.
 
 ### Calibração (cliques de conferência, fora do ajuste)
 
@@ -11,41 +9,41 @@ Branch `feature/integracao-paulista/chaves`: `feature/prep-video/joao-sarah` (j�
 | E2 | **5,4 cm / 3,1 px** | 9,1 cm / 7,5 px | 6,1 cm / 3,4 px | falha |
 | Final | **7,4 cm / 3,6 px** | 7,3 cm / 4,0 px | 6,6 cm / 2,8 px | falha |
 
-Medianas. O automático pelo garrafão falha nos dois vídeos (garrafão cortado / orientação ambígua).
+### Time (rótulos CVAT, por detecção)
 
-### Identidades: tracking v2 no teste cego
+| Método | E2 | Final |
+|---|---|---|
+| Regras de cor por jogo | 92,0% | 72,1% |
+| Classificador do Carlos sem fundo (segmentação), como a Sarah | 94,3% (2 grupos) | 86,9% (3 grupos) |
+| **Híbrido**: árbitro pela cor + 2 grupos entre os jogadores, tronco pela pose | 91,4% | 83,0% |
 
-113 referências anotadas sobre recortes de detecções, antes de rodar o tracking (5 frames numa janela de ~14 s por trecho).
+O híbrido usa a mesma configuração nos dois jogos e acerta o árbitro (100% na E2, 81% na Final). Uma correção em relação à primeira versão deste relatório: eu tinha avaliado o classificador do Carlos com o fundo no recorte, o que dava 77% e 49%. Sem fundo, ele é melhor que as regras de cor.
 
-| | Refs | Antes: certos / trocas | Depois: certos / trocas |
-|---|---|---|---|
-| E2, 2 trechos cegos | 47 | 42 / 3 | 42 / 3 |
-| Final, 3 trechos cegos | 42 | 23 / 9 | 22 / 12 |
-| Trecho de desenvolvimento (E2) | 24 | 14 / 4 | 16 / 4 |
+### Identidade: tracking v2 em teste cego
 
-Na Final, as faixas de cor foram medidas em atletas de 2 dos 3 trechos, o que pode deixar otimista o acerto absoluto desses dois trechos. O antes/depois continua comparável.
+Referências anotadas sobre recortes de detecções antes de rodar o tracking. Rodada 2 escolhida em 6 trechos de desenvolvimento e congelada antes de rodar em 4 trechos novos.
 
-O "depois" (time escolhido pela maior margem de cor) melhorou o trecho de desenvolvimento, mas **não generalizou** nos cegos. Fica como opção, desligado por padrão.
+| | Teste cego (58 refs): certos / trocas / sem ID |
+|---|---|
+| Tracking do Thiago com as regras de cor | 30 (52%) / 12 / 13 |
+| **Rodada 2** | **43 (74%) / 7 / 6** |
 
-### Times (rótulos CVAT)
+Final: 11 → 20 de 23. E2: 19 → 23 de 35.
 
-As regras de cor por jogo acertam 92 % na E2 e 72 % na Final. O `TeamClassifierColor` do Carlos, por detecção, acerta 77 % e 49 %.
+A rodada 2 é: time híbrido pela pose; time de baixa confiança não trava a associação; pausa nas emendas do vídeo limpo (a pessoa é religada pela aparência, usando as emendas que a Sarah listou); Re-ID OSNet x1_0.
+
+Testado e descartado: segmentação no lugar da pose (melhor no CVAT, pior no tracking), time como custo em vez de trava (dobra as trocas), quota só de tracks ativos (sem efeito).
 
 ### Código do Carlos
 
-- **Adota:** solver de calibração com o modelo FIBA 3x3; ferramenta de calibração.
-- **Adota em parte:** `CourtFilterStep`. É equivalente ao limite do Thiago (0 discordâncias em 42 mil pessoas), e o limite passou para a config.
-- **Não adota:** `TeamClassifierColor` (perdeu nas duas partidas), `StaticHomographyStep` e `main_3x3.py` (integrar o tracking v2 neles seria feature nova).
+- **Adota:** solver e ferramenta de calibração, modelo FIBA 3x3, `TeamClassifierColor` (no modo híbrido).
+- **Em parte:** `CourtFilterStep` (equivale ao limite do Thiago, que passou para a config).
+- **Não adota agora:** `StaticHomographyStep` e `main_3x3.py` (integrar o tracking v2 neles é o próximo passo, para o grupo ter um pipeline só).
 
 ### Código
 
-- `run_game.py`: pipeline por CLI em qualquer corte.
-- `weights.py`: pesos num lugar só.
-- `game_config.py` + `configs/`: cores, arbitragem, quota e limites de quadra por jogo.
-- Testes antigos e novos passam (30).
+`run_game.py` (pipeline por CLI em qualquer trecho, etapa `teams`), `team_model.py`, `weights.py`, configs por jogo. 35 testes passam.
 
-### Generalizou / quebrou / ajustar
+### Próximos passos
 
-- **Generalizou:** a calibração do Carlos e o tracking na E2 (89 % das referências cegas).
-- **Quebrou:** a calibração automática; a Final (55 %), com o azul listrado lido como branco, a arbitragem dentro da quadra e a sobreposição no garrafão.
-- **Ajustar:** votos de time por track, quota que bloqueia substituições, frente e costas da camisa, teste cego maior e com mais de um anotador.
+Corrigir trocas depois que os jogadores se separam; ler o número da camisa (o detector já tem a classe `number`); teste maior com um segundo anotador; rodar a partida inteira; calibração automática com o tuner do Marco; levar tudo para o `main_3x3.py`.
