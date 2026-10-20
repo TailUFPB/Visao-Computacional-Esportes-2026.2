@@ -530,6 +530,27 @@ dataset em que foi treinado (`dataset_fingerprint` no `.json` ao lado do
   tem sinal neste detector. A posição do aro passou a ser marcada à mão
   por jogo (`rims.json`, ver 3b), e a bola (579 detecções ≥ 0,3 nos 1620
   frames) é o sinal disponível.
+- **Corrigir os erros da regra da rede: testado e não adotado (out/2026).**
+  No treino, a regra da rede erra 10 arremessos dizendo cesta: em 7 a
+  bola bate no aro e a rede mexe, com o pico no mesmo tempo de uma cesta
+  (0,2–0,6 s depois do contato); em 3 a rede mexe sem a bola chegar ao
+  aro (air ball). Duas correções foram testadas:
+  - *Movimento dos jogadores* (cache de tracks, de 0,5 a 4 s depois do
+    release): distância mediana ao aro, jogadores perto do aro, o mais
+    próximo, velocidade e saltos. Nada separa: a AUC entre cestas e erros
+    da rede fica entre 0,36 e 0,67, com 10 erros só. A única medida acima
+    de 0,7 (saltos perto do aro, 0,75) é maior nas *cestas*: mede o tipo
+    de arremesso (bandeja), não o rebote. No 3x3 o time que pega a bola
+    leva para trás do arco depois da cesta *e* depois do rebote, então o
+    movimento é parecido nos dois casos.
+  - *Veto pela bola* (cesta só se a bola chegou a até 1,5 larguras do
+    aro, limiar escolhido no treino): 0,82 → 0,84 no treino, mas 0,82 →
+    0,80 na validação (perde uma cesta e não tira nenhum erro). Na bola
+    que bate no aro, ela chega perto do aro de qualquer jeito.
+  - O GBM bola + rede já combina os dois sinais (0,88). O próximo passo
+    que ataca direto a bola no aro é a *direção* do movimento da rede
+    (fluxo óptico na caixa da rede: a cesta empurra a rede para baixo; a
+    bola no aro dá um tremor curto).
 - **Aro como feature: indisponível no cache.** O RF-DETR quase nunca
   detecta o aro com `--conf 0.5` (12 detecções num jogo inteiro). Exigiria
   reextrair os vídeos com outro limiar ou marcar o aro à mão.
