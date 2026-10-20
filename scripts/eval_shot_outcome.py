@@ -2,12 +2,16 @@
 
 Usa os clipes label=shot com outcome make/miss (unsure fica de fora; o mesmo
 arremesso em dois tracks conta uma vez), o cache de bola com limiar baixo
-(extract_ball_windows.py) e o aro de cada jogo (rims.json).
+(extract_ball_windows.py), o movimento da rede (shot_dataset.py
+outcome-features) e o aro de cada jogo (rims.json).
 
 - Regra da issue: ball-in-basket (conf >= X) perto do aro depois do release.
 - Regra da trajetória: bola acima do aro e, logo depois, abaixo dele dentro
   da largura do aro.
-- GBM (HistGradientBoosting raso) com as features de outcome.py, limiar 0,5.
+- Regra da rede (Pedro, net_motion.py): pico do movimento dos pixels da rede
+  acima de um limiar.
+- GBM (HistGradientBoosting raso, limiar 0,5) só com as features da bola e,
+  o modelo principal, com as da bola + as da rede.
 
 Parâmetros das regras são escolhidos SÓ nos jogos de treino e aplicados na
 validação; o GBM é treinado só no treino (a AUC fora da amostra, por
@@ -42,8 +46,10 @@ from src.actions.shot_dataset import (
     GameSplit,
     GameTracks,
     ShotDatasetLayout,
+    best_threshold,
     dataset_fingerprint,
     load_clips,
+    load_outcome_features,
     load_rims,
 )
 from src.actions.shot_dataset.outcome import (
@@ -62,6 +68,7 @@ from src.actions.shot_dataset.outcome import (
     passes_through,
 )
 
+NET_FEATURE_NAMES = ["net_peak", "net_active", "control_peak", "peak_offset"]
 BASKET_SWEEP = (0.05, 0.08, 0.1, 0.15, 0.2)
 TRAJECTORY_SWEEP = [
     TrajectoryRule(c, w, g)
@@ -76,6 +83,25 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--save-model", type=Path, default=None)
     parser.add_argument("--seed", type=int, default=0)
     return parser.parse_args()
+
+
+def net_features(clips, features) -> np.ndarray:
+    """Movimento da rede por clipe (outcome_features.csv); falha se faltar algum."""
+    missing = [c.clip_id for c in clips
+               if c.clip_id not in features or features[c.clip_id].center_frame != c.center_frame]
+    if missing:
+        raise SystemExit(f"ERROR: {len(missing)} arremessos sem movimento da rede atualizado "
+                         f"(ex.: {missing[:3]}). Rode `shot_dataset.py outcome-features`.")
+    return np.array([[getattr(features[c.clip_id], n) for n in NET_FEATURE_NAMES] for c in clips], float)
+
+
+def fit_gbm(x_train, y_train, groups, x_val, seed):
+    """GBM no treino; AUC fora da amostra por validação cruzada agrupada por jogo."""
+    oof = np.zeros(len(y_train))
+    for tr, te in GroupKFold(n_splits=min(5, len(set(groups)))).split(x_train, y_train, groups):
+        oof[te] = make_outcome_gbm(seed).fit(x_train[tr], y_train[tr]).predict_proba(x_train[te])[:, 1]
+    model = make_outcome_gbm(seed).fit(x_train, y_train)
+    return model, oof, model.predict_proba(x_val)[:, 1]
 
 
 def load_tracks(layout: ShotDatasetLayout, clips, games):
@@ -138,25 +164,37 @@ def main() -> int:
         "val": classification_report(y_val, preds["regra trajetória"]),
     }
 
-    # GBM: treinado só no treino; a validação cruzada agrupada por jogo dá a AUC fora da amostra
-    x_train = np.stack([outcome_features(t) for t in train_tracks])
-    x_val = np.stack([outcome_features(t) for t in val_tracks])
-    groups = np.array([c.game_id for c in train_clips])
-    oof = np.zeros(len(y_train))
-    n_folds = min(5, len(set(groups)))
-    for tr, te in GroupKFold(n_splits=n_folds).split(x_train, y_train, groups):
-        oof[te] = make_outcome_gbm(args.seed).fit(x_train[tr], y_train[tr]).predict_proba(x_train[te])[:, 1]
-    threshold = OUTCOME_THRESHOLD
-    model = make_outcome_gbm(args.seed).fit(x_train, y_train)
-    val_scores = model.predict_proba(x_val)[:, 1]
-    preds["GBM"] = val_scores >= threshold
-    report["methods"]["GBM"] = {
-        "params": {"threshold": threshold, "features": OUTCOME_FEATURE_NAMES},
-        "train_oof": classification_report(y_train, oof >= threshold),
-        "train_oof_auc": round(float(roc_auc_score(y_train, oof)), 4),
-        "val": classification_report(y_val, preds["GBM"]),
-        "val_auc": round(float(roc_auc_score(y_val, val_scores)), 4),
+    # Regra da rede (Pedro): limiar de net_peak com a maior acurácia balanceada no treino
+    net = load_outcome_features(layout.outcome_features_csv)
+    net_train, net_val = net_features(train_clips, net), net_features(val_clips, net)
+    net_threshold, _ = best_threshold(net_train[:, 0], y_train)
+    preds["regra da rede"] = net_val[:, 0] >= net_threshold
+    report["methods"]["regra da rede"] = {
+        "params": {"net_peak_threshold": round(net_threshold, 3)},
+        "train": classification_report(y_train, net_train[:, 0] >= net_threshold),
+        "val": classification_report(y_val, preds["regra da rede"]),
     }
+
+    # GBMs: treinados só no treino, limiar fixo 0,5
+    threshold = OUTCOME_THRESHOLD
+    ball_train = np.stack([outcome_features(t) for t in train_tracks])
+    ball_val = np.stack([outcome_features(t) for t in val_tracks])
+    groups = np.array([c.game_id for c in train_clips])
+    for name, names, x_train, x_val in (
+        ("GBM bola", OUTCOME_FEATURE_NAMES, ball_train, ball_val),
+        ("GBM", OUTCOME_FEATURE_NAMES + NET_FEATURE_NAMES,
+         np.hstack([ball_train, net_train]), np.hstack([ball_val, net_val])),
+    ):
+        model, oof, val_scores = fit_gbm(x_train, y_train, groups, x_val, args.seed)
+        preds[name] = val_scores >= threshold
+        report["methods"][name] = {
+            "params": {"threshold": threshold, "features": names},
+            "train_oof": classification_report(y_train, oof >= threshold),
+            "train_oof_auc": round(float(roc_auc_score(y_train, oof)), 4),
+            "val": classification_report(y_val, preds[name]),
+            "val_auc": round(float(roc_auc_score(y_val, val_scores)), 4),
+        }
+    # o último ajustado (bola + rede) é o que vai para --save-model
 
     # Lances livres à parte, e FG% por jogo
     ft = np.array([c.shot_type == SHOT_TYPE_FREE_THROW for c in val_clips])
@@ -172,7 +210,7 @@ def main() -> int:
         print(f"{name:<22}{v['accuracy']:>9.2f}{v['f1_make']:>9.2f}{v['precision_make']:>7.2f}"
               f"{v['recall_make']:>8.2f}   {v['confusion']}")
     print(f"\n[*] escolhidos no treino: ball-in-basket X={x_best} | trajetória {vars(rule_best)} | "
-          f"GBM limiar {threshold} (AUC fora da amostra no treino "
+          f"rede net_peak >= {net_threshold:.2f} | GBM bola + rede limiar {threshold} (AUC fora da amostra no treino "
           f"{report['methods']['GBM']['train_oof_auc']:.2f}, na validação {report['methods']['GBM']['val_auc']:.2f})")
     print(f"\n{'FG% por jogo':<14}{'real':>7}" + "".join(f"{n:>22}" for n in preds if n != "sempre erro"))
     for game, (real, _, n) in report["methods"]["GBM"]["fg_by_game"].items():
@@ -184,7 +222,7 @@ def main() -> int:
     print(f"\n[*] {args.out}")
     if args.save_model:
         args.save_model.parent.mkdir(parents=True, exist_ok=True)
-        joblib.dump({"model": model, "threshold": threshold, "features": OUTCOME_FEATURE_NAMES,
+        joblib.dump({"model": model, "threshold": threshold, "features": OUTCOME_FEATURE_NAMES + NET_FEATURE_NAMES,
                      "dataset_fingerprint": report["dataset_fingerprint"]}, args.save_model)
         print(f"[*] modelo em {args.save_model}")
     return 0

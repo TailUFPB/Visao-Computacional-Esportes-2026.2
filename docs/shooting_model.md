@@ -413,7 +413,7 @@ treino nem na escolha do limiar. Tolerância de 1 s, mesmo track.
 - Limitação: todos os jogos de validação são 360p do mesmo torneio. Para
   medir a generalização, inclua jogos de outros torneios e em 720p.
 
-## Resultados de acerto/erro (dataset v5, out/2026)
+## Resultados de acerto/erro (dataset v6, out/2026)
 
 Validação: LPB1_Jogo4, 11, 12 e 16, com 51 arremessos (35% acertos;
 `unsure` fora, duplicatas contadas uma vez). Treino: os outros 7 jogos,
@@ -424,21 +424,28 @@ com 94 arremessos, incluindo o LPB3_Jogo1 (720p).
 | Sempre erro (referência) | 0,65 | 0 | – | 0 | [[33, 0], [18, 0]] |
 | Regra ball-in-basket (X = 0,1) | 0,65 | 0,10 | 0,50 | 0,06 | [[32, 1], [17, 1]] |
 | Regra da trajetória | 0,69 | 0,62 | 0,54 | 0,72 | [[22, 11], [5, 13]] |
-| **GBM** | **0,84** | **0,79** | 0,75 | 0,83 | [[28, 5], [3, 15]] |
+| Regra da rede (Pedro, 5d; limiar 8,22) | 0,82 | 0,74 | 0,76 | 0,72 | [[29, 4], [5, 13]] |
+| GBM só bola | 0,84 | 0,79 | 0,75 | 0,83 | [[28, 5], [3, 15]] |
+| **GBM bola + rede** | **0,88** | **0,84** | 0,80 | 0,89 | [[29, 4], [2, 16]] |
 
-| FG% por jogo | Real | Regra da trajetória | GBM |
-|---|---|---|---|
-| LPB1_Jogo11 (9 arremessos) | 11% | 22% | 11% |
-| LPB1_Jogo12 (16) | 50% | 56% | 50% |
-| LPB1_Jogo16 (9) | 56% | 56% | 56% |
-| LPB1_Jogo4 (17) | 24% | 47% | 35% |
+| FG% por jogo | Real | Regra da trajetória | Regra da rede | GBM bola + rede |
+|---|---|---|---|---|
+| LPB1_Jogo11 (9 arremessos) | 11% | 22% | 0% | 0% |
+| LPB1_Jogo12 (16) | 50% | 56% | 56% | 56% |
+| LPB1_Jogo16 (9) | 56% | 56% | 56% | 67% |
+| LPB1_Jogo4 (17) | 24% | 47% | 18% | 29% |
 
 - A **regra da issue** (`ball-in-basket` perto do aro) não funciona
   com este detector: a classe quase nunca passa de 0,2 de confiança e
   pega 1 dos 18 acertos.
-- O **GBM** separa bem: AUC 0,77 fora da amostra no treino (validação
-  cruzada por jogo) e 0,86 na validação. Os 8 lances livres da validação
-  saem todos certos. Nos arremessos de quadra: acurácia 0,81 e F1 0,75.
+- **Os dois sinais se completam.** A regra da rede (Pedro) é um limiar
+  só, escolhido no treino, sem nenhum ajuste olhando a validação: é o
+  baseline mais confiável. O GBM com as 15 features da bola e as 4 da
+  rede (`net_peak`, `net_active`, `control_peak`, `peak_offset`) sobe a
+  AUC para 0,80 fora da amostra no treino e 0,94 na validação. Os erros
+  da regra da rede que viram cesta têm pico alto (9–14): bola que bate no
+  aro e mexe a rede, que a trajetória da bola ajuda a separar.
+- O **GBM bola + rede** é o `models/shooting/outcome_gbm.joblib`.
 - **Como o GBM foi escolhido:** o limiar escolhido pelo F1 fora da
   amostra caía em ~0,1 e quase tudo virava acerto (acurácia 0,59). Com
   ~100 arremessos, fixar 0,5 e usar profundidade 2 (melhor AUC fora da
@@ -446,8 +453,8 @@ com 94 arremessos, incluindo o LPB3_Jogo1 (720p).
   validação também foi vista, então leia o 0,84 como um pouco otimista.
 - **Incerteza:** com 51 arremessos, ±0,1 de acurácia é ruído. Mais jogos
   de validação, incluindo o Paulista, dirão quanto disso generaliza.
-- Modelo em `models/shooting/outcome_gbm.joblib`; o relatório completo
-  está em `outputs/shooting/eval_outcome.json`.
+- Relatório completo em `outputs/shooting/eval_outcome.json`; figuras em
+  `outputs/shooting/AAacerto_*.png` (`scripts/plot_shooting_figures.py`).
 
 ## Versionamento do dataset (fora do git)
 

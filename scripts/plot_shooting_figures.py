@@ -159,8 +159,12 @@ def fig_detection_matrix(reports, out: Path):
     plt.close(fig)
 
 
+NET = "#8a5cc2"
 OUTCOME_METHODS = [("regra ball-in-basket", "Regra ball-in-basket", RULE),
-                   ("regra trajetória", "Regra da trajetória", V2), ("GBM", "GBM", V3R)]
+                   ("regra trajetória", "Regra da trajetória", V2), ("regra da rede", "Regra da rede", NET),
+                   ("GBM bola", "GBM bola", V3), ("GBM", "GBM bola + rede", V3R)]
+FG_METHODS = [("regra trajetória", "Regra da trajetória", V2), ("regra da rede", "Regra da rede", NET),
+              ("GBM", "GBM bola + rede", V3R)]
 
 
 def fig_outcome(report, out: Path):
@@ -184,9 +188,9 @@ def fig_outcome(report, out: Path):
     games = list(fg)
     labels = [g.replace("LPB1_Jogo", "Jogo ") + f"\n({fg[g][2]} arrem.)" for g in games]
     series = [("Real", [fg[g][0] for g in games])] + [
-        (name, [methods[k]["fg_by_game"][g][1] for g in games]) for k, name, _ in OUTCOME_METHODS[1:]]
+        (name, [methods[k]["fg_by_game"][g][1] for g in games]) for k, name, _ in FG_METHODS]
     width = 0.8 / len(series)
-    for i, ((name, values), color) in enumerate(zip(series, [INK, V2, V3R])):
+    for i, ((name, values), color) in enumerate(zip(series, [INK] + [c for *_, c in FG_METHODS])):
         xs = [g + (i - (len(series) - 1) / 2) * width for g in range(len(games))]
         b.bar(xs, values, width * 0.9, color=color, label=name, zorder=3, alpha=0.85 if name == "Real" else 1)
         for x, v in zip(xs, values):
@@ -197,10 +201,10 @@ def fig_outcome(report, out: Path):
     b.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: pct(v)))
     b.grid(axis="y", color=GRID, zorder=0)
     b.set_title("Aproveitamento (FG%) por jogo: real × previsto", loc="left", fontsize=15, color=INK, pad=14)
-    b.legend(loc="upper left", ncols=3, frameon=False, fontsize=11)
+    b.legend(loc="upper left", ncols=2, frameon=False, fontsize=11)
     fig.text(0.01, 0.015, "Validação em 4 jogos nunca vistos no treino (LPB1 Jogos 4, 11, 12, 16). Incertos fora; "
-             "o mesmo arremesso em dois tracks conta uma vez. Parâmetros das regras escolhidos só no treino; "
-             "GBM com limiar 0,5.", fontsize=10.5, color=MUTED)
+             "o mesmo arremesso em dois tracks conta uma vez. Limiares das regras escolhidos só no treino; "
+             "GBM com limiar 0,5. Regra da rede: movimento dos pixels da rede abaixo do aro (Pedro).", fontsize=10.5, color=MUTED)
     fig.tight_layout(rect=(0, 0.04, 1, 0.94))
     fig.savefig(out, dpi=104)
     plt.close(fig)
@@ -212,7 +216,7 @@ def fig_outcome_matrix(report, out: Path):
     fig, axes = plt.subplots(1, 2, figsize=(17, 7.5))
     fig.suptitle(f"Matriz de confusão do resultado: {n} arremessos de validação", x=0.02, ha="left",
                  fontsize=19, fontweight="bold", color=INK)
-    for ax, (key, title) in zip(axes, (("regra trajetória", "Regra da trajetória (baseline)"), ("GBM", "GBM"))):
+    for ax, (key, title) in zip(axes, (("regra da rede", "Regra da rede (baseline)"), ("GBM", "GBM bola + rede"))):
         v = methods[key]["val"]
         (tn, fp), (fn, tp) = v["confusion"]
         matrix(ax, title, [[(tp, "acertos vistos"), (fn, "acertos perdidos")],
