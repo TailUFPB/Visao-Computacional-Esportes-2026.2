@@ -131,6 +131,24 @@ class Round2Tests(unittest.TestCase):
         self.assertEqual(len(soft.states), 1)
         self.assertEqual(soft.states[0].team, 'blue')
 
+    def test_swap_check_restores_identities_after_overlap(self):
+        game_config.activate(game_config.load(ROOT / 'experiments/homography_improvement/configs/paulista_final.json'))
+        a, b = np.r_[1., 0, 0], np.r_[0., 1, 0]  # aparências distintas (descritor neural)
+        tracker = RecoveryTracker(max_per_team=None, swap_check={'overlap_iou': .1, 'window': 30, 'margin': .05})
+        tracker.update([self.person(2, 'white', 0), self.person(6, 'white', 1)])
+        first, second = sorted(tracker.states, key=lambda s: s.tid)
+        first.descriptor_gallery, second.descriptor_gallery = [a], [b]
+
+        def det(x, desc):
+            return {'bbox': np.array([x, 0., x + 40, 100]), 'descriptor': desc, 'overlap': False}
+
+        tracker.check_swaps([(first, det(100, b)), (second, det(110, a))])  # sobrepostos
+        tracker.check_swaps([(first, det(300, b)), (second, det(100, a))])  # separados, aparência trocada
+        self.assertEqual((first.tid, second.tid), (2, 1))
+        self.assertEqual(tracker.swaps, 1)
+        tracker.check_swaps([(first, det(300, b)), (second, det(100, a))])  # sem nova sobreposição: nada
+        self.assertEqual(tracker.swaps, 1)
+
     def test_low_confidence_team_becomes_unknown(self):
         import team_model
         cfg = game_config.load(ROOT / 'experiments/homography_improvement/configs/paulista_final.json')
@@ -138,6 +156,18 @@ class Round2Tests(unittest.TestCase):
         game_config.activate(cfg)
         teams = [[['white', .5], ['blue', .1], ['official', 1.]]]
         self.assertEqual([team_model.label(teams, 0, j) for j in range(3)], ['white', 'unknown', 'official'])
+
+
+class AnnotatorAgreementTests(unittest.TestCase):
+    def test_agreement_ignores_names(self):
+        from compare_annotators import agreement
+        a = {(1, 0): 'X', (2, 0): 'X', (2, 1): 'Y'}
+        b = {(1, 0): 'joana', (2, 0): 'joana', (2, 1): 'maria', (3, 0): 'maria'}
+        self.assertEqual(agreement(a, b)['concordancia_pares'], 1.)
+        c = {(1, 0): 'p', (2, 0): 'q', (2, 1): 'q'}
+        m = agreement(a, c)
+        self.assertAlmostEqual(m['concordancia_pares'], 1 / 3)
+        self.assertEqual(m['jaccard_mesma_pessoa'], 0.)
 
 
 class CalibrationTests(unittest.TestCase):

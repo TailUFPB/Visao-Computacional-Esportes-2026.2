@@ -26,7 +26,7 @@ class Athlete:
     detection_index:int=-1
 
 class RecoveryTracker:
-    def __init__(self,fps=15,smooth=True,max_per_team=3,descriptor_weight=0.,flow_weight=0.,cascade=False,descriptor_gate=None,long_gap_motion_weight=1.,active_quota_frames=None,team_mismatch_cost=None,team_vote_decay=None):
+    def __init__(self,fps=15,smooth=True,max_per_team=3,descriptor_weight=0.,flow_weight=0.,cascade=False,descriptor_gate=None,long_gap_motion_weight=1.,active_quota_frames=None,team_mismatch_cost=None,team_vote_decay=None,swap_check=None):
         self.fps=fps;self.dt=1/fps;self.smooth=smooth;self.states=[];self.next_id=1
         self.max_per_team=max_per_team;self.descriptor_weight=descriptor_weight;self.flow_weight=flow_weight
         self.cascade=cascade
@@ -36,6 +36,29 @@ class RecoveryTracker:
         # None: time diferente bloqueia a associação (original). Número: vira custo extra, e o
         # time do track passa a ser o mais votado (votos com decaimento team_vote_decay).
         self.team_mismatch_cost=team_mismatch_cost;self.team_vote_decay=team_vote_decay
+        # None: desligado. Dict (overlap_iou, window, margin): depois que dois tracks do mesmo
+        # time se sobrepõem e se separam, destroca os IDs se a aparência pedir.
+        self.swap_check=swap_check;self.frame=0;self.overlaps={};self.swaps=0
+    def check_swaps(self,result):
+        from tracking_v2 import appearance_distance,box_iou
+        cfg=self.swap_check;window=cfg.get('window',30);margin=cfg.get('margin',.05)
+        pairs=[(a,b) for a in result for b in result if a[0].tid<b[0].tid and a[0].team==b[0].team]
+        for (sa,da),(sb,db) in pairs:
+            key=(sa.tid,sb.tid)
+            if box_iou(da['bbox'],db['bbox'])>cfg.get('overlap_iou',.1):self.overlaps[key]=self.frame;continue
+            last=self.overlaps.get(key)
+            if last is None or self.frame-last>window or da.get('overlap') or db.get('overlap'):continue
+            if not(sa.descriptor_gallery and sb.descriptor_gallery and 'descriptor' in da and 'descriptor' in db):continue
+            dist=lambda s,d:min(appearance_distance(g,d['descriptor']) for g in s.descriptor_gallery)
+            same=dist(sa,da)+dist(sb,db);swap=dist(sa,db)+dist(sb,da)
+            del self.overlaps[key]
+            if swap+margin<same:
+                # A pessoa física fica com posição e caixa; a identidade (ID, aparência, time) troca.
+                sa.tid,sb.tid=sb.tid,sa.tid
+                sa.descriptor_gallery,sb.descriptor_gallery=sb.descriptor_gallery,sa.descriptor_gallery
+                sa.histogram,sb.histogram=sb.histogram,sa.histogram
+                self.swaps+=1
+        self.overlaps={k:v for k,v in self.overlaps.items() if self.frame-v<=window}
     def cut(self,gap=30):
         # Emenda do vídeo limpo: as pessoas reaparecem em outro lugar. Sem velocidade e com
         # o gate de posição aberto, a religação fica por conta da aparência.
@@ -133,6 +156,8 @@ class RecoveryTracker:
                     if len(s.descriptor_gallery)>8:
                         s.descriptor_gallery=s.descriptor_gallery[:4]+s.descriptor_gallery[-4:]
                 result.append((s,d))
+        self.frame+=1
+        if self.swap_check:self.check_swaps(result)
         for j,d in enumerate(candidates):
             if j in used or d['confidence']<.65 or d['team']=='unknown':continue
             limit=self.max_per_team.get(d['team']) if isinstance(self.max_per_team,dict) else self.max_per_team

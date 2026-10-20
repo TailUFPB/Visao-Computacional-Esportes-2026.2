@@ -176,14 +176,14 @@ def run(name='flow_gallery',flow_weight=2.,appearance_weight=1.,max_gap=150):
     (DEST/f'{name}.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in output))
     return output
 
-def incremental(name,appearance_weight=1.,flow_weight=0.,quota=None,cascade=False,neural=False,descriptor_gate=None,long_gap_motion_weight=1.,reid_size='x0_25',attribute_weight=0.,cuts=(),active_quota_frames=None,team_mismatch_cost=None,team_vote_decay=None):
+def incremental(name,appearance_weight=1.,flow_weight=0.,quota=None,cascade=False,neural=False,descriptor_gate=None,long_gap_motion_weight=1.,reid_size='x0_25',attribute_weight=0.,cuts=(),active_quota_frames=None,team_mismatch_cost=None,team_vote_decay=None,swap_check=None):
     rows=[json.loads(l) for l in (DEST/'features.jsonl').read_text().splitlines()]
     embedding_file='reid_embeddings.jsonl' if reid_size=='x0_25' else 'reid_embeddings_x1.jsonl'
     embeddings=[json.loads(l) for l in (DEST/embedding_file).read_text().splitlines()] if neural else None
     attributes=json.loads((DEST/'visual_attributes.json').read_text()) if attribute_weight else None
     tracker=RecoveryTracker(smooth=True,max_per_team=quota,descriptor_weight=appearance_weight,flow_weight=flow_weight,cascade=cascade,
                             descriptor_gate=descriptor_gate,long_gap_motion_weight=long_gap_motion_weight,active_quota_frames=active_quota_frames,
-                            team_mismatch_cost=team_mismatch_cost,team_vote_decay=team_vote_decay)
+                            team_mismatch_cost=team_mismatch_cost,team_vote_decay=team_vote_decay,swap_check=swap_check)
     result=[];cuts=set(cuts)
     import team_model
     teams=team_model.lookup(OUT)
@@ -212,6 +212,7 @@ def incremental(name,appearance_weight=1.,flow_weight=0.,quota=None,cascade=Fals
         else:tracker.pause()
         result.append({k:row[k] for k in ['frame','valid','reason','camera_to_world']}|{'players':players})
     (DEST/f'{name}.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in result))
+    if swap_check:print('destrocas',tracker.swaps)
     return result
 
 def render(name):
