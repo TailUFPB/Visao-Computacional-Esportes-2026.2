@@ -1,0 +1,14 @@
+{
+  "candidate": "r2_splice_soft0.5",
+  "note": "Rodada 2: par\u00e2metros do Thiago (continuity_f0.2_c1) + a mudan\u00e7a do nome. Quota vem da config do jogo.",
+  "parameters": {
+    "appearance_weight": 2.0,
+    "flow_weight": 0.2,
+    "neural": true,
+    "descriptor_gate": 0.5,
+    "cascade": true,
+    "splice_cut": true,
+    "team_mismatch_cost": 0.5,
+    "team_vote_decay": 0.95
+  }
+}

@@ -1,0 +1,250 @@
+{
+  "Paulista_E2": {
+    "recortes_ajuste": 551,
+    "seg_hib": {
+      "jogadores": 350,
+      "acerto_time": 0.94,
+      "sem_time": 0.0,
+      "arbitros": 60,
+      "recall_arbitro": 1.0,
+      "confusao": {
+        "arbitro->arbitro": 60,
+        "claro->claro": 158,
+        "claro->escuro": 15,
+        "escuro->claro": 6,
+        "escuro->escuro": 171
+      }
+    },
+    "pose_hib": {
+      "jogadores": 350,
+      "acerto_time": 0.9142857142857143,
+      "sem_time": 0.0,
+      "arbitros": 60,
+      "recall_arbitro": 1.0,
+      "confusao": {
+        "arbitro->arbitro": 60,
+        "claro->claro": 152,
+        "claro->escuro": 21,
+        "escuro->claro": 9,
+        "escuro->escuro": 168
+      }
+    },
+    "fundo_k2": {
+      "jogadores": 350,
+      "acerto_time": 0.7457142857142857,
+      "sem_time": 0.0,
+      "arbitros": 60,
+      "recall_arbitro": 0.0,
+      "confusao": {
+        "arbitro->claro": 10,
+        "arbitro->escuro": 50,
+        "claro->claro": 131,
+        "claro->escuro": 42,
+        "escuro->claro": 47,
+        "escuro->escuro": 130
+      }
+    },
+    "fundo_k3": {
+      "jogadores": 350,
+      "acerto_time": 0.4942857142857143,
+      "sem_time": 0.0,
+      "arbitros": 60,
+      "recall_arbitro": 0.016666666666666666,
+      "confusao": {
+        "arbitro->arbitro": 1,
+        "arbitro->claro": 11,
+        "arbitro->escuro": 48,
+        "claro->arbitro": 65,
+        "claro->claro": 79,
+        "claro->escuro": 29,
+        "escuro->arbitro": 42,
+        "escuro->claro": 41,
+        "escuro->escuro": 94
+      }
+    },
+    "seg_k2": {
+      "jogadores": 350,
+      "acerto_time": 0.9428571428571428,
+      "sem_time": 0.0,
+      "arbitros": 60,
+      "recall_arbitro": 0.0,
+      "confusao": {
+        "arbitro->escuro": 60,
+        "claro->claro": 159,
+        "claro->escuro": 14,
+        "escuro->claro": 6,
+        "escuro->escuro": 171
+      }
+    },
+    "seg_k3": {
+      "jogadores": 350,
+      "acerto_time": 0.7428571428571429,
+      "sem_time": 0.0,
+      "arbitros": 60,
+      "recall_arbitro": 0.0,
+      "confusao": {
+        "arbitro->escuro": 60,
+        "claro->arbitro": 72,
+        "claro->claro": 90,
+        "claro->escuro": 11,
+        "escuro->arbitro": 1,
+        "escuro->claro": 6,
+        "escuro->escuro": 170
+      }
+    },
+    "pose_k2": {
+      "jogadores": 350,
+      "acerto_time": 0.9142857142857143,
+      "sem_time": 0.0,
+      "arbitros": 60,
+      "recall_arbitro": 0.0,
+      "confusao": {
+        "arbitro->claro": 10,
+        "arbitro->escuro": 50,
+        "claro->claro": 152,
+        "claro->escuro": 21,
+        "escuro->claro": 9,
+        "escuro->escuro": 168
+      }
+    },
+    "pose_k3": {
+      "jogadores": 350,
+      "acerto_time": 0.76,
+      "sem_time": 0.0,
+      "arbitros": 60,
+      "recall_arbitro": 0.03333333333333333,
+      "confusao": {
+        "arbitro->arbitro": 2,
+        "arbitro->escuro": 58,
+        "claro->arbitro": 47,
+        "claro->claro": 111,
+        "claro->escuro": 15,
+        "escuro->arbitro": 16,
+        "escuro->claro": 6,
+        "escuro->escuro": 155
+      }
+    }
+  },
+  "Paulista_Final": {
+    "recortes_ajuste": 600,
+    "seg_hib": {
+      "jogadores": 358,
+      "acerto_time": 0.8687150837988827,
+      "sem_time": 0.0,
+      "arbitros": 116,
+      "recall_arbitro": 0.8103448275862069,
+      "confusao": {
+        "arbitro->arbitro": 94,
+        "arbitro->claro": 10,
+        "arbitro->escuro": 12,
+        "claro->claro": 167,
+        "claro->escuro": 14,
+        "escuro->claro": 33,
+        "escuro->escuro": 144
+      }
+    },
+    "pose_hib": {
+      "jogadores": 358,
+      "acerto_time": 0.8296089385474861,
+      "sem_time": 0.0,
+      "arbitros": 116,
+      "recall_arbitro": 0.8103448275862069,
+      "confusao": {
+        "arbitro->arbitro": 94,
+        "arbitro->claro": 13,
+        "arbitro->escuro": 9,
+        "claro->claro": 167,
+        "claro->escuro": 14,
+        "escuro->claro": 47,
+        "escuro->escuro": 130
+      }
+    },
+    "fundo_k2": {
+      "jogadores": 358,
+      "acerto_time": 0.49441340782122906,
+      "sem_time": 0.0,
+      "arbitros": 116,
+      "recall_arbitro": 0.0,
+      "confusao": {
+        "arbitro->claro": 97,
+        "arbitro->escuro": 19,
+        "claro->escuro": 181,
+        "escuro->escuro": 177
+      }
+    },
+    "fundo_k3": {
+      "jogadores": 358,
+      "acerto_time": 0.4441340782122905,
+      "sem_time": 0.0,
+      "arbitros": 116,
+      "recall_arbitro": 0.7672413793103449,
+      "confusao": {
+        "arbitro->arbitro": 89,
+        "arbitro->claro": 22,
+        "arbitro->escuro": 5,
+        "claro->claro": 59,
+        "claro->escuro": 122,
+        "escuro->claro": 77,
+        "escuro->escuro": 100
+      }
+    },
+    "seg_k2": {
+      "jogadores": 358,
+      "acerto_time": 0.49441340782122906,
+      "sem_time": 0.0,
+      "arbitros": 116,
+      "recall_arbitro": 0.0,
+      "confusao": {
+        "arbitro->claro": 95,
+        "arbitro->escuro": 21,
+        "claro->escuro": 181,
+        "escuro->escuro": 177
+      }
+    },
+    "seg_k3": {
+      "jogadores": 358,
+      "acerto_time": 0.8687150837988827,
+      "sem_time": 0.0,
+      "arbitros": 116,
+      "recall_arbitro": 0.8103448275862069,
+      "confusao": {
+        "arbitro->arbitro": 94,
+        "arbitro->claro": 10,
+        "arbitro->escuro": 12,
+        "claro->claro": 167,
+        "claro->escuro": 14,
+        "escuro->claro": 33,
+        "escuro->escuro": 144
+      }
+    },
+    "pose_k2": {
+      "jogadores": 358,
+      "acerto_time": 0.49441340782122906,
+      "sem_time": 0.0,
+      "arbitros": 116,
+      "recall_arbitro": 0.0,
+      "confusao": {
+        "arbitro->claro": 91,
+        "arbitro->escuro": 25,
+        "claro->escuro": 181,
+        "escuro->escuro": 177
+      }
+    },
+    "pose_k3": {
+      "jogadores": 358,
+      "acerto_time": 0.8296089385474861,
+      "sem_time": 0.0,
+      "arbitros": 116,
+      "recall_arbitro": 0.7672413793103449,
+      "confusao": {
+        "arbitro->arbitro": 89,
+        "arbitro->claro": 13,
+        "arbitro->escuro": 14,
+        "claro->claro": 167,
+        "claro->escuro": 14,
+        "escuro->claro": 47,
+        "escuro->escuro": 130
+      }
+    }
+  }
+}

@@ -85,6 +85,61 @@ class GameConfigTests(unittest.TestCase):
         self.assertIn('vídeo não encontrado', result.stderr)
 
 
+class Round2Tests(unittest.TestCase):
+    def tearDown(self):
+        game_config.activate(game_config.DEFAULT)
+
+    def person(self, x, team='white', index=0):
+        return {'bbox': np.array([x * 30., 20, x * 30 + 20, 100]), 'confidence': .95, 'team': team,
+                'world': np.array([x, 5.]), 'association_world': np.array([x, 5.]),
+                'appearance': np.ones((16, 4), np.float32) / 64, 'index': index}
+
+    def test_splice_frames_map_clean_video_to_segment(self):
+        import run_game
+        video = Path('videos/paulista/trechos/Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_238s.mp4')
+        self.assertEqual(run_game.splice_frames(video), [267, 372, 702])
+        self.assertEqual(run_game.splice_frames(Path('videos/outro.mp4')), [])
+
+    def test_cut_opens_position_gate(self):
+        game_config.activate(game_config.load(ROOT / 'experiments/homography_improvement/configs/paulista_final.json'))
+        tracker = RecoveryTracker(max_per_team=None)
+        tracker.update([self.person(2)])
+        tracker.cut()
+        moved = self.person(9)  # 7 m adiante, como depois de uma emenda
+        (state, _), = tracker.update([moved])
+        self.assertEqual(state.tid, 1)
+
+    def test_active_quota_accepts_substitution(self):
+        game_config.activate(game_config.load(ROOT / 'experiments/homography_improvement/configs/paulista_final.json'))
+        for window, expected in [(None, 1), (30, 2)]:
+            tracker = RecoveryTracker(max_per_team={'white': 1, 'blue': 1}, active_quota_frames=window)
+            tracker.update([self.person(2)])
+            for _ in range(40):
+                tracker.update([])
+            tracker.update([self.person(12)])
+            self.assertEqual(len(tracker.states), expected)
+
+    def test_soft_team_gate_relabels_track_by_votes(self):
+        game_config.activate(game_config.load(ROOT / 'experiments/homography_improvement/configs/paulista_final.json'))
+        strict = RecoveryTracker(max_per_team=None)
+        soft = RecoveryTracker(max_per_team=None, team_mismatch_cost=.5, team_vote_decay=.9)
+        for tracker in (strict, soft):
+            tracker.update([self.person(2, 'white')])
+            for _ in range(5):
+                tracker.update([self.person(2, 'blue')])
+        self.assertEqual(len(strict.states), 2)  # trava dura: a mesma pessoa vira dois IDs
+        self.assertEqual(len(soft.states), 1)
+        self.assertEqual(soft.states[0].team, 'blue')
+
+    def test_low_confidence_team_becomes_unknown(self):
+        import team_model
+        cfg = game_config.load(ROOT / 'experiments/homography_improvement/configs/paulista_final.json')
+        cfg['team_model'] = {'light': 'white', 'dark': 'blue', 'mask': 'pose', 'min_confidence': .2}
+        game_config.activate(cfg)
+        teams = [[['white', .5], ['blue', .1], ['official', 1.]]]
+        self.assertEqual([team_model.label(teams, 0, j) for j in range(3)], ['white', 'unknown', 'official'])
+
+
 class CalibrationTests(unittest.TestCase):
     calib = json.loads((ROOT / 'assets/calibration/Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB.json').read_text())
 
