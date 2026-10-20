@@ -28,6 +28,20 @@
         "trocas": 7,
         "?": 6,
         "perdidas": 1
+      },
+      "pose + swap05": {
+        "refs": 58,
+        "certos": 41,
+        "trocas": 9,
+        "?": 6,
+        "perdidas": 1
+      },
+      "pose + swap15": {
+        "refs": 58,
+        "certos": 43,
+        "trocas": 7,
+        "?": 6,
+        "perdidas": 1
       }
     },
     "teste E2": {
@@ -58,6 +72,80 @@
         "trocas": 6,
         "?": 4,
         "perdidas": 1
+      },
+      "pose + swap05": {
+        "refs": 35,
+        "certos": 23,
+        "trocas": 6,
+        "?": 4,
+        "perdidas": 1
+      },
+      "pose + swap15": {
+        "refs": 35,
+        "certos": 23,
+        "trocas": 6,
+        "?": 4,
+        "perdidas": 1
+      }
+    },
+    "teste r3": {
+      "r1 antes (regras)": {
+        "refs": 69,
+        "certos": 41,
+        "trocas": 11,
+        "?": 11,
+        "perdidas": 1
+      },
+      "r1 depois (margem)": {
+        "refs": 69,
+        "certos": 45,
+        "trocas": 8,
+        "?": 10,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 69,
+        "certos": 48,
+        "trocas": 8,
+        "?": 8,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 69,
+        "certos": 57,
+        "trocas": 5,
+        "?": 4,
+        "perdidas": 0
+      }
+    },
+    "teste r3 E2": {
+      "r1 antes (regras)": {
+        "refs": 34,
+        "certos": 24,
+        "trocas": 7,
+        "?": 3,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 34,
+        "certos": 23,
+        "trocas": 5,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 34,
+        "certos": 27,
+        "trocas": 2,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 34,
+        "certos": 31,
+        "trocas": 3,
+        "?": 0,
+        "perdidas": 0
       }
     },
     "desenvolvimento": {
@@ -188,6 +276,20 @@
         "perdidas": 0
       },
       "pose + splice_x1_c05": {
+        "refs": 113,
+        "certos": 99,
+        "trocas": 11,
+        "?": 5,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 113,
+        "certos": 99,
+        "trocas": 10,
+        "?": 5,
+        "perdidas": 0
+      },
+      "pose + swap15": {
         "refs": 113,
         "certos": 99,
         "trocas": 11,
@@ -328,6 +430,20 @@
         "trocas": 3,
         "?": 1,
         "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 71,
+        "certos": 69,
+        "trocas": 1,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 71,
+        "certos": 68,
+        "trocas": 3,
+        "?": 1,
+        "perdidas": 0
       }
     },
     "teste Final": {
@@ -357,6 +473,50 @@
         "certos": 20,
         "trocas": 1,
         "?": 2,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 23,
+        "certos": 18,
+        "trocas": 3,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 23,
+        "certos": 20,
+        "trocas": 1,
+        "?": 2,
+        "perdidas": 0
+      }
+    },
+    "teste r3 Final": {
+      "r1 antes (regras)": {
+        "refs": 35,
+        "certos": 17,
+        "trocas": 4,
+        "?": 8,
+        "perdidas": 1
+      },
+      "r1 depois (margem)": {
+        "refs": 35,
+        "certos": 22,
+        "trocas": 3,
+        "?": 6,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 35,
+        "certos": 21,
+        "trocas": 6,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 35,
+        "certos": 26,
+        "trocas": 2,
+        "?": 4,
         "perdidas": 0
       }
     },
@@ -493,6 +653,20 @@
         "trocas": 8,
         "?": 4,
         "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 42,
+        "certos": 30,
+        "trocas": 9,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 42,
+        "certos": 31,
+        "trocas": 8,
+        "?": 4,
+        "perdidas": 0
       }
     }
   },
@@ -524,6 +698,50 @@
         "certos": 17,
         "trocas": 4,
         "?": 3,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 25,
+        "certos": 17,
+        "trocas": 4,
+        "?": 3,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 25,
+        "certos": 17,
+        "trocas": 4,
+        "?": 3,
+        "perdidas": 0
+      }
+    },
+    "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_180s": {
+      "r1 antes (regras)": {
+        "refs": 13,
+        "certos": 7,
+        "trocas": 5,
+        "?": 2,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 13,
+        "certos": 6,
+        "trocas": 3,
+        "?": 3,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 13,
+        "certos": 7,
+        "trocas": 1,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 13,
+        "certos": 10,
+        "trocas": 3,
+        "?": 0,
         "perdidas": 0
       }
     },
@@ -658,6 +876,50 @@
         "refs": 24,
         "certos": 23,
         "trocas": 2,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 24,
+        "certos": 24,
+        "trocas": 0,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 24,
+        "certos": 23,
+        "trocas": 2,
+        "?": 0,
+        "perdidas": 0
+      }
+    },
+    "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_290s": {
+      "r1 antes (regras)": {
+        "refs": 21,
+        "certos": 17,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 21,
+        "certos": 17,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 21,
+        "certos": 20,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 21,
+        "certos": 21,
+        "trocas": 0,
         "?": 0,
         "perdidas": 0
       }
@@ -795,6 +1057,20 @@
         "trocas": 1,
         "?": 0,
         "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
       }
     },
     "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_340s": {
@@ -820,6 +1096,20 @@
         "perdidas": 1
       },
       "pose + frozen": {
+        "refs": 10,
+        "certos": 6,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 1
+      },
+      "pose + swap05": {
+        "refs": 10,
+        "certos": 6,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 1
+      },
+      "pose + swap15": {
         "refs": 10,
         "certos": 6,
         "trocas": 2,
@@ -960,6 +1250,20 @@
         "trocas": 0,
         "?": 1,
         "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 25,
+        "certos": 24,
+        "trocas": 0,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 25,
+        "certos": 24,
+        "trocas": 0,
+        "?": 1,
+        "perdidas": 0
       }
     },
     "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_115s": {
@@ -989,6 +1293,50 @@
         "certos": 13,
         "trocas": 0,
         "?": 0,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 13,
+        "certos": 11,
+        "trocas": 2,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 13,
+        "certos": 13,
+        "trocas": 0,
+        "?": 0,
+        "perdidas": 0
+      }
+    },
+    "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_160s": {
+      "r1 antes (regras)": {
+        "refs": 20,
+        "certos": 10,
+        "trocas": 3,
+        "?": 4,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 20,
+        "certos": 13,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 20,
+        "certos": 12,
+        "trocas": 4,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 20,
+        "certos": 15,
+        "trocas": 1,
+        "?": 1,
         "perdidas": 0
       }
     },
@@ -1125,6 +1473,20 @@
         "trocas": 2,
         "?": 2,
         "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 16,
+        "certos": 11,
+        "trocas": 3,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 16,
+        "certos": 12,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 0
       }
     },
     "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_290s": {
@@ -1150,6 +1512,20 @@
         "perdidas": 0
       },
       "pose + frozen": {
+        "refs": 10,
+        "certos": 7,
+        "trocas": 1,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 10,
+        "certos": 7,
+        "trocas": 1,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + swap15": {
         "refs": 10,
         "certos": 7,
         "trocas": 1,
@@ -1290,6 +1666,50 @@
         "trocas": 4,
         "?": 1,
         "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 15,
+        "certos": 10,
+        "trocas": 4,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 15,
+        "certos": 10,
+        "trocas": 4,
+        "?": 1,
+        "perdidas": 0
+      }
+    },
+    "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_340s": {
+      "r1 antes (regras)": {
+        "refs": 15,
+        "certos": 7,
+        "trocas": 1,
+        "?": 4,
+        "perdidas": 1
+      },
+      "r1 depois (margem)": {
+        "refs": 15,
+        "certos": 9,
+        "trocas": 1,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 15,
+        "certos": 9,
+        "trocas": 2,
+        "?": 3,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 15,
+        "certos": 11,
+        "trocas": 1,
+        "?": 3,
+        "perdidas": 0
       }
     },
     "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_380s": {
@@ -1420,6 +1840,20 @@
         "perdidas": 0
       },
       "pose + splice_x1_c05": {
+        "refs": 11,
+        "certos": 9,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 11,
+        "certos": 9,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + swap15": {
         "refs": 11,
         "certos": 9,
         "trocas": 2,

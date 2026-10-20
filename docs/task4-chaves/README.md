@@ -192,12 +192,46 @@ aberto; a pessoa é religada pela aparência) + Re-ID OSNet x1_0. Parâmetros do
 - O trecho E2 340 s tem substituições e muita sobreposição: ficaram só 10 referências.
 - As emendas vêm de `Corte_videos/emendas` da branch da Sarah (cópia em `task4/emendas/`).
 
+## 8. Rodada 3 (20/10) — segundo teste cego, destroca e leitura de número
+
+**Segundo teste cego.** O teste da rodada 2 tinha só 58 referências, então a combinação congelada
+(sem nenhuma mudança) rodou em mais 4 trechos inéditos: E2 180 s e 290 s; Final 160 s e 340 s.
+As 69 referências desses trechos foram anotadas às cegas e gravadas no commit `c9eab94` antes de
+qualquer tracking neles. O trecho Final 160 s tem uma substituição, com 8 pessoas diferentes.
+
+| Variante | Teste r3 (69) certos / trocas / ? | E2 (34) | Final (35) |
+|---|---|---|---|
+| Rodada 1, regras (antes) | 41 (59%) / 11 / 11 | 24 | 17 |
+| Rodada 1, maior margem (depois) | 45 / 8 / 10 | 23 | 22 |
+| Híbrido pela pose, só ele | 48 / 8 / 8 | 27 | 21 |
+| **Rodada 2 congelada** | **57 (83%) / 5 / 4** | **31** | **26** |
+
+A congelada ganha nos 4 trechos (10/13, 21/21, 15/20, 11/15). Somando os dois testes cegos:
+**100 de 127 (79%)** contra 71 (56%) do tracking do Thiago com as regras de cor, e trocas de 23 para 12.
+
+**Destroca depois de sobreposição (testada e descartada).** `RecoveryTracker.check_swaps`: quando
+duas pessoas do mesmo time se sobrepõem e depois se separam, compara pela galeria de Re-ID se a
+troca dos IDs explica melhor a aparência; se sim, destroca. Nos 10 trechos com a rodada 2
+(171 referências): 142 certos sem destroca; 140 com margem 0,05; 142 com margem 0,15. Sem ganho:
+as trocas que sobram são entre companheiras de time com uniforme igual, e o OSNet não separa as
+duas com segurança no instante da separação. O código fica, desligado por padrão (`swap_check`).
+
+**Leitura do número da camisa (spike, sem código).** O detector já acha a classe `number` com
+confiança ≥ 0,6 em boa parte das jogadoras, mas os recortes têm 15–35 px. O EasyOCR pronto leu 3 de
+8 números conferidos à mão. Não serve como está: precisaria de um modelo treinado em números de
+camisa (ou de recortes maiores), o que fica como próximo passo.
+
+**Segundo anotador.** As referências continuam com uma pessoa anotando só. O pacote para uma segunda
+anotação independente está em `anotacao-segundo-anotador.md`, com a comparação em
+`task4/compare_annotators.py` (concordância por pares "mesma pessoa?" e Jaccard).
+
 ## Reproduzir
 
 Rodada 2: `task4/make_holdout.sh` (trechos de teste), `task4/r2_run.sh` e `task4/r2_track.sh`
 (variantes), `task4/r2_summary.py` (tabelas); a combinação final é
 `run_game.py --team-model pose --team-min-confidence 0.05 --params task4/r2_frozen.json`, depois da
-etapa `teams`. Pesos a mais: `models/reid/osnet_x1_0_msmt17.pth` (HuggingFace `kaiyangzhou/osnet`).
+etapa `teams`. Rodada 3: `task4/make_holdout.sh <partida>:180 ...` com os trechos da seção 8,
+`task4/run_tracking_r1_on.sh`, `task4/r2_run.sh pose base` e `task4/r2_track.sh pose frozen`. Pesos a mais: `models/reid/osnet_x1_0_msmt17.pth` (HuggingFace `kaiyangzhou/osnet`).
 
 ```bash
 bash experiments/homography_improvement/task4/make_segments.sh      # cortes
