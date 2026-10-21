@@ -469,6 +469,41 @@ com 94 arremessos, incluindo o LPB3_Jogo1 (720p).
 - Relatório completo em `outputs/shooting/eval_outcome.json`; figuras em
   `outputs/shooting/AAacerto_*.png` (`scripts/plot_shooting_figures.py`).
 
+### Validação cruzada por jogo (todos os 145 arremessos)
+
+```bash
+uv run python scripts/cv_shot_outcome.py
+```
+
+Cada um dos 11 jogos é testado uma vez com o modelo treinado nos outros 10
+(as regras escolhem os parâmetros em cada rodada só no treino). O
+intervalo de 95% vem de sortear jogos inteiros (bootstrap por jogo). É a
+estimativa mais confiável: usa 145 arremessos, não 51, e não depende da
+validação que já foi vista várias vezes.
+
+| Método | Acurácia [IC 95%] | F1 make [IC 95%] |
+|---|---|---|
+| Sempre erro | 0,64 [0,57–0,72] | 0 |
+| Regra da trajetória | 0,66 [0,58–0,73] | 0,52 [0,41–0,61] |
+| Regra da rede | 0,80 [0,74–0,86] | 0,75 [0,68–0,81] |
+| GBM bola | 0,77 [0,73–0,80] | 0,70 [0,61–0,76] |
+| **GBM bola + rede + fluxo** | **0,86 [0,82–0,90]** | **0,81 [0,74–0,86]** |
+
+AUC do GBM bola + rede + fluxo: 0,91. Por jogo, a acurácia dele vai de
+0,77 (LPB1_Jogo2) a 1,00 (LPB1_Jogo11). O 0,92 da validação fixa está no
+alto da faixa; o número para apresentar é 0,86.
+
+**Curva de aprendizado** (GBM bola + rede + fluxo; treino com k jogos
+sorteados, teste no jogo de fora; `AAacerto_curva_aprendizado.png`):
+
+| Jogos no treino | 2 | 4 | 6 | 8 | 10 |
+|---|---|---|---|---|---|
+| Acurácia no jogo de fora | 0,75 | 0,80 | 0,81 | 0,84 | 0,86 |
+
+A curva ainda sobe (~1 ponto por jogo no fim), então mais jogos anotados
+melhoram o modelo, mas um jogo a mais sozinho (~+1 ponto) fica abaixo do
+que a avaliação consegue medir. Para um ganho visível, são 4 a 6 jogos.
+
 ## Versionamento do dataset (fora do git)
 
 `data/`, `models/` e `videos/` estão no `.gitignore` (regra do README).
