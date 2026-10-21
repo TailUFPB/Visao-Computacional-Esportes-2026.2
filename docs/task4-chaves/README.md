@@ -5,6 +5,12 @@ Sarah e Chaves. Branch `feature/integracao-paulista/chaves` = `feature/prep-vide
 (que já contém `feature/pipeline-3x3` do Carlos) + merge de `feature/validacao-pipeline/thiago-marco`.
 Spec e plano em `docs/superpowers/`.
 
+**Em resumo (21/10).** Calibração da Sarah (solver do Carlos) com 3–4 px de erro; time por
+agrupamento de cor no tronco, com a mesma configuração nos dois jogos (91% na E2, 83% na Final);
+identidade com **79% de acerto em três testes cegos (144 de 182 referências)**, contra 58% do
+tracking original, e trocas de 31 para 17; zero piscada curta e 80% dos frames com os 6 IDs; vídeo
+no estilo de transmissão. Detalhes nas seções 7 a 9.
+
 ## Dados
 
 | Partida | Vídeo limpo | Trechos processados (60 s, 15 fps) |
@@ -225,13 +231,72 @@ camisa (ou de recortes maiores), o que fica como próximo passo.
 anotação independente está em `anotacao-segundo-anotador.md`, com a comparação em
 `task4/compare_annotators.py` (concordância por pares "mesma pessoa?" e Jaccard).
 
+## 9. Rodada 4 (21/10) — sem piscada e vídeo no estilo de transmissão
+
+Spec em `docs/superpowers/specs/2026-10-20-task4-rodada4-design.md`. O objetivo era o vídeo da
+apresentação parecer um produto profissional: ID que não some nem troca, mapa limpo e visual de
+transmissão.
+
+**Diagnóstico.** Na rodada 2 congelada, cada trecho de 60 s tinha cerca de 200 piscadas (um ID que
+some e volta em até 1 s), e só 15–46% dos frames mostravam os 6 IDs. Nos frames em que o ID sumia,
+em 45% a detecção estava lá e o tracker não a ligava (aparecia `?`); em 24% a jogadora estava coberta
+por outra; em 16% a detecção tinha confiança baixa; e só em 13% o detector não achou nada.
+
+**Segunda passada (`offline_refine.py`).** Roda depois do tracking, sobre o trecho inteiro (o vídeo
+é gravado, então dá para olhar antes e depois):
+
+- lacunas de até 1 s de um ID recebem a detecção que já estava no frame (`?` ou de confiança baixa,
+  do mesmo time, mais sobreposta à caixa interpolada) ou, sem detecção, a posição interpolada,
+  marcada `interpolated` (não conta como observação e aparece tracejada no vídeo);
+- lacunas de até 3 s recebem só detecções perto da posição esperada na quadra, e depois a passada
+  curta de novo;
+- nada atravessa frame sem câmera confirmada.
+
+Escolhida nos 6 trechos de desenvolvimento e congelada no commit `e13ebcc`
+(`task4/r4_frozen.json`) antes de rodar em qualquer teste.
+
+| Grupo | Certos (rodada 2 → 4) | Trocas | Piscadas por trecho | Frames com os 6 IDs |
+|---|---|---|---|---|
+| Desenvolvimento (113) | 99 → 99 | 11 → 11 | 212 → 0 | 28% → 80% |
+| Teste 1 (58) | 43 → **45** | 7 → 7 | 218 → 0 | 29% → 81% |
+| Teste 2 (69) | 57 → 57 | 5 → 5 | 212 → 0 | 29% → 78% |
+| **Teste 3, novo e cego (55)** | 42 → 42 | 5 → 5 | 217 → 0 | 27% → 80% |
+
+O teste 3 tem 4 trechos novos (E2 80 s e 395 s, Final 60 s e 250 s), anotados sobre os recortes e
+gravados no commit `874ff9c` antes de qualquer tracking neles. Nele, o tracking original do Thiago
+acerta 35 de 55 (64%), e a rodada 2 congelada com a segunda passada acerta 42 (76%).
+
+**Somando os três testes cegos (182 referências):** tracking original 106 certos (58%) e 31 trocas;
+rodada 4, **144 certos (79%) e 17 trocas**, com zero piscada curta e 80% dos frames com os 6 IDs.
+
+O preenchimento não piora nenhuma referência e transforma `?` em ID certo onde a jogadora estava
+numa lacuna.
+
+**Religação nos cruzamentos e Re-ID ajustado (testados, fora da combinação).** Quase todas as trocas
+que sobram vêm logo depois de duas companheiras se cruzarem. A religação compara a aparência média
+de antes e de depois do cruzamento e permuta os IDs se ela pedir. Com o OSNet genérico, ganha no
+máximo 2 referências e piora com qualquer limiar mais solto. Uma camada ajustada a cada partida
+(`task4/reid_head.py`), com rótulos automáticos e treinada só com tempo de jogo fora dos testes,
+separa melhor duas companheiras nas referências (AUC de 0,70 para 0,78 recorte a recorte). Mas a
+religação com ela fica em 89–93 certos de 113, contra 99 sem religar. O sinal é promissor, só que não
+basta: o próximo passo para as trocas é ler o número da camisa ou treinar o Re-ID com mais dados.
+
+**Vídeo (`task4/render_broadcast.py`).** Elipse em perspectiva no pé de cada jogadora, calculada pela
+homografia, e etiqueta com o ID na cor do time. As linhas da quadra aparecem discretas. Uma barra
+lateral mostra o mapa da quadra (posição suavizada só na exibição, rastro curto) e as jogadoras em
+quadra. A posição estimada aparece tracejada; detecção sem identidade, só como contorno cinza. Com
+`--before`, gera o lado a lado com a rodada 1.
+
 ## Reproduzir
 
 Rodada 2: `task4/make_holdout.sh` (trechos de teste), `task4/r2_run.sh` e `task4/r2_track.sh`
 (variantes), `task4/r2_summary.py` (tabelas); a combinação final é
 `run_game.py --team-model pose --team-min-confidence 0.05 --params task4/r2_frozen.json`, depois da
 etapa `teams`. Rodada 3: `task4/make_holdout.sh <partida>:180 ...` com os trechos da seção 8,
-`task4/run_tracking_r1_on.sh`, `task4/r2_run.sh pose base` e `task4/r2_track.sh pose frozen`. Pesos a mais: `models/reid/osnet_x1_0_msmt17.pth` (HuggingFace `kaiyangzhou/osnet`).
+`task4/run_tracking_r1_on.sh`, `task4/r2_run.sh pose base` e `task4/r2_track.sh pose frozen`. Rodada 4:
+`task4/r4_eval.py <grupo> --params task4/r4_frozen.json --write r4` (mede e grava
+`tracking_v2_r2pose/r4.jsonl`), depois `task4/render_broadcast.py <trecho> <config> <r4.jsonl> <saída.mp4>
+[--before tracking_v2/before.jsonl]`. Pesos a mais: `models/reid/osnet_x1_0_msmt17.pth` (HuggingFace `kaiyangzhou/osnet`).
 
 ```bash
 bash experiments/homography_improvement/task4/make_segments.sh      # cortes
