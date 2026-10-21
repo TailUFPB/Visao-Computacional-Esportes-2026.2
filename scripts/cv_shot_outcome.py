@@ -1,8 +1,8 @@
 """Validação cruzada por jogo do acerto/erro, com intervalo de confiança e curva de aprendizado.
 
 Cada jogo é testado uma vez, com o modelo treinado em todos os outros
-(leave-one-game-out): a avaliação usa todos os arremessos, não só os 4
-jogos de validação do splits.json. Os parâmetros das regras são escolhidos
+(leave-one-game-out): a avaliação usa os arremessos de treino e validação
+do splits.json. Os jogos de teste final ficam de fora. Os parâmetros das regras são escolhidos
 em cada rodada só nos jogos de treino daquela rodada.
 
 - Intervalo de confiança de 95%: bootstrap por jogo (sorteia jogos inteiros
@@ -33,7 +33,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from sklearn.metrics import roc_auc_score
 
-from src.actions.shot_dataset import ShotDatasetLayout, best_threshold, load_clips, load_outcome_features
+from src.actions.shot_dataset import GameSplit, ShotDatasetLayout, best_threshold, load_clips, load_outcome_features
 from src.actions.shot_dataset.outcome import (
     OUTCOME_THRESHOLD,
     classification_report,
@@ -98,7 +98,8 @@ def main() -> int:
     args = parse_args()
     layout = ShotDatasetLayout(args.dataset_dir)
     clips = load_clips(layout.clips_csv)
-    all_games = sorted({c.game_id for c in clips})
+    split = GameSplit.load(layout.splits_json)
+    all_games = sorted(set(split.train) | set(split.val))
     chosen, tracks, skipped = load_tracks(layout, clips, all_games)
     if skipped:
         print(f"[!] sem aro ou cache de bola (fora): {skipped}")

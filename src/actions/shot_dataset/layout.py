@@ -16,7 +16,9 @@ import subprocess
 import numpy as np
 
 from collections import Counter
-from dataclasses import dataclass
+import itertools
+
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Sequence, Union
@@ -70,25 +72,34 @@ class ShotDatasetLayout:
 
 @dataclass(frozen=True)
 class GameSplit:
-    """Treino e validação separados por jogo — nenhum jogo aparece nos dois."""
+    """Treino, validação e teste separados por jogo — nenhum jogo aparece em dois.
+
+    O teste é o conjunto final: nenhum script de treino, ajuste ou avaliação o
+    usa (nem a validação cruzada); só se mede nele no fim, uma vez.
+    """
     train: List[str]
     val: List[str]
+    test: List[str] = field(default_factory=list)
 
     def __post_init__(self):
-        overlap = set(self.train) & set(self.val)
-        if overlap:
-            raise ValueError(f"Jogos em treino e validação ao mesmo tempo: {sorted(overlap)}")
+        parts = {"treino": set(self.train), "validação": set(self.val), "teste": set(self.test)}
+        for (a, sa), (b, sb) in itertools.combinations(parts.items(), 2):
+            if sa & sb:
+                raise ValueError(f"Jogos em {a} e {b} ao mesmo tempo: {sorted(sa & sb)}")
 
     def save(self, path: Union[str, Path]) -> None:
-        Path(path).write_text(json.dumps({"train": self.train, "val": self.val}, indent=2) + "\n")
+        data = {"train": self.train, "val": self.val}
+        if self.test:
+            data["test"] = self.test
+        Path(path).write_text(json.dumps(data, indent=2) + "\n")
 
     @classmethod
     def load(cls, path: Union[str, Path]) -> "GameSplit":
         data = json.loads(Path(path).read_text())
-        return cls(train=sorted(data["train"]), val=sorted(data["val"]))
+        return cls(train=sorted(data["train"]), val=sorted(data["val"]), test=sorted(data.get("test", [])))
 
     def check_covers(self, game_ids: Sequence[str]) -> None:
-        missing = sorted(set(game_ids) - set(self.train) - set(self.val))
+        missing = sorted(set(game_ids) - set(self.train) - set(self.val) - set(self.test))
         if missing:
             raise ValueError(
                 f"Jogos sem split: {missing}. Atribua-os em splits.json "

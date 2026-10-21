@@ -96,15 +96,18 @@ def cmd_split(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
         print(f"ERROR: {layout.splits_json} já existe. Trocar o split invalida comparações "
               "anteriores; use --force se for isso mesmo.", file=sys.stderr)
         return 1
-    games = layout.game_ids()
+    # o teste final nunca é sorteado de novo nem entra em treino/validação
+    test = GameSplit.load(layout.splits_json).test if layout.splits_json.exists() else []
+    games = [g for g in layout.game_ids() if g not in test]
     if args.val_games:
         unknown = set(args.val_games) - set(games)
         if unknown:
             print(f"ERROR: jogos sem cache: {sorted(unknown)}", file=sys.stderr)
             return 1
-        split = GameSplit(train=[g for g in games if g not in args.val_games], val=sorted(args.val_games))
+        split = GameSplit(train=[g for g in games if g not in args.val_games], val=sorted(args.val_games), test=test)
     else:
         split = make_game_split(games, args.val_fraction, args.seed)
+        split = GameSplit(split.train, split.val, test)
     split.save(layout.splits_json)
     print(f"[*] treino ({len(split.train)}): {split.train}")
     print(f"[*] validação ({len(split.val)}): {split.val}")
@@ -119,7 +122,8 @@ def cmd_status(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
     print(f"{'jogo':<24}{'split':<7}" + "".join(f"{(l or 'pendente'):>10}" for l in labels))
     for game_id in sorted({c.game_id for c in clips} | set(layout.game_ids())):
         counts = Counter(c.label for c in clips if c.game_id == game_id)
-        side = "" if split is None else ("val" if game_id in split.val else "train" if game_id in split.train else "??")
+        side = "" if split is None else ("val" if game_id in split.val else "train" if game_id in split.train
+                                         else "test" if game_id in split.test else "??")
         print(f"{game_id:<24}{side:<7}" + "".join(f"{counts[l]:>10}" for l in labels))
 
     print(f"\n{'origem':<24}{'':<7}" + "".join(f"{(l or 'pendente'):>10}" for l in labels))
