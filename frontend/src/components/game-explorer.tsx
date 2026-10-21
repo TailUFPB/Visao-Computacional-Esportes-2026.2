@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 
+import { MIN_ACTIVE_S } from "@/lib/attributes";
 import { fmt, playerName } from "@/lib/format";
 import type { GameDetail, Heatmap, Player } from "@/lib/types";
 
@@ -18,9 +19,6 @@ const COLUMNS: { key: SortKey; label: string; format: (v: number) => string }[] 
   { key: "area_m2", label: "Área", format: fmt.area },
   { key: "active_time_s", label: "Em quadra", format: (v) => fmt.duration(v) },
 ];
-
-// IDs com pouco tempo em quadra costumam ser fragmentos do rastreamento
-const MIN_ACTIVE_S = 3;
 
 export function GameExplorer({ game }: { game: GameDetail }) {
   const [layer, setLayer] = useState<Layer>("heatmap");
