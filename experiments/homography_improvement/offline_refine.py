@@ -70,33 +70,46 @@ def lerp(a, b, t):
     return ((1 - t) * np.asarray(a, float) + t * np.asarray(b, float)).tolist()
 
 
-def fill(rows, features, max_gap=15, min_iou=.3, interpolate=True):
-    """Preenche lacunas curtas de cada ID com a detecção do frame ou com a posição interpolada."""
+def fill(rows, features, max_gap=15, min_iou=.3, interpolate=True, detect_gap=None, world_gate=.7, gate_speed=1.5, fps=15):
+    """Preenche lacunas curtas de cada ID com a detecção do frame ou com a posição interpolada.
+
+    Lacunas de até ``max_gap`` frames: detecção mais sobreposta à caixa interpolada, senão a posição
+    interpolada. Lacunas maiores, até ``detect_gap``: só detecções, perto da posição esperada na
+    quadra (``world_gate`` + ``gate_speed`` × segundos até a observação mais próxima); sem interpolar.
+    """
     rows = copy.deepcopy(rows)
     tracks = observations(rows)
     teams = track_teams(tracks)
     names = set(game_config.team_names())
+    detect_gap = max(max_gap, detect_gap or max_gap)
     wanted = defaultdict(list)
     for tid, seen in tracks.items():
         frames = sorted(seen)
         for a, b in zip(frames, frames[1:]):
-            if not 1 < b - a <= max_gap or not all(rows[g]['valid'] for g in range(a + 1, b)):
+            if not 1 < b - a <= detect_gap or not all(rows[g]['valid'] for g in range(a + 1, b)):
                 continue
             for g in range(a + 1, b):
-                wanted[g].append((tid, seen[a], seen[b], (g - a) / (b - a)))
+                wanted[g].append((tid, seen[a], seen[b], (g - a) / (b - a), b - a <= max_gap, min(g - a, b - g) / fps))
     for g, needs in wanted.items():
         row = rows[g]
         taken = {p['detection_index'] for p in row['players'] if p['id'] is not None}
         items = [d for d in features[g]['items'] if d['index'] not in taken]
-        expected = [lerp(pa['bbox'], pb['bbox'], t) for _, pa, pb, t in needs]
+        expected = [lerp(pa['bbox'], pb['bbox'], t) for _, pa, pb, t, _, _ in needs]
         cost = np.full((len(needs), len(items)), 1e5)
-        for i, (tid, _, _, _) in enumerate(needs):
+        for i, (tid, pa, pb, t, short, seconds) in enumerate(needs):
+            where = np.array(lerp(pa['world'], pb['world'], t))
             for j, d in enumerate(items):
                 if d['team'] in names and teams[tid] in names and d['team'] != teams[tid]:
                     continue
-                overlap = box_iou(expected[i], d['bbox'])
-                if overlap >= min_iou:
-                    cost[i, j] = 1 - overlap
+                if short:
+                    overlap = box_iou(expected[i], d['bbox'])
+                    if overlap >= min_iou:
+                        cost[i, j] = 1 - overlap
+                else:
+                    distance = float(np.linalg.norm(np.asarray(d['world']) - where))
+                    gate = world_gate + gate_speed * seconds
+                    if distance <= gate:
+                        cost[i, j] = 1 + distance / gate
         matched = set()
         if cost.size:
             for i, j in zip(*linear_sum_assignment(cost)):
@@ -114,13 +127,16 @@ def fill(rows, features, max_gap=15, min_iou=.3, interpolate=True):
                                            'filled': True})
         if not interpolate:
             continue
-        for i, (tid, pa, pb, t) in enumerate(needs):
-            if i in matched:
+        for i, (tid, pa, pb, t, short, _) in enumerate(needs):
+            if i in matched or not short:
                 continue
             row['players'].append({'id': tid, 'detection_index': -1, 'bbox': expected[i], 'foot_px': lerp(pa['foot_px'], pb['foot_px'], t),
                                    'world': lerp(pa['world'], pb['world'], t), 'raw_world': lerp(pa['world'], pb['world'], t),
                                    'source': 'interpolated', 'team': teams[tid],
                                    'projectable': bool(pa['projectable'] and pb['projectable']), 'interpolated': True})
+    if detect_gap > max_gap:
+        # As detecções das lacunas longas deixam lacunas curtas entre elas: segunda passada curta.
+        return fill(rows, features, max_gap, min_iou, interpolate)
     return rows
 
 

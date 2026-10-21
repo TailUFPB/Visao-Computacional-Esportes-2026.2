@@ -75,6 +75,21 @@ class OfflineRefineTests(unittest.TestCase):
         rows = [frame(0, [player(1, 0, 100)]), frame(1, [], valid=False), frame(2, [player(1, 0, 100)])]
         self.assertEqual(sum(len(r['players']) for r in fill(rows, [{'valid': True, 'items': []}] * 3)), 2)
 
+    def test_fill_long_gap_takes_only_nearby_detections(self):
+        # Lacuna de 30 frames: acima de max_gap não interpola, mas aceita a detecção perto da
+        # posição esperada na quadra (detect_gap); a detecção longe fica sem ID. A detecção aceita
+        # parte a lacuna em duas de 15 frames, que a segunda passada curta interpola.
+        rows = [frame(0, [player(1, 0, 100)])] + [frame(i, []) for i in range(1, 30)] + [frame(30, [player(1, 0, 400)])]
+        feats = [{'valid': True, 'items': []} for _ in range(31)]
+        feats[15]['items'] = [item(2, 250)]
+        feats[16]['items'] = [item(3, 900)]
+        out = fill(rows, feats, detect_gap=45)
+        self.assertEqual([(p['id'], p['detection_index']) for p in out[15]['players']], [(1, 2)])
+        self.assertTrue(all(p['interpolated'] for p in out[16]['players']))
+        self.assertNotIn(3, [p['detection_index'] for r in out for p in r['players']])
+        without_second = fill(rows, feats, max_gap=10, detect_gap=45)
+        self.assertEqual(without_second[16]['players'], [])
+
     def test_fill_gives_one_detection_to_one_id(self):
         rows = [frame(0, [player(1, 0, 100), player(2, 1, 104)]), frame(1, []), frame(2, [player(1, 0, 100), player(2, 1, 104)])]
         feats = [{'valid': True, 'items': []}, {'valid': True, 'items': [item(7, 102)]}, {'valid': True, 'items': []}]
