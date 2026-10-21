@@ -56,3 +56,19 @@ export function courtPaths(spec: CourtSpec): string[] {
 
 /** Ponto do aro no SVG. */
 export const rim = (spec: CourtSpec) => toSvg(spec, BASKET.x, BASKET.y);
+
+export type CourtZone = "garrafao" | "media" | "fora";
+
+export const ZONE_LABELS: Record<CourtZone, string> = {
+  garrafao: "Garrafão",
+  media: "Meia distância",
+  fora: "Fora do arco",
+};
+
+/** Zona de um ponto em metros: garrafão, dentro do arco ou fora dele (2 pontos no 3x3). */
+export function courtZone(x: number, y: number): CourtZone {
+  if (x >= KEY_LEFT && x <= KEY_RIGHT && y <= FREE_THROW_Y) return "garrafao";
+  const inCorner = Math.abs(x - BASKET.x) > BASKET.x - CORNER_X;
+  if (inCorner || Math.hypot(x - BASKET.x, y - BASKET.y) > ARC_RADIUS) return "fora";
+  return "media";
+}
