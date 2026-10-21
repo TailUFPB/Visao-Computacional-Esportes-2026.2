@@ -86,3 +86,34 @@ def frames_to_cover(clips: Iterable[Clip], game_id: str, fps: float) -> Set[int]
         if clip.game_id == game_id and clip.label == LABEL_SHOT:
             frames.update(shot_window(clip, fps))
     return frames
+
+
+def detect_frames(detector, video_path: Union[str, Path], frames: Iterable[int], cache: BallDetections) -> int:
+    """Roda o detector nos frames pedidos (ainda não cobertos) e acrescenta ao cache. Devolve quantos rodou.
+
+    Frames além do fim do vídeo são ignorados. Trechos contínuos são lidos
+    com um seek só.
+    """
+    import cv2
+
+    todo = sorted(set(frames) - set(cache.covered_frames.tolist()))
+    if not todo:
+        return 0
+    cap = cv2.VideoCapture(str(video_path))
+    n_video = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    done: List[int] = []
+    dets: List[list] = []
+    expected = None
+    for frame_id in (f for f in todo if f < n_video):
+        if frame_id != expected:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, frame_id)
+        ok, image = cap.read()
+        if not ok:
+            expected = None
+            continue
+        dets.extend(d + [frame_id] for d in detector.detect(image))
+        done.append(frame_id)
+        expected = frame_id + 1
+    cap.release()
+    cache.extend(done, dets)
+    return len(done)

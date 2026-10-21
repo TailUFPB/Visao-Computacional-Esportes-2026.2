@@ -102,3 +102,28 @@ def test_static_false_ball_under_the_rim_is_ignored():
     track = ball_track(shot(), cache_with(static, conf=0.3), RIM, HEIGHT, FPS)
     assert not track.has_ball.any()
     assert not passes_through(track, TrajectoryRule(min_conf=0.05))
+
+
+def test_detect_frames_covers_only_missing_frames(tmp_path):
+    import cv2
+    from src.actions.shot_dataset.ball import detect_frames
+
+    video = tmp_path / "v.mp4"
+    writer = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"mp4v"), 30.0, (64, 48))
+    for _ in range(20):
+        writer.write(np.zeros((48, 64, 3), np.uint8))
+    writer.release()
+
+    class FakeDetector:
+        calls = 0
+
+        def detect(self, image):
+            FakeDetector.calls += 1
+            return [[10.0, 10.0, 14.0, 14.0, 0.3, BALL]]
+
+    cache = BallDetections.empty("G", 0.05, "w")
+    assert detect_frames(FakeDetector(), video, [2, 3, 4, 10, 25], cache) == 4      # 25 passa do fim
+    assert sorted(cache.covered_frames.tolist()) == [2, 3, 4, 10]
+    assert sorted(cache.frame_ids.tolist()) == [2, 3, 4, 10]
+    assert detect_frames(FakeDetector(), video, [3, 4, 5], cache) == 1              # só o 5 é novo
+    assert FakeDetector.calls == 5
