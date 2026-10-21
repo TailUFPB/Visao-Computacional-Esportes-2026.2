@@ -101,9 +101,11 @@ def render_row(im,row,title,trails):
         c=colour(p['id']) if p['id'] is not None else game_config.draw_colour(p['team'])
         label=str(p['id']) if p['id'] is not None else '?'
         a=np.array(p['bbox'])*.75
-        cv2.rectangle(camera,tuple(a[:2].astype(int)),tuple(a[2:].astype(int)),c,2)
+        # Interpolated positions (offline_refine.fill) are estimates: thin box, hollow foot.
+        estimated=p.get('interpolated',False)
+        cv2.rectangle(camera,tuple(a[:2].astype(int)),tuple(a[2:].astype(int)),c,1 if estimated else 2)
         cv2.putText(camera,label,(int(a[0]),max(42,int(a[1])-5)),cv2.FONT_HERSHEY_SIMPLEX,.7,c,2)
-        cv2.circle(camera,tuple((np.array(p['foot_px'])*.75).astype(int)),4,c,-1)
+        cv2.circle(camera,tuple((np.array(p['foot_px'])*.75).astype(int)),4,c,1 if estimated else -1)
         if not p['projectable']:continue
         u,v=p['world']
         if not (0<=u<=15 and 0<=v<=11):continue
