@@ -49,6 +49,7 @@ from src.actions.shot_dataset import (
     compute_outcome_features,
     load_clips,
     load_outcome_features,
+    needs_update,
     load_rims,
     merge_outcomes,
     make_game_split,
@@ -208,7 +209,7 @@ def cmd_outcome_features(args: argparse.Namespace, layout: ShotDatasetLayout) ->
 
     for game_id in games:
         todo = [c for c in clips if c.game_id == game_id
-                and (args.force or c.clip_id not in features or features[c.clip_id].center_frame != c.center_frame)]
+                and (args.force or needs_update(c, features.get(c.clip_id)))]
         if not todo:
             print(f"[*] {game_id}: nada novo")
             continue

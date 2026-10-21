@@ -162,9 +162,9 @@ def fig_detection_matrix(reports, out: Path):
 NET = "#8a5cc2"
 OUTCOME_METHODS = [("regra ball-in-basket", "Regra ball-in-basket", RULE),
                    ("regra trajetória", "Regra da trajetória", V2), ("regra da rede", "Regra da rede", NET),
-                   ("GBM bola", "GBM bola", V3), ("GBM", "GBM bola + rede", V3R)]
+                   ("GBM bola", "GBM bola", V3), ("GBM", "GBM bola + rede + fluxo", V3R)]
 FG_METHODS = [("regra trajetória", "Regra da trajetória", V2), ("regra da rede", "Regra da rede", NET),
-              ("GBM", "GBM bola + rede", V3R)]
+              ("GBM", "GBM bola + rede + fluxo", V3R)]
 
 
 def fig_outcome(report, out: Path):
@@ -216,7 +216,7 @@ def fig_outcome_matrix(report, out: Path):
     fig, axes = plt.subplots(1, 2, figsize=(17, 7.5))
     fig.suptitle(f"Matriz de confusão do resultado: {n} arremessos de validação", x=0.02, ha="left",
                  fontsize=19, fontweight="bold", color=INK)
-    for ax, (key, title) in zip(axes, (("regra da rede", "Regra da rede (baseline)"), ("GBM", "GBM bola + rede"))):
+    for ax, (key, title) in zip(axes, (("regra da rede", "Regra da rede (baseline)"), ("GBM", "GBM bola + rede + fluxo"))):
         v = methods[key]["val"]
         (tn, fp), (fn, tp) = v["confusion"]
         matrix(ax, title, [[(tp, "acertos vistos"), (fn, "acertos perdidos")],

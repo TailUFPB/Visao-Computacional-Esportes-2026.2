@@ -2,6 +2,10 @@
 
 A outra abordagem, pela bola em relação ao aro, está em outcome.py.
 
+O fluxo óptico na mesma caixa (flow_peak, flow_active) mede quanto e por
+quanto tempo a rede se move: numa cesta ela balança por mais tempo. A
+direção do movimento não ajuda no 360p (a rede tem ~20 px e pouca textura).
+
 O detector quase não acha o aro nem a bola perto dele, e o ball-in-basket
 nunca passa de 0,22 de confiança (ver docs/shooting_model.md). A câmera é
 parada e o aro está marcado à mão (rims.json), então a regra olha os pixels:
@@ -37,6 +41,9 @@ class NetMotionConfig:
     control_right: float = 2.0
     smooth_frames: int = 5         # média móvel antes do pico: um frame ruidoso não vira acerto
     active_level: float = 12.0     # diferença média (0-255) que conta como "rede mexendo"
+    flow_margin: float = 0.3       # contexto em volta da caixa da rede para o fluxo óptico
+    flow_upscale: int = 4          # a rede tem ~20 px no 360p: amplia antes do fluxo
+    flow_active_frac: float = 0.5  # flow_active conta frames com fluxo >= esta fração do pico
 
 
 @dataclass
@@ -49,6 +56,12 @@ class OutcomeFeatures:
     net_active: int        # frames com movimento na rede acima de active_level
     control_peak: float    # pico da média móvel na caixa de controle
     peak_offset: int       # frames entre o release e o pico da rede
+    flow_peak: float = -1.0   # pico da média móvel do fluxo óptico na rede (px/frame); -1 = não calculado
+    flow_active: int = -1     # frames com fluxo >= flow_active_frac do pico (quanto tempo a rede balança)
+
+    @property
+    def has_flow(self) -> bool:
+        return self.flow_peak >= 0
 
 
 def _box(rim: RimPosition, x0: float, x1: float, y0: float, y1: float,
@@ -80,18 +93,48 @@ def net_motion_profile(frames: Iterable[np.ndarray], rim: RimPosition,
     return np.asarray(net, dtype=np.float32), np.asarray(control, dtype=np.float32)
 
 
+def flow_profile(frames: Sequence[np.ndarray], rim: RimPosition,
+                 config: NetMotionConfig = NetMotionConfig()) -> np.ndarray:
+    """Magnitude média do fluxo óptico (Farneback, px/frame) na caixa da rede, por par de frames."""
+    if len(frames) < 2:
+        return np.zeros(0, dtype=np.float32)
+    c, up, w = config, config.flow_upscale, rim.width
+    shape = frames[0].shape[:2]
+    ys, xs = _box(rim, -c.net_half_width - c.flow_margin, c.net_half_width + c.flow_margin,
+                  c.net_top - c.flow_margin, c.net_bottom + c.flow_margin, shape)
+    net_ys, net_xs = _box(rim, -c.net_half_width, c.net_half_width, c.net_top, c.net_bottom, shape)
+    inner = (slice((net_ys.start - ys.start) * up, (net_ys.stop - ys.start) * up),
+             slice((net_xs.start - xs.start) * up, (net_xs.stop - xs.start) * up))
+    previous, mags = None, []
+    for frame in frames:
+        gray = frame if frame.ndim == 2 else cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        gray = cv2.resize(gray[ys, xs], None, fx=up, fy=up, interpolation=cv2.INTER_CUBIC)
+        if previous is not None:
+            flow = cv2.calcOpticalFlowFarneback(previous, gray, None, 0.5, 2, 15, 3, 5, 1.2, 0)[inner] / up
+            mags.append(float(np.hypot(flow[..., 0], flow[..., 1]).mean()) if flow.size else 0.0)
+        previous = gray
+    return np.asarray(mags, dtype=np.float32)
+
+
 def summarize_profile(clip: Clip, net: np.ndarray, control: np.ndarray, n_frames: int,
-                      config: NetMotionConfig = NetMotionConfig()) -> OutcomeFeatures:
+                      config: NetMotionConfig = NetMotionConfig(),
+                      flow: Optional[np.ndarray] = None) -> OutcomeFeatures:
     k = config.smooth_frames
     smooth = lambda x: np.convolve(x, np.ones(k) / k, "valid") if len(x) >= k else x
     net_s, control_s = smooth(net), smooth(control)
     peak = int(np.argmax(net_s)) if len(net_s) else 0
+    flow_peak, flow_active = -1.0, -1
+    if flow is not None:
+        flow_s = np.convolve(flow, np.ones(k) / k, "same") if len(flow) >= k else flow
+        flow_peak = float(flow_s.max()) if len(flow_s) else 0.0
+        flow_active = int((flow_s >= config.flow_active_frac * flow_peak).sum()) if flow_peak > 0 else 0
     return OutcomeFeatures(
         clip_id=clip.clip_id, game_id=clip.game_id, center_frame=clip.center_frame, n_frames=n_frames,
         net_peak=round(float(net_s.max()), 3) if len(net_s) else 0.0,
         net_active=int((net > config.active_level).sum()),
         control_peak=round(float(control_s.max()), 3) if len(control_s) else 0.0,
         peak_offset=peak + 1,   # diff i compara os frames i e i+1 da janela
+        flow_peak=round(flow_peak, 4), flow_active=flow_active,
     )
 
 
@@ -109,7 +152,12 @@ def compute_outcome_features(video_path: Union[str, Path], clip: Clip, rim: RimP
         frames.append(frame)
     cap.release()
     net, control = net_motion_profile(frames, rim, config)
-    return summarize_profile(clip, net, control, len(frames), config)
+    return summarize_profile(clip, net, control, len(frames), config, flow_profile(frames, rim, config))
+
+
+def needs_update(clip: Clip, features: Optional[OutcomeFeatures]) -> bool:
+    """Sem feature, release mudou depois do cálculo, ou linha de CSV antigo sem o fluxo."""
+    return features is None or features.center_frame != clip.center_frame or not features.has_flow
 
 
 # ----- CSV -----

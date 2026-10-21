@@ -129,3 +129,44 @@ def test_labeled_pairs_keeps_only_current_make_miss_shots():
     assert [f.clip_id for f in pairs] == [made.clip_id, missed.clip_id]
     assert missing == [no_feature.clip_id]
     assert labeled_pairs([made], feats, games=["outro"])[0] == []
+
+
+# ----- fluxo óptico na rede -----
+
+def textured_net_frames(n: int, moving: range, shift_px: int = 2) -> list:
+    """Rede com textura (listras); nos frames de `moving` ela desce shift_px por frame."""
+    rows = np.arange(120)[:, None]
+    frames, offset = [], 0
+    for i in range(n):
+        if i in moving:
+            offset += shift_px
+        img = np.full((120, 200, 3), 100, np.uint8)
+        stripes = (((rows - offset) // 3) % 2 * 120 + 60).astype(np.uint8)
+        img[40:70, 85:115] = np.repeat(stripes[40:70], 30, axis=1)[..., None]
+        frames.append(img)
+    return frames
+
+
+def test_flow_measures_how_long_the_net_moves():
+    from src.actions.shot_dataset import flow_profile
+    still = flow_profile(textured_net_frames(30, range(0)), RIM)
+    short = summarize_profile(clip(0), np.zeros(29), np.zeros(29), 30,
+                              flow=flow_profile(textured_net_frames(30, range(10, 14)), RIM))
+    long = summarize_profile(clip(0), np.zeros(29), np.zeros(29), 30,
+                             flow=flow_profile(textured_net_frames(30, range(10, 22)), RIM))
+    assert len(still) == 29 and still.max() < 0.05
+    assert short.flow_peak > 0.5 and long.flow_peak > 0.5
+    assert long.flow_active > short.flow_active
+
+
+def test_rows_without_flow_are_recomputed(tmp_path):
+    from src.actions.shot_dataset import needs_update
+    path = tmp_path / "outcome_features.csv"
+    # CSV da primeira versão: sem as colunas do fluxo
+    path.write_text("clip_id,game_id,center_frame,n_frames,net_peak,net_active,control_peak,peak_offset\n"
+                    "G:1:100,G,100,91,9.5,12,1.0,30\n")
+    old = load_outcome_features(path)["G:1:100"]
+    assert not old.has_flow and needs_update(clip(100), old)
+    fresh = summarize_profile(clip(100), np.zeros(29), np.zeros(29), 30, flow=np.zeros(29))
+    assert fresh.has_flow and not needs_update(clip(100), fresh)
+    assert needs_update(clip(105), fresh)          # release mudou

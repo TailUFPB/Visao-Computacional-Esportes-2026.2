@@ -51,6 +51,7 @@ from src.actions.shot_dataset import (
     load_clips,
     load_outcome_features,
     load_rims,
+    needs_update,
 )
 from src.actions.shot_dataset.outcome import (
     OUTCOME_FEATURE_NAMES,
@@ -68,7 +69,7 @@ from src.actions.shot_dataset.outcome import (
     passes_through,
 )
 
-NET_FEATURE_NAMES = ["net_peak", "net_active", "control_peak", "peak_offset"]
+NET_FEATURE_NAMES = ["net_peak", "net_active", "control_peak", "peak_offset", "flow_peak", "flow_active"]
 BASKET_SWEEP = (0.05, 0.08, 0.1, 0.15, 0.2)
 TRAJECTORY_SWEEP = [
     TrajectoryRule(c, w, g)
@@ -87,8 +88,7 @@ def parse_args() -> argparse.Namespace:
 
 def net_features(clips, features) -> np.ndarray:
     """Movimento da rede por clipe (outcome_features.csv); falha se faltar algum."""
-    missing = [c.clip_id for c in clips
-               if c.clip_id not in features or features[c.clip_id].center_frame != c.center_frame]
+    missing = [c.clip_id for c in clips if needs_update(c, features.get(c.clip_id))]
     if missing:
         raise SystemExit(f"ERROR: {len(missing)} arremessos sem movimento da rede atualizado "
                          f"(ex.: {missing[:3]}). Rode `shot_dataset.py outcome-features`.")

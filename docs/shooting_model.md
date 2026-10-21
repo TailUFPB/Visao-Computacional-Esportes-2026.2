@@ -346,7 +346,8 @@ bola entra, a rede balança.
 
 - Código em `src/actions/shot_dataset/net_motion.py`.
 - `outcome-features` lê, para cada arremesso, do release até release + 3 s,
-  e mede a diferença média entre frames numa caixa sobre a rede (0,2 a 1,3
+  e mede o fluxo óptico na rede (`flow_peak`, `flow_active`, ver os
+  resultados) e a diferença média entre frames numa caixa sobre a rede (0,2 a 1,3
   larguras de aro abaixo do centro) e numa caixa de controle ao lado do aro.
   Grava `data/shooting/outcome_features.csv`, que vai para o Drive: quem
   não tem os vídeos consegue avaliar e treinar. Jogos sem vídeo são pulados
@@ -413,7 +414,7 @@ treino nem na escolha do limiar. Tolerância de 1 s, mesmo track.
 - Limitação: todos os jogos de validação são 360p do mesmo torneio. Para
   medir a generalização, inclua jogos de outros torneios e em 720p.
 
-## Resultados de acerto/erro (dataset v6, out/2026)
+## Resultados de acerto/erro (dataset v7, out/2026)
 
 Validação: LPB1_Jogo4, 11, 12 e 16, com 51 arremessos (35% acertos;
 `unsure` fora, duplicatas contadas uma vez). Treino: os outros 7 jogos,
@@ -426,12 +427,13 @@ com 94 arremessos, incluindo o LPB3_Jogo1 (720p).
 | Regra da trajetória | 0,69 | 0,62 | 0,54 | 0,72 | [[22, 11], [5, 13]] |
 | Regra da rede (Pedro, 5d; limiar 8,22) | 0,82 | 0,74 | 0,76 | 0,72 | [[29, 4], [5, 13]] |
 | GBM só bola | 0,84 | 0,79 | 0,75 | 0,83 | [[28, 5], [3, 15]] |
-| **GBM bola + rede** | **0,88** | **0,84** | 0,80 | 0,89 | [[29, 4], [2, 16]] |
+| GBM bola + rede | 0,88 | 0,84 | 0,80 | 0,89 | [[29, 4], [2, 16]] |
+| **GBM bola + rede + fluxo** | **0,92** | **0,90** | 0,82 | 1,00 | [[29, 4], [0, 18]] |
 
-| FG% por jogo | Real | Regra da trajetória | Regra da rede | GBM bola + rede |
+| FG% por jogo | Real | Regra da trajetória | Regra da rede | GBM bola + rede + fluxo |
 |---|---|---|---|---|
-| LPB1_Jogo11 (9 arremessos) | 11% | 22% | 0% | 0% |
-| LPB1_Jogo12 (16) | 50% | 56% | 56% | 56% |
+| LPB1_Jogo11 (9 arremessos) | 11% | 22% | 0% | 11% |
+| LPB1_Jogo12 (16) | 50% | 56% | 56% | 62% |
 | LPB1_Jogo16 (9) | 56% | 56% | 56% | 67% |
 | LPB1_Jogo4 (17) | 24% | 47% | 18% | 29% |
 
@@ -445,7 +447,18 @@ com 94 arremessos, incluindo o LPB3_Jogo1 (720p).
   AUC para 0,80 fora da amostra no treino e 0,94 na validação. Os erros
   da regra da rede que viram cesta têm pico alto (9–14): bola que bate no
   aro e mexe a rede, que a trajetória da bola ajuda a separar.
-- O **GBM bola + rede** é o `models/shooting/outcome_gbm.joblib`.
+- **Fluxo óptico na rede (out/2026).** O fluxo (Farneback) na caixa da
+  rede, com o recorte ampliado 4x, não mede a direção (no 360p a rede tem
+  ~20 px e pouca textura: a velocidade vertical média fica perto de zero
+  nas cestas e nos erros), mas mede **quanto tempo a rede balança**
+  (`flow_active`: 18 frames na mediana das cestas contra 13 nos erros) e
+  o pico (`flow_peak`). As duas entram no `outcome_features.csv` e no
+  GBM: AUC fora da amostra no treino 0,80 → 0,85, e na validação 0,88 →
+  0,92 (todas as 18 cestas encontradas; os 4 erros vistos como cesta são
+  os mesmos). As features foram definidas antes de olhar os resultados e
+  comparadas só no treino; a validação foi vista uma vez no protótipo e
+  uma vez no código final, sem ajuste entre as duas.
+- O **GBM bola + rede + fluxo** é o `models/shooting/outcome_gbm.joblib`.
 - **Como o GBM foi escolhido:** o limiar escolhido pelo F1 fora da
   amostra caía em ~0,1 e quase tudo virava acerto (acurácia 0,59). Com
   ~100 arremessos, fixar 0,5 e usar profundidade 2 (melhor AUC fora da
