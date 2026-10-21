@@ -5,7 +5,8 @@ Carrega cada trecho uma vez e avalia várias combinações de parâmetros: ident
 
 Uso:
     .venv/bin/python experiments/homography_improvement/task4/r4_eval.py dev [--grid] [--params r4_frozen.json]
-    grupos: dev, teste1, teste2, teste3, testes
+    grupos: dev, teste1, teste2, teste3, testes, todos
+    --write <nome> grava o resultado em outputs/task4/<trecho>/tracking_v2_r2pose/<nome>.jsonl
 """
 import argparse
 import itertools
@@ -29,6 +30,7 @@ GROUPS = {
     'teste3': [f'{E2}_80s', f'{E2}_395s', f'{FINAL}_60s', f'{FINAL}_250s'],
 }
 GROUPS['testes'] = GROUPS['teste1'] + GROUPS['teste2'] + GROUPS['teste3']
+GROUPS['todos'] = GROUPS['dev'] + GROUPS['testes']
 CONFIGS = {E2: 'configs/paulista_e2.json', FINAL: 'configs/paulista_final.json'}
 
 
@@ -97,6 +99,7 @@ def main():
     p.add_argument('--grid', action='store_true')
     p.add_argument('--params', help='JSON com "parameters" de uma combinação')
     p.add_argument('--per-clip', action='store_true')
+    p.add_argument('--write', help='grava o tracking refinado de cada trecho como tracking_v2_r2pose/<nome>.jsonl')
     args = p.parse_args()
     clips = {stem: load(stem) for stem in GROUPS[args.group]}
     if args.params:
@@ -110,6 +113,9 @@ def main():
         for stem, clip in clips.items():
             activate(stem)
             rows, relinks = refine(clip, params)
+            if args.write:
+                out = ROOT / 'outputs/task4' / stem / 'tracking_v2_r2pose' / f'{args.write}.jsonl'
+                out.write_text(''.join(json.dumps(r) + '\n' for r in rows))
             r = measure(clip, rows) | {'religacoes': relinks}
             results.append(r)
             if args.per_clip:
