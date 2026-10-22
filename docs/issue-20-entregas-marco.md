@@ -152,8 +152,8 @@ convertida para o template em metros pelos 4 cantos da quadra.
   1,5× ficou apertado para o drone: as calibrações de partida, que estavam
   quase certas (só um pouco fora no arco), deram 1,4× e apareceram como
   AMBIGUO. Por enquanto o limite foi mantido.
-- Não verificado: se o drone se move durante o vídeo. A homografia é fixa;
-  se a câmera derivar, a calibração piora ao longo do vídeo.
+- **A câmera fica parada nos dois vídeos** (conferido em 6 frames de 0 a
+  ~6,5 min), então a homografia fixa vale para o vídeo inteiro.
 
 ## 4. O que foi tentado e descartado
 
@@ -180,7 +180,7 @@ foram corrigidos `test_manual_halfcourt.py` (caminhos) e
 
 - [x] Medir no drone (IMG_0107 e IMG_0114): seção 3.
 - [ ] Medir no Jogo15 (LPB) e testar correção de lente no drone.
-- [ ] Conferir se o drone se move durante o vídeo (homografia fixa).
+- [x] Conferir se o drone se move durante o vídeo: não se move (seção 3).
 - [ ] Avaliar se o limite de nitidez (1,5×) precisa ser menor para o drone.
 - [ ] `scripts/eval_homography_metrics.py` ainda converte metros pelo jeito
       antigo (imagem inteira = 15 × 11 m): corrigir ou trocar pela nota de encaixe.
