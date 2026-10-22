@@ -188,7 +188,7 @@ foram corrigidos `test_manual_halfcourt.py` (caminhos) e
 - [ ] Atualizar ou aposentar o guia antigo, cujos números são inválidos (seção 1).
 - [ ] Comparar com a calibração do Carlos (`feature/pipeline-3x3`, DLT em
       metros) e registrar se adotamos (issue #23).
-- [ ] Registrar estes números na issue #20.
+- [x] Registrar estes números na issue #20 (comentário de 22/10/2026).
 - [x] Commits por assunto e push da branch.
 - [ ] PR (revisão do Carlos): destino a definir com a equipe.
 - [ ] Alteração local separada, fora deste assunto:
