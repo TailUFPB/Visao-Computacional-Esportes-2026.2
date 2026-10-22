@@ -124,17 +124,19 @@ def _window_ends(
     ]
 
 
-def make_gbm(seed: int = 0) -> HistGradientBoostingClassifier:
+GBM_PARAMS: Dict[str, Any] = dict(
+    max_iter=300,
+    learning_rate=0.05,
+    max_leaf_nodes=15,
+    min_samples_leaf=10,
+    l2_regularization=1.0,
+    class_weight="balanced",
+)
+
+
+def make_gbm(seed: int = 0, **overrides: Any) -> HistGradientBoostingClassifier:
     """GBM leve: poucas folhas e regularização, pensado para centenas/milhares de janelas."""
-    return HistGradientBoostingClassifier(
-        max_iter=300,
-        learning_rate=0.05,
-        max_leaf_nodes=15,
-        min_samples_leaf=10,
-        l2_regularization=1.0,
-        class_weight="balanced",
-        random_state=seed,
-    )
+    return HistGradientBoostingClassifier(**(GBM_PARAMS | overrides), random_state=seed)
 
 
 @dataclass

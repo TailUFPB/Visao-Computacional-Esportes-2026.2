@@ -337,7 +337,42 @@ treino nem na escolha do limiar. Tolerância de 1 s, mesmo track.
 | Regra (baseline) | 24 / 0,6 / 0,35 | 0,33 | 0,25 (14/55) | 0,29 |
 | Modelo v2 (4 jogos de treino) | 30 / 0,9 / 0,525 | 0,65 | 0,40 (22/55) | 0,49 |
 | Modelo v3 (6 jogos de treino) | 30 / 0,9 / 0,525 | 0,70 | 0,58 (32/55) | 0,63 |
-| **Modelo v3 + refratário** | 30 / 0,9 / 0,525 / 45 | **0,74** | **0,58** (32/55) | **0,65** |
+| Modelo v3 + refratário | 30 / 0,9 / 0,525 / 45 | 0,74 | 0,58 (32/55) | 0,65 |
+| Modelo v5 (10 jogos de treino) | 30 / 0,95 / 0,554 / 45 | 0,70 | 0,42 (23/55) | 0,52 |
+| **Modelo v6 (CNN + GBM, 6 jogos)** | 30 / 0,8 / 0,467 / 45 | **0,69** | **0,62** (34/55) | **0,65** |
+
+- **v6 (out/2026), em produção.** Média das probabilidades de dois
+  modelos (`BlendedShootingModel`, peso 0,5): o GBM de sempre, sem
+  `early_stopping` (determinístico), e uma 1D-CNN que vê a janela inteira,
+  frame a frame (`temporal_features.window_tensor`: 50 canais com pose
+  normalizada pelo torso, ângulos e o deslocamento do corpo, o salto). Treino
+  nos mesmos 6 jogos do v3; o limiar sai da CV por evento (GroupKFold por
+  jogo). No mesmo protocolo com 3 seeds: CV por evento 0,49 ± 0,01 (o GBM
+  estável sozinho dá 0,37) e validação 0,64 ± 0,01. O F1 na validação
+  empata com o v3, mas o 0,65 do v3 foi sorte do `early_stopping`
+  (retreinado de forma estável ele dá ~0,57); o v6 é estável e acha mais
+  arremessos. Há 8 FP sem rótulo no ponto de operação: a precisão é limite
+  inferior (`eval_shooting_events.py --export-unlabeled` e anote).
+  Treino e experimentos: `scripts/shooting_temporal.py` (`run` e `save`),
+  sobre os caches de features e sequências (`data/shooting/features/`,
+  `data/shooting/sequences/`). A inferência usa torch (GPU se houver) só
+  nas janelas que passam no filtro do punho.
+- A meta de F1 ≥ 0,70 não foi atingida: nenhuma variação (peso do blend,
+  ensemble de CNNs, mais épocas, rede mais larga, dropout) passou de ~0,65.
+  Os 4 jogos novos pioram a validação com qualquer modelo (0,64 → 0,56),
+  o que sugere diferença de critério de rótulo entre anotadores. Próximos
+  passos: alinhar o critério e anotar validação de outros torneios.
+
+- **v5 (out/2026), não adotado.** Treinado com todas as anotações: os 6
+  jogos do v3 mais LPB1_Jogo5, 7, 8 e 9 (130 arremessos). Ficou abaixo do
+  v3, e não é só o limiar: com enter 0,9 ele acerta 30, mas os FP sobem
+  de 10 para 32. O retreino com os **mesmos** 6 jogos do v3, mudando só a
+  ordem das janelas, dá F1 0,55 a 0,58: com mais de 10 000 janelas o
+  `HistGradientBoostingClassifier` liga o `early_stopping` e separa 10% das
+  janelas, e quais 10% depende da ordem. Antes de comparar versões, fixe
+  `early_stopping` e meça a variância com várias seeds. A análise completa
+  está em `notebooks/arremesso_evolucao.ipynb` (curva de aprendizado em
+  `scripts/shooting_learning_curve.py`).
 
 - No ponto de operação, **todos os disparos dos três métodos estão
   rotulados**, então a precisão é exata.
@@ -357,8 +392,9 @@ treino nem na escolha do limiar. Tolerância de 1 s, mesmo track.
   da validação sem perder nenhum acerto. O valor fica salvo no bundle
   (`refractory_frames`) e `train_shooting_model.py --refractory` o
   ajusta; bundles antigos carregam com 0.
-- O v3 + refratário é o `models/shooting/shot_gbm.joblib` (padrão do
-  pipeline). Os arquivos `_v0` a `_v3` ficam ao lado para comparação.
+- O v6 é o `models/shooting/shot_gbm.joblib` (padrão do pipeline). Os
+  arquivos `_v3` a `_v6` ficam ao lado para comparação (o v3 + refratário
+  é o `shot_gbm_v3.joblib`).
 - Limitação: todos os jogos de validação são 360p do mesmo torneio. Para
   medir a generalização, inclua jogos de outros torneios e em 720p.
 
