@@ -29,6 +29,9 @@ teste/
 # Saídas do pipeline
 outputs/
 
+# Frame sem jogadores gerado pelo tuner a partir do vídeo (até ~12 MB)
+**/frames/homography/*_median.png
+
 # Calibração: o JSON é pequeno e versionado; a imagem de conferência não
 **/assets/calibration/*.png
 **/assets/calibration/conferencia/*.png

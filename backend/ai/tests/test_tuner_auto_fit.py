@@ -11,7 +11,7 @@ import numpy as np
 from scripts import homography_tuner
 from scripts.homography_tuner import HomographyTuner
 from src.homography.line_fit import LineFitResult, RefinementResult
-from test_line_fit import CAMERA_TO_TEMPLATE, synthetic_camera_frame
+from tests.test_line_fit import CAMERA_TO_TEMPLATE, synthetic_camera_frame
 
 
 ROOT = Path(__file__).resolve().parents[1]
