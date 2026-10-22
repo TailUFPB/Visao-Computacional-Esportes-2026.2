@@ -289,6 +289,14 @@ def test_extend_game_split_keeps_assigned_games():
         extend_game_split(old, ["A", "B", "C", "D"], val_games=["X"])  # sem cache
 
 
+def test_extend_game_split_never_moves_test_games():
+    old = GameSplit(train=["A"], val=["B"], test=["T"])
+    split = extend_game_split(old, ["A", "B", "T", "D"])
+    assert split == GameSplit(train=["A", "D"], val=["B"], test=["T"])
+    with pytest.raises(ValueError):
+        extend_game_split(old, ["A", "B", "T"], val_games=["T"])  # já está no teste
+
+
 def test_canonical_class_map_translates_rfdetr_ids():
     from src.detectors.players.classes import (
         BALL, PLAYER, PLAYER_IN_POSSESSION, PLAYER_JUMP_SHOT, PLAYER_LAYUP_DUNK, REFEREE, RIM,
@@ -310,3 +318,14 @@ def test_cache_from_windows_has_posix_video_path(tmp_path):
     tracks.video_path = "videos\\Jogo14_A_vs_B.mp4"
     tracks.save(tmp_path / "g.npz")
     assert GameTracks.load(tmp_path / "g.npz").video_path == "videos/Jogo14_A_vs_B.mp4"
+
+
+def test_game_split_keeps_test_games_apart(tmp_path):
+    split = GameSplit(train=["A", "B"], val=["C"], test=["D"])
+    split.save(tmp_path / "splits.json")
+    assert GameSplit.load(tmp_path / "splits.json") == split
+    with pytest.raises(ValueError, match="teste"):
+        GameSplit(train=["A"], val=["C"], test=["A"])
+    split.check_covers(["A", "B", "C", "D"])
+    (tmp_path / "old.json").write_text('{"train": ["A"], "val": ["B"]}')
+    assert GameSplit.load(tmp_path / "old.json").test == []

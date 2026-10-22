@@ -6,6 +6,7 @@ Subcomandos:
     status  contagens de rótulos por jogo/origem e o que falta anotar
     freeze  congela uma versão (MANIFEST.json com sha256) para subir ao Drive
     merge-outcomes  junta os resultados (acerto/erro) e os aros de outra cópia do dataset
+    outcome-features  mede o movimento da rede de cada arremesso (lê os vídeos) para a regra de acerto/erro
 
 Uso:
     uv run python scripts/shot_dataset.py mine
@@ -14,10 +15,17 @@ Uso:
     uv run python scripts/shot_dataset.py status
     uv run python scripts/shot_dataset.py freeze --version v1
     uv run python scripts/shot_dataset.py merge-outcomes --from data/shooting_pedro --dry-run
+    uv run python scripts/shot_dataset.py outcome-features
+    uv run python scripts/shot_dataset.py outcome-features --games LPB1_Jogo15 --video LPB1_Jogo15=outputs/shooting/Jogo15_realinhado.mp4
 
 merge-outcomes serve para duas pessoas anotarem o resultado em cópias
 diferentes do dataset: só preenche resultados pendentes (nunca sobrescreve)
 e só acrescenta aros de jogos que ainda não têm. Rode com --dry-run antes.
+
+outcome-features grava data/shooting/outcome_features.csv (vai para o Drive
+junto com o resto). Jogos sem vídeo são pulados com aviso e as linhas de
+outros jogos são mantidas, então cada pessoa roda nos vídeos que tem.
+--video troca o vídeo de um jogo (ex.: uma versão realinhada ao cache).
 """
 
 from __future__ import annotations
@@ -26,6 +34,8 @@ import argparse
 import sys
 from collections import Counter
 from pathlib import Path
+
+import cv2
 
 # scripts/ esta fora do PYTHONPATH default — adiciona a raiz do projeto.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -38,8 +48,11 @@ from src.actions.shot_dataset import (
     GameTracks,
     MiningConfig,
     ShotDatasetLayout,
+    compute_outcome_features,
     extend_game_split,
     load_clips,
+    load_outcome_features,
+    needs_update,
     load_rims,
     merge_outcomes,
     make_game_split,
@@ -47,6 +60,7 @@ from src.actions.shot_dataset import (
     mine_candidates,
     replay_game,
     save_clips,
+    save_outcome_features,
     save_rims,
     write_manifest,
 )
@@ -101,15 +115,18 @@ def cmd_split(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
         print(f"ERROR: {layout.splits_json} já existe. Trocar o split invalida comparações "
               "anteriores; use --force se for isso mesmo.", file=sys.stderr)
         return 1
-    games = layout.game_ids()
+    # o teste final nunca é sorteado de novo nem entra em treino/validação
+    test = GameSplit.load(layout.splits_json).test if layout.splits_json.exists() else []
+    games = [g for g in layout.game_ids() if g not in test]
     if args.val_games:
         unknown = set(args.val_games) - set(games)
         if unknown:
             print(f"ERROR: jogos sem cache: {sorted(unknown)}", file=sys.stderr)
             return 1
-        split = GameSplit(train=[g for g in games if g not in args.val_games], val=sorted(args.val_games))
+        split = GameSplit(train=[g for g in games if g not in args.val_games], val=sorted(args.val_games), test=test)
     else:
         split = make_game_split(games, args.val_fraction, args.seed)
+        split = GameSplit(split.train, split.val, test)
     split.save(layout.splits_json)
     print(f"[*] treino ({len(split.train)}): {split.train}")
     print(f"[*] validação ({len(split.val)}): {split.val}")
@@ -124,7 +141,8 @@ def cmd_status(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
     print(f"{'jogo':<24}{'split':<7}" + "".join(f"{(l or 'pendente'):>10}" for l in labels))
     for game_id in sorted({c.game_id for c in clips} | set(layout.game_ids())):
         counts = Counter(c.label for c in clips if c.game_id == game_id)
-        side = "" if split is None else ("val" if game_id in split.val else "train" if game_id in split.train else "??")
+        side = "" if split is None else ("val" if game_id in split.val else "train" if game_id in split.train
+                                         else "test" if game_id in split.test else "??")
         print(f"{game_id:<24}{side:<7}" + "".join(f"{counts[l]:>10}" for l in labels))
 
     print(f"\n{'origem':<24}{'':<7}" + "".join(f"{(l or 'pendente'):>10}" for l in labels))
@@ -188,6 +206,67 @@ def cmd_merge_outcomes(args: argparse.Namespace, layout: ShotDatasetLayout) -> i
     return 0
 
 
+def video_frame_count(path: Path) -> int:
+    cap = cv2.VideoCapture(str(path))
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    cap.release()
+    return n
+
+
+def _video_overrides(items) -> dict:
+    overrides = {}
+    for item in items or []:
+        game_id, sep, path = item.partition("=")
+        if not sep:
+            raise SystemExit(f"ERROR: --video espera JOGO=caminho, recebeu {item!r}")
+        overrides[game_id] = Path(path)
+    return overrides
+
+
+def cmd_outcome_features(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
+    clips = [c for c in load_clips(layout.clips_csv) if c.label == LABEL_SHOT]
+    rims = load_rims(layout.rims_json)
+    overrides = _video_overrides(args.video)
+    features = load_outcome_features(layout.outcome_features_csv)
+    games = args.games or sorted({c.game_id for c in clips})
+
+    for game_id in games:
+        todo = [c for c in clips if c.game_id == game_id
+                and (args.force or needs_update(c, features.get(c.clip_id)))]
+        if not todo:
+            print(f"[*] {game_id}: nada novo")
+            continue
+        if game_id not in rims:
+            print(f"[!] {game_id}: sem aro em rims.json (marque no --outcome); pulando")
+            continue
+        tracks = GameTracks.load(layout.tracks_path(game_id))
+        video = overrides.get(game_id, Path(tracks.video_path))
+        if not video.exists() and args.video_dir is not None:
+            video = args.video_dir / video.name
+        if not video.exists():
+            print(f"[!] {game_id}: vídeo não encontrado ({video}); pulando")
+            continue
+        # Outra versão do vídeo (outros cortes) desalinha os clipes sem dar erro nenhum
+        n_video, n_cache = video_frame_count(video), int(tracks.frame_ids.max()) + 1
+        if n_video != n_cache:
+            print(f"[!] {game_id}: {video} tem {n_video} frames e o cache {n_cache}; não é o vídeo do cache, "
+                  "pulando (use --video com a versão certa)")
+            continue
+        for clip in todo:
+            features[clip.clip_id] = compute_outcome_features(video, clip, rims[game_id], tracks.fps)
+        print(f"[*] {game_id}: {len(todo)} arremessos ({video})")
+
+    # Arremessos que deixaram de existir (release reajustado, virou no_shot) saem do CSV
+    current = {c.clip_id for c in clips}
+    stale = sorted(set(features) - current)
+    for clip_id in stale:
+        del features[clip_id]
+    save_outcome_features(layout.outcome_features_csv, features)
+    print(f"[*] {layout.outcome_features_csv}: {len(features)} arremessos"
+          + (f" ({len(stale)} antigos removidos)" if stale else ""))
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset-dir", type=Path, default=ShotDatasetLayout().root)
@@ -218,10 +297,18 @@ def main() -> int:
                        help="Pasta da outra cópia (com clips.csv e rims.json).")
     merge.add_argument("--dry-run", action="store_true", help="Só mostra o que faria.")
 
+    feats = sub.add_parser("outcome-features", help="movimento da rede por arremesso (lê os vídeos)")
+    feats.add_argument("--games", nargs="*", help="Default: todos os jogos com arremesso.")
+    feats.add_argument("--video", action="append", metavar="JOGO=CAMINHO",
+                       help="Vídeo de um jogo no lugar do gravado no cache (repetível).")
+    feats.add_argument("--video-dir", type=Path, default=None,
+                       help="Procura o vídeo por nome nesta pasta se o caminho do cache não existir.")
+    feats.add_argument("--force", action="store_true", help="Recalcula mesmo o que já está no CSV.")
+
     args = parser.parse_args()
     layout = ShotDatasetLayout(args.dataset_dir)
     handlers = {"mine": cmd_mine, "split": cmd_split, "status": cmd_status, "freeze": cmd_freeze,
-                "merge-outcomes": cmd_merge_outcomes}
+                "merge-outcomes": cmd_merge_outcomes, "outcome-features": cmd_outcome_features}
     return handlers[args.command](args, layout)
 
 

@@ -316,6 +316,86 @@ A coluna `outro_track` marca quando outro track disparou no mesmo lugar
 importância por permutação das features nas janelas do split (queda de
 average precision). Resultado em `outputs/shooting/error_analysis.json`.
 
+### 5c. Acerto/erro: cache de bola e avaliação
+
+```bash
+uv run python scripts/extract_ball_windows.py      # cache de bola e aro (incremental)
+uv run python scripts/eval_shot_outcome.py         # regras x GBM no split por jogo
+```
+
+- **Cache de bola e aro** (`data/shooting/ball/<jogo>.npz`): roda o RF-DETR
+  de novo com `--conf 0.05`, só de release − 0,3 s a release + 3 s de cada
+  clipe `shot`, e guarda `ball`, `ball-in-basket` e `rim`. São ~1,4 min
+  por jogo, contra ~35 min da extração completa. Fica separado de
+  `tracks/` para não invalidar os caches de jogador. É incremental: depois
+  de anotar mais arremessos, rode de novo e só as janelas novas são
+  processadas.
+- **Bolas paradas são descartadas:** com limiar baixo, o detector acha
+  "bolas" fixas no cenário. No LPB1_Jogo4 há uma logo abaixo do centro do
+  aro (a rede) em 19% dos frames, o que fazia qualquer regra de "bola
+  abaixo do aro" disparar. Dentro da janela de cada arremesso, uma bola
+  que aparece no mesmo lugar (±0,3 largura) por 1/3 s ou mais é ignorada.
+- **Coordenadas do aro:** a bola é medida em relação ao aro de
+  `rims.json`, em larguras de aro, com escala fixa de 1/18 da altura do
+  frame (20 px no 360p). A largura marcada à mão varia de 13 a 20 px para
+  o mesmo aro e não é usada como escala.
+- **Métodos** (`src/actions/shot_dataset/outcome.py`):
+  - *Regra ball-in-basket* (a proposta da issue): acerto se aparece
+    `ball-in-basket` com conf ≥ X a até 2 larguras do aro depois do
+    release.
+  - *Regra da trajetória*: acerto se a bola aparece acima do aro e, até
+    `max_gap_s` depois, abaixo dele com `|dx|` ≤ `half_width`.
+  - *GBM* (`HistGradientBoostingClassifier` raso, profundidade 2, limiar
+    fixo 0,5 com `class_weight="balanced"`) com 15 features da janela:
+    fração de frames com bola, perto do aro, menor distância, passagem de
+    cima para baixo, frames abaixo/acima do aro, movimento depois da menor
+    distância, `ball-in-basket` e visibilidade do aro.
+- **Sem vazamento:** os parâmetros das regras (X, `min_conf`,
+  `half_width`, `max_gap_s`) são escolhidos só nos jogos de treino, e o
+  GBM é treinado só no treino. A validação só mede. `unsure` fica de fora, e o mesmo arremesso em dois tracks
+  conta uma vez. Os lances livres são reportados à parte.
+- Resultado em `outputs/shooting/eval_outcome.json`, com a varredura de X
+  da regra ball-in-basket na validação. `--save-model` grava o GBM.
+
+### 5d. Acerto/erro pelo movimento da rede
+
+```bash
+uv run python scripts/shot_dataset.py outcome-features \
+    --video LPB1_Jogo15=outputs/shooting/Jogo15_realinhado.mp4
+uv run python scripts/eval_outcome_rule.py --sweep
+```
+
+A regra proposta na task, `ball-in-basket` perto do aro, não tem sinal
+(ver 5c). O cache de tracks só guarda detecções com confiança ≥ 0,5, e a bola aparece
+em ~10% dos frames pós-release, só ~2 vezes perto do aro: "cruzou o aro de
+cima para baixo" aparece em 6 de 37 acertos e em 7 de 84 erros. A regra
+usa os pixels: a câmera é parada e o aro está em `rims.json`, e quando a
+bola entra, a rede balança.
+
+- Código em `src/actions/shot_dataset/net_motion.py`.
+- `outcome-features` lê, para cada arremesso, do release até release + 3 s,
+  e mede o fluxo óptico na rede (`flow_peak`, `flow_active`, ver os
+  resultados) e a diferença média entre frames numa caixa sobre a rede (0,2 a 1,3
+  larguras de aro abaixo do centro) e numa caixa de controle ao lado do aro.
+  Grava `data/shooting/outcome_features.csv`, que vai para o Drive: quem
+  não tem os vídeos consegue avaliar e treinar. Jogos sem vídeo são pulados
+  e as linhas de outros jogos ficam, então cada pessoa roda nos vídeos que
+  tem.
+- O comando recusa um vídeo com número de frames diferente do cache (outra
+  versão, com outros cortes, desalinha tudo sem dar erro). Para esses
+  jogos, passe a versão realinhada com `--video JOGO=caminho`.
+- `eval_outcome_rule.py` escolhe o limiar de `net_peak` no treino (maior
+  acurácia balanceada) e mede na validação: acurácia, F1 de make, matriz de
+  confusão e FG% real x previsto por jogo, sem os `unsure`. Resultado em
+  `outputs/shooting/eval_outcome_rule.json`.
+
+Primeiro resultado (v4, só os jogos com vídeo: treino 13, 14 e 15 com 22
+arremessos; validação 11, 12 e 16 com 32): limiar 8,35, **acurácia 0,81,
+F1 de make 0,70**, FG% previsto 31% contra 31% real. Os acertos perdidos
+ficaram logo abaixo do limiar (7,7–7,9); os falsos acertos têm pico alto
+(9–14), provavelmente bola que bate no aro e mexe a rede. O treino tem só
+5 acertos, então o limiar ainda é instável: faltam os jogos 1–4.
+
 ### 6. Usar no pipeline
 
 ```bash
@@ -398,6 +478,96 @@ treino nem na escolha do limiar. Tolerância de 1 s, mesmo track.
 - Limitação: todos os jogos de validação são 360p do mesmo torneio. Para
   medir a generalização, inclua jogos de outros torneios e em 720p.
 
+## Resultados de acerto/erro (dataset v7, out/2026)
+
+Validação: LPB1_Jogo4, 11, 12 e 16, com 51 arremessos (35% acertos;
+`unsure` fora, duplicatas contadas uma vez). Treino: os outros 7 jogos,
+com 94 arremessos, incluindo o LPB3_Jogo1 (720p).
+
+| Método | Acurácia | F1 make | Precisão | Recall | Confusão [[VN FP] [FN VP]] |
+|---|---|---|---|---|---|
+| Sempre erro (referência) | 0,65 | 0 | – | 0 | [[33, 0], [18, 0]] |
+| Regra ball-in-basket (X = 0,1) | 0,65 | 0,10 | 0,50 | 0,06 | [[32, 1], [17, 1]] |
+| Regra da trajetória | 0,69 | 0,62 | 0,54 | 0,72 | [[22, 11], [5, 13]] |
+| Regra da rede (Pedro, 5d; limiar 8,22) | 0,82 | 0,74 | 0,76 | 0,72 | [[29, 4], [5, 13]] |
+| GBM só bola | 0,84 | 0,79 | 0,75 | 0,83 | [[28, 5], [3, 15]] |
+| GBM bola + rede | 0,88 | 0,84 | 0,80 | 0,89 | [[29, 4], [2, 16]] |
+| **GBM bola + rede + fluxo** | **0,92** | **0,90** | 0,82 | 1,00 | [[29, 4], [0, 18]] |
+
+| FG% por jogo | Real | Regra da trajetória | Regra da rede | GBM bola + rede + fluxo |
+|---|---|---|---|---|
+| LPB1_Jogo11 (9 arremessos) | 11% | 22% | 0% | 11% |
+| LPB1_Jogo12 (16) | 50% | 56% | 56% | 62% |
+| LPB1_Jogo16 (9) | 56% | 56% | 56% | 67% |
+| LPB1_Jogo4 (17) | 24% | 47% | 18% | 29% |
+
+- A **regra da issue** (`ball-in-basket` perto do aro) não funciona
+  com este detector: a classe quase nunca passa de 0,2 de confiança e
+  pega 1 dos 18 acertos.
+- **Os dois sinais se completam.** A regra da rede (Pedro) é um limiar
+  só, escolhido no treino, sem nenhum ajuste olhando a validação: é o
+  baseline mais confiável. O GBM com as 15 features da bola e as 4 da
+  rede (`net_peak`, `net_active`, `control_peak`, `peak_offset`) sobe a
+  AUC para 0,80 fora da amostra no treino e 0,94 na validação. Os erros
+  da regra da rede que viram cesta têm pico alto (9–14): bola que bate no
+  aro e mexe a rede, que a trajetória da bola ajuda a separar.
+- **Fluxo óptico na rede (out/2026).** O fluxo (Farneback) na caixa da
+  rede, com o recorte ampliado 4x, não mede a direção (no 360p a rede tem
+  ~20 px e pouca textura: a velocidade vertical média fica perto de zero
+  nas cestas e nos erros), mas mede **quanto tempo a rede balança**
+  (`flow_active`: 18 frames na mediana das cestas contra 13 nos erros) e
+  o pico (`flow_peak`). As duas entram no `outcome_features.csv` e no
+  GBM: AUC fora da amostra no treino 0,80 → 0,85, e na validação 0,88 →
+  0,92 (todas as 18 cestas encontradas; os 4 erros vistos como cesta são
+  os mesmos). As features foram definidas antes de olhar os resultados e
+  comparadas só no treino; a validação foi vista uma vez no protótipo e
+  uma vez no código final, sem ajuste entre as duas.
+- O **GBM bola + rede + fluxo** é o `models/shooting/outcome_gbm.joblib`.
+- **Como o GBM foi escolhido:** o limiar escolhido pelo F1 fora da
+  amostra caía em ~0,1 e quase tudo virava acerto (acurácia 0,59). Com
+  ~100 arremessos, fixar 0,5 e usar profundidade 2 (melhor AUC fora da
+  amostra no treino) foi mais estável. Nessa exploração a AUC da
+  validação também foi vista, então leia o 0,84 como um pouco otimista.
+- **Incerteza:** com 51 arremessos, ±0,1 de acurácia é ruído. Mais jogos
+  de validação, incluindo o Paulista, dirão quanto disso generaliza.
+- Relatório completo em `outputs/shooting/eval_outcome.json`; figuras em
+  `outputs/shooting/AAacerto_*.png` (`scripts/plot_shooting_figures.py`).
+
+### Validação cruzada por jogo (todos os 145 arremessos)
+
+```bash
+uv run python scripts/cv_shot_outcome.py
+```
+
+Cada um dos 11 jogos é testado uma vez com o modelo treinado nos outros 10
+(as regras escolhem os parâmetros em cada rodada só no treino). O
+intervalo de 95% vem de sortear jogos inteiros (bootstrap por jogo). É a
+estimativa mais confiável: usa 145 arremessos, não 51, e não depende da
+validação que já foi vista várias vezes.
+
+| Método | Acurácia [IC 95%] | F1 make [IC 95%] |
+|---|---|---|
+| Sempre erro | 0,64 [0,57–0,72] | 0 |
+| Regra da trajetória | 0,66 [0,58–0,73] | 0,52 [0,41–0,61] |
+| Regra da rede | 0,80 [0,74–0,86] | 0,75 [0,68–0,81] |
+| GBM bola | 0,77 [0,73–0,80] | 0,70 [0,61–0,76] |
+| **GBM bola + rede + fluxo** | **0,86 [0,82–0,90]** | **0,81 [0,74–0,86]** |
+
+AUC do GBM bola + rede + fluxo: 0,91. Por jogo, a acurácia dele vai de
+0,77 (LPB1_Jogo2) a 1,00 (LPB1_Jogo11). O 0,92 da validação fixa está no
+alto da faixa; o número para apresentar é 0,86.
+
+**Curva de aprendizado** (GBM bola + rede + fluxo; treino com k jogos
+sorteados, teste no jogo de fora; `AAacerto_curva_aprendizado.png`):
+
+| Jogos no treino | 2 | 4 | 6 | 8 | 10 |
+|---|---|---|---|---|---|
+| Acurácia no jogo de fora | 0,75 | 0,80 | 0,81 | 0,84 | 0,86 |
+
+A curva ainda sobe (~1 ponto por jogo no fim), então mais jogos anotados
+melhoram o modelo, mas um jogo a mais sozinho (~+1 ponto) fica abaixo do
+que a avaliação consegue medir. Para um ganho visível, são 4 a 6 jogos.
+
 ## Versionamento do dataset (fora do git)
 
 `data/`, `models/` e `videos/` estão no `.gitignore` (regra do README).
@@ -472,6 +642,27 @@ dataset em que foi treinado (`dataset_fingerprint` no `.json` ao lado do
   tem sinal neste detector. A posição do aro passou a ser marcada à mão
   por jogo (`rims.json`, ver 3b), e a bola (579 detecções ≥ 0,3 nos 1620
   frames) é o sinal disponível.
+- **Corrigir os erros da regra da rede: testado e não adotado (out/2026).**
+  No treino, a regra da rede erra 10 arremessos dizendo cesta: em 7 a
+  bola bate no aro e a rede mexe, com o pico no mesmo tempo de uma cesta
+  (0,2–0,6 s depois do contato); em 3 a rede mexe sem a bola chegar ao
+  aro (air ball). Duas correções foram testadas:
+  - *Movimento dos jogadores* (cache de tracks, de 0,5 a 4 s depois do
+    release): distância mediana ao aro, jogadores perto do aro, o mais
+    próximo, velocidade e saltos. Nada separa: a AUC entre cestas e erros
+    da rede fica entre 0,36 e 0,67, com 10 erros só. A única medida acima
+    de 0,7 (saltos perto do aro, 0,75) é maior nas *cestas*: mede o tipo
+    de arremesso (bandeja), não o rebote. No 3x3 o time que pega a bola
+    leva para trás do arco depois da cesta *e* depois do rebote, então o
+    movimento é parecido nos dois casos.
+  - *Veto pela bola* (cesta só se a bola chegou a até 1,5 larguras do
+    aro, limiar escolhido no treino): 0,82 → 0,84 no treino, mas 0,82 →
+    0,80 na validação (perde uma cesta e não tira nenhum erro). Na bola
+    que bate no aro, ela chega perto do aro de qualquer jeito.
+  - O GBM bola + rede já combina os dois sinais (0,88). O próximo passo
+    que ataca direto a bola no aro é a *direção* do movimento da rede
+    (fluxo óptico na caixa da rede: a cesta empurra a rede para baixo; a
+    bola no aro dá um tremor curto).
 - **Aro como feature: indisponível no cache.** O RF-DETR quase nunca
   detecta o aro com `--conf 0.5` (12 detecções num jogo inteiro). Exigiria
   reextrair os vídeos com outro limiar ou marcar o aro à mão.
