@@ -1,0 +1,55 @@
+{
+  "note": "Rodada 2, anotação cega (só recortes das detecções, antes de rodar o tracking), frames 300/352/405/457/510 do trecho de 60 s a 15 fps. Só pessoas identificáveis por número, cabelo, tênis ou eliminação entre as 3 de cada time em quadra; caixas sobrepostas, duplicadas e ambíguas ficaram de fora. Diferente da rodada 1: só entra quem aparece em 2 ou mais frames (referência única acerta sempre). Anotação única, sem segunda conferência.",
+  "references": [
+    {
+      "frame": 300,
+      "detection_index": 0,
+      "person": "W08"
+    },
+    {
+      "frame": 352,
+      "detection_index": 0,
+      "person": "A6"
+    },
+    {
+      "frame": 352,
+      "detection_index": 1,
+      "person": "W08"
+    },
+    {
+      "frame": 352,
+      "detection_index": 2,
+      "person": "A_terceiro"
+    },
+    {
+      "frame": 352,
+      "detection_index": 3,
+      "person": "A13"
+    },
+    {
+      "frame": 405,
+      "detection_index": 0,
+      "person": "A6"
+    },
+    {
+      "frame": 405,
+      "detection_index": 3,
+      "person": "A_terceiro"
+    },
+    {
+      "frame": 405,
+      "detection_index": 4,
+      "person": "A13"
+    },
+    {
+      "frame": 457,
+      "detection_index": 0,
+      "person": "A6"
+    },
+    {
+      "frame": 510,
+      "detection_index": 1,
+      "person": "A6"
+    }
+  ]
+}

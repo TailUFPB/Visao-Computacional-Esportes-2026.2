@@ -1,0 +1,9 @@
+{
+  "candidate": "r4_fill",
+  "frozen_on": "2026-10-21, antes de rodar a segunda passada em qualquer trecho de teste (testes 1, 2 e 3; referências do teste 3 no commit 874ff9c)",
+  "base": "rodada 2 congelada (task4/r2_frozen.json)",
+  "why": "Nos 6 trechos de desenvolvimento: certos 99/113 iguais, piscadas curtas 1274 -> 0, frames com os 6 IDs 28% -> 79,5%. Só preenchimento curto: 72%. Religação por aparência (relink) com o Re-ID genérico: no máximo +2 certos e piora com qualquer limiar mais solto, então fica de fora.",
+  "parameters": {
+    "fill": {"max_gap": 15, "min_iou": 0.3, "detect_gap": 45, "world_gate": 1.2, "gate_speed": 2.0}
+  }
+}

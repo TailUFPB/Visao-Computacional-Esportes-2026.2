@@ -1,51 +1,52 @@
 ## Task 4 — versão do Chaves
 
-Branch `feature/integracao-paulista/chaves`: `feature/prep-video/joao-sarah` (já com o código do Carlos) + merge de `feature/validacao-pipeline/thiago-marco`. Relatório completo em `docs/task4-chaves/README.md`.
+Branch `feature/integracao-paulista/chaves`: calibração da Sarah (solver do Carlos) + tracking v2 do Thiago, nas duas partidas do Paulista. Relatório completo em `docs/task4-chaves/README.md`.
 
-**Dados:** as duas partidas do Paulista, 3 trechos de 60 s cada (início, meio, fim), a 15 fps.
+### Resumo
 
-### Calibração (cliques de conferência, fora do ajuste)
+| | Resultado |
+|---|---|
+| Calibração (cliques de conferência) | 3–4 px (5–7 cm) nas duas partidas |
+| Time (rótulos CVAT) | 91% na E2 e 83% na Final, com a mesma configuração |
+| **Identidade, três testes cegos (182 refs)** | **79% (144)**, contra 58% do tracking original; trocas de 31 para 17 |
+| Piscada (ID some e volta em até 1 s) | de ~215 por trecho para 0; frames com os 6 IDs de 28% para 80% |
 
-| Partida | Solver do Carlos | Só pontos | Carlos + linhas (Thiago) | Automático (Thiago) |
+### Identidade em teste cego
+
+As referências foram anotadas sobre os recortes das detecções e gravadas em commit antes de rodar o tracking. Cada combinação foi escolhida nos 6 trechos de desenvolvimento e congelada antes de rodar nos testes.
+
+| | Teste 1 (58) | Teste 2 (69) | Teste 3, novo (55) | Total (182) |
 |---|---|---|---|---|
-| E2 | **5,4 cm / 3,1 px** | 9,1 cm / 7,5 px | 6,1 cm / 3,4 px | falha |
-| Final | **7,4 cm / 3,6 px** | 7,3 cm / 4,0 px | 6,6 cm / 2,8 px | falha |
+| Tracking do Thiago com as regras de cor | 30 | 41 | 35 | 106 (58%) |
+| **Rodada 4** | **45** | **57** | **42** | **144 (79%)** |
 
-Medianas. O automático pelo garrafão falha nos dois vídeos (garrafão cortado / orientação ambígua).
+### O que entrou
 
-### Identidades: tracking v2 no teste cego
+- **Time:** árbitro pela cor; 2 grupos de cor no tronco das jogadoras, recortado pela pose (`TeamClassifierColor` do Carlos no modo híbrido). Time de baixa confiança não trava a associação.
+- **Tracking:** pausa nas emendas do vídeo limpo (usando as emendas que a Sarah listou), com a pessoa religada pela aparência; Re-ID OSNet x1_0.
+- **Segunda passada no trecho inteiro (`offline_refine.py`):** lacunas de até 1 s de um ID recebem a detecção que já estava no frame ou a posição interpolada, marcada como estimada; lacunas de até 3 s recebem só detecções próximas.
+- **Vídeo no estilo de transmissão (`task4/render_broadcast.py`):** elipse no pé pela homografia, etiqueta com o ID na cor do time, linhas da quadra e mapa da quadra com rastro; posição estimada tracejada.
 
-113 referências anotadas sobre recortes de detecções, antes de rodar o tracking (5 frames numa janela de ~14 s por trecho).
+### Testado e descartado
 
-| | Refs | Antes: certos / trocas | Depois: certos / trocas |
-|---|---|---|---|
-| E2, 2 trechos cegos | 47 | 42 / 3 | 42 / 3 |
-| Final, 3 trechos cegos | 42 | 23 / 9 | 22 / 12 |
-| Trecho de desenvolvimento (E2) | 24 | 14 / 4 | 16 / 4 |
-
-Na Final, as faixas de cor foram medidas em atletas de 2 dos 3 trechos, o que pode deixar otimista o acerto absoluto desses dois trechos. O antes/depois continua comparável.
-
-O "depois" (time escolhido pela maior margem de cor) melhorou o trecho de desenvolvimento, mas **não generalizou** nos cegos. Fica como opção, desligado por padrão.
-
-### Times (rótulos CVAT)
-
-As regras de cor por jogo acertam 92 % na E2 e 72 % na Final. O `TeamClassifierColor` do Carlos, por detecção, acerta 77 % e 49 %.
+- Segmentação no lugar da pose: melhor no CVAT, pior no tracking.
+- Time como custo em vez de trava: dobra as trocas.
+- Quota só de tracks ativos: sem efeito.
+- Destroca e religação por aparência depois de cruzamentos: sem ganho.
+- Re-ID ajustado por partida (rótulos automáticos): separa melhor as companheiras (AUC de 0,70 para 0,78), mas ainda não melhora a religação.
+- EasyOCR pronto no número da camisa: leu certo 3 de 8.
 
 ### Código do Carlos
 
-- **Adota:** solver de calibração com o modelo FIBA 3x3; ferramenta de calibração.
-- **Adota em parte:** `CourtFilterStep`. É equivalente ao limite do Thiago (0 discordâncias em 42 mil pessoas), e o limite passou para a config.
-- **Não adota:** `TeamClassifierColor` (perdeu nas duas partidas), `StaticHomographyStep` e `main_3x3.py` (integrar o tracking v2 neles seria feature nova).
+- **Adota:** solver e ferramenta de calibração, modelo FIBA 3x3, `TeamClassifierColor` (no modo híbrido).
+- **Em parte:** `CourtFilterStep` (equivale ao limite do Thiago, que passou para a config).
+- **Não adota agora:** `StaticHomographyStep` e `main_3x3.py`. Integrar o tracking v2 neles é o próximo passo, para o grupo ter um pipeline só.
 
-### Código
+### Próximos passos
 
-- `run_game.py`: pipeline por CLI em qualquer corte.
-- `weights.py`: pesos num lugar só.
-- `game_config.py` + `configs/`: cores, arbitragem, quota e limites de quadra por jogo.
-- Testes antigos e novos passam (30).
+- As trocas que sobram são entre companheiras com o mesmo uniforme logo depois de se cruzarem. Para resolvê-las: modelo de leitura do número da camisa, ou Re-ID treinado com mais dados.
+- Segunda anotação independente das referências (pacote pronto em `docs/task4-chaves/anotacao-segundo-anotador.md`).
+- Rodar a partida inteira e manter a identidade entre trechos.
+- Levar tudo para o `main_3x3.py`.
 
-### Generalizou / quebrou / ajustar
-
-- **Generalizou:** a calibração do Carlos e o tracking na E2 (89 % das referências cegas).
-- **Quebrou:** a calibração automática; a Final (55 %), com o azul listrado lido como branco, a arbitragem dentro da quadra e a sobreposição no garrafão.
-- **Ajustar:** votos de time por track, quota que bloqueia substituições, frente e costas da camisa, teste cego maior e com mais de um anotador.
+47 testes passam.

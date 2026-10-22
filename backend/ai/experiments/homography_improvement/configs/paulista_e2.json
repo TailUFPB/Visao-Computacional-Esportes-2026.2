@@ -4,10 +4,49 @@
   "calibration": "assets/calibration/Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB.json",
   "note": "Drible Certo/IFC de branco, Unimed Cohab de preto, arbitragem de verde-agua. Regras escolhidas olhando frames fora dos anotados no CVAT.",
   "teams": [
-    {"name": "white", "sat_max": 60, "val_min": 150, "min_fraction": 0.25, "draw_bgr": [200, 200, 200]},
-    {"name": "black", "val_max": 90, "min_fraction": 0.28, "draw_bgr": [55, 55, 55]}
+    {
+      "name": "white",
+      "sat_max": 60,
+      "val_min": 150,
+      "min_fraction": 0.25,
+      "draw_bgr": [
+        200,
+        200,
+        200
+      ]
+    },
+    {
+      "name": "black",
+      "val_max": 90,
+      "min_fraction": 0.28,
+      "draw_bgr": [
+        55,
+        55,
+        55
+      ]
+    }
   ],
-  "official": {"name": "official", "hue": [35, 95], "sat_min": 60, "val_min": 90, "min_fraction": 0.12},
-  "quota": {"white": 3, "black": 3},
-  "court": {"width": 15.0, "length": 11.0, "margin": 0.6}
+  "official": {
+    "name": "official",
+    "hue": [
+      35,
+      95
+    ],
+    "sat_min": 60,
+    "val_min": 90,
+    "min_fraction": 0.12
+  },
+  "quota": {
+    "white": 3,
+    "black": 3
+  },
+  "court": {
+    "width": 15.0,
+    "length": 11.0,
+    "margin": 0.6
+  },
+  "team_light_dark": {
+    "light": "white",
+    "dark": "black"
+  }
 }
