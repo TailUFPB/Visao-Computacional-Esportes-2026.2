@@ -9,6 +9,12 @@
 **Autores:** Thiago Lorhan & Marco Filho  
 **Branch:** `feature/validacao-pipeline/thiago-marco`  
 
+> **Atenção (16/10/2026): os números em metros deste guia não são válidos.**
+> `Background_2.png` não está em escala, e o erro nos pontos do próprio ajuste
+> não mede precisão. Para usar o tuner, veja
+> [tuner-homografia.md](tuner-homografia.md). Os números novos estão em
+> [issue-20-entregas-marco.md](../relatorios/dupla2-thiago-marco/issue-20/issue-20-entregas-marco.md).
+
 ---
 
 ## 1. Visão Geral e Objetivos
