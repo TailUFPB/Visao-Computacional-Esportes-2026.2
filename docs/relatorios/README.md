@@ -10,7 +10,7 @@ muda. Para usar o sistema hoje, siga os [guias](../guias/) e os READMEs de cada 
 | [`dupla2-thiago-marco/issue-20/`](dupla2-thiago-marco/issue-20/) | Thiago Lorhan e Marco Filho | vídeo → minimapa: linhas pintadas, camera guard, tracking v2 com Re-ID, teste no Paulista; tuner semiautomático (nota de encaixe nas linhas e ajuste automático) |
 | [`dupla3-joao-sarah/`](dupla3-joao-sarah/) | João Vitor Chaves e Sarah Calixto | preparo de vídeo (cortes), validação do pipeline herdado, calibração 3x3, vídeos de outras ligas (issue #21) |
 | [`pedro-joao/`](pedro-joao/) | Pedro Veloso e João Vitor Sampaio | calibração de homografia (LPB e outdoor do Drive), validação do pipeline herdado |
-| [`integracao/`](integracao/) | Marco Filho | integração das branches das issues #20, #23 e #24: conflitos, correções e testes |
+| [`integracao/`](integracao/) | Marco Filho | integração das branches das issues #20, #23 e #24: situação atual (sem PR), conflitos, correções e testes |
 | [`chaves/`](chaves/) | João Vitor Chaves | task 4 (issue #23): benchmark de calibração, filtro de quadra, times e tracking no Paulista; spec e plano em `planejamento/` |
 
 Specs de funcionalidades ficam em [`../specs/`](../specs/) (ex.: auditoria dos vídeos da LPB).
