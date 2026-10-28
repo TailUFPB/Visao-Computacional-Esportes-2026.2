@@ -482,6 +482,50 @@ com 94 arremessos, incluindo o LPB3_Jogo1 (720p).
 - Relatório completo em `outputs/shooting/eval_outcome.json`; figuras em
   `outputs/shooting/AAacerto_*.png` (`scripts/plot_shooting_figures.py`).
 
+### Checagem da bola nos disparos do detector
+
+```bash
+uv run python scripts/verify_shot_events.py
+```
+
+Um arremesso leva a bola até o aro (a não ser air ball e toco), e passe,
+drible e finta não. Para cada disparo do detector, mede a menor distância
+bola-aro nos 3 s seguintes e descarta o disparo se ela passar de 2,3
+larguras do aro. O corte mantém 97% dos 204 arremessos de treino e foi
+escolhido só neles. Na validação:
+
+| Detector | Precisão | Recall | F1 |
+|---|---|---|---|
+| v3 | 0,74 → 0,89 | 0,58 → 0,56 | 0,653 → 0,689 |
+| v4 | 0,60 → 0,76 | 0,69 → 0,64 | 0,644 → 0,693 |
+
+No v3, os falsos positivos caem de 11 para 4, ao custo de 1 acerto. Os 4
+que sobram têm a bola a menos de 1,7 largura do aro (rebote, bandeja
+rotulada como `no_shot`). A checagem está ligada no
+`predict_shot_outcomes.py` (`--no-ball-check` desliga).
+
+### De ponta a ponta, sem anotação (validação)
+
+```bash
+uv run python scripts/predict_shot_outcomes.py
+```
+
+Com o detector v3, o refratário, a checagem da bola e o GBM de
+acerto/erro, nos 4 jogos de validação (51 arremessos rotulados):
+
+| Jogo | Arremessos reais | Detectados (casam) | FG% real | FG% previsto |
+|---|---|---|---|---|
+| LPB1_Jogo11 | 9 | 6 (5) | 11% | 0% |
+| LPB1_Jogo12 | 16 | 10 (10) | 50% | 60% |
+| LPB1_Jogo16 | 9 | 7 (5) | 56% | 57% |
+| LPB1_Jogo4 | 17 | 12 (12) | 24% | 33% |
+| **Total** | **51** | **35 (32)** | **35%** | **40%** |
+
+O detector acha 32 dos 51 arremessos, com 3 disparos falsos. Nos 32
+detectados, o acerto/erro acerta 90%. O FG% previsto fica a 5 pontos do
+real no total. A maior perda está no recall do detector, não no
+acerto/erro. Relatório em `outputs/shooting/predict_outcomes.json`.
+
 ### Teste final (LPB3_Jogo6b e LPB3_Jogo7)
 
 ```bash
