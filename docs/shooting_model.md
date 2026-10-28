@@ -420,6 +420,13 @@ treino nem na escolha do limiar. Tolerância de 1 s, mesmo track.
   `--export-unlabeled`). Algumas bandejas desses jogos foram rotuladas
   como `no_shot` e serão revisadas. Por isso o v4 fica em
   `shot_gbm_v4.joblib` e não substitui o padrão.
+- **v5 (out/2026, depois da revisão das bandejas: ~30 `no_shot` viraram
+  `shot`).** Pior que o v3. O limiar escolhido por evento no treino subiu
+  para 0,95 (F1 fora da amostra 0,43, recall 0,33), e na validação ficou
+  em F1 0,533 (P 0,77, R 0,41) contra 0,647 do v3 (P 0,77, R 0,56; a
+  validação agora tem 59 arremessos). As bandejas são arremessos de pose
+  diferente (corrida, um braço só), e o GBM de janela parece pagar por
+  misturá-las com o arremesso parado. O v3 continua o padrão.
 - Limitação: todos os jogos de validação são 360p do mesmo torneio. Para
   medir a generalização, inclua jogos de outros torneios e em 720p.
 
@@ -468,10 +475,11 @@ com 94 arremessos, incluindo o LPB3_Jogo1 (720p).
   comparadas só no treino; a validação foi vista uma vez no protótipo e
   uma vez no código final, sem ajuste entre as duas.
 - O **GBM bola + rede + fluxo** é o `models/shooting/outcome_gbm.joblib`,
-  retreinado em out/2026 com os 4 jogos LPB3 novos (186 arremessos de
-  treino). Na mesma validação ele ficou em 0,88 (F1 0,84; [[29, 4], [2, 16]]):
-  duas cestas a menos encontradas, o que, com 51 arremessos, é ruído. A
-  estimativa que vale é a da validação cruzada abaixo.
+  retreinado em out/2026 com os 4 jogos LPB3 novos e as bandejas
+  revisadas (204 arremessos de treino). Na validação, agora com 55
+  arremessos, dá 0,91 (F1 0,88; [[32, 4], [1, 18]]). Com tão poucos
+  arremessos, ±0,1 é ruído. A estimativa que vale é a da validação
+  cruzada abaixo.
 - **Como o GBM foi escolhido:** o limiar escolhido pelo F1 fora da
   amostra caía em ~0,1 e quase tudo virava acerto (acurácia 0,59). Com
   ~100 arremessos, fixar 0,5 e usar profundidade 2 (melhor AUC fora da
@@ -490,18 +498,19 @@ uv run python scripts/verify_shot_events.py
 
 Um arremesso leva a bola até o aro (a não ser air ball e toco), e passe,
 drible e finta não. Para cada disparo do detector, mede a menor distância
-bola-aro nos 3 s seguintes e descarta o disparo se ela passar de 2,3
-larguras do aro. O corte mantém 97% dos 204 arremessos de treino e foi
-escolhido só neles. Na validação:
+bola-aro nos 3 s seguintes e descarta o disparo se ela passar de 2,2
+larguras do aro. O corte mantém 97% dos 226 arremessos de treino e foi
+escolhido só neles. Na validação (59 arremessos, depois da revisão das
+bandejas):
 
 | Detector | Precisão | Recall | F1 |
 |---|---|---|---|
-| v3 | 0,74 → 0,89 | 0,58 → 0,56 | 0,653 → 0,689 |
-| v4 | 0,60 → 0,76 | 0,69 → 0,64 | 0,644 → 0,693 |
+| v3 | 0,77 → 0,91 | 0,56 → 0,54 | 0,647 → 0,681 |
+| v5 | 0,77 → 0,84 | 0,41 → 0,36 | 0,533 → 0,500 |
 
-No v3, os falsos positivos caem de 11 para 4, ao custo de 1 acerto. Os 4
-que sobram têm a bola a menos de 1,7 largura do aro (rebote, bandeja
-rotulada como `no_shot`). A checagem está ligada no
+No v3, os falsos positivos caem de 10 para 3, ao custo de 1 acerto. Antes
+da revisão, com 2,3 larguras, o v4 ia de 0,644 para 0,693. A checagem
+está ligada no
 `predict_shot_outcomes.py` (`--no-ball-check` desliga).
 
 ### De ponta a ponta, sem anotação (validação)
@@ -511,20 +520,23 @@ uv run python scripts/predict_shot_outcomes.py
 ```
 
 Com o detector v3, o refratário, a checagem da bola e o GBM de
-acerto/erro, nos 4 jogos de validação (51 arremessos rotulados):
+acerto/erro, nos 4 jogos de validação (55 arremessos rotulados, depois da
+revisão das bandejas):
 
-| Jogo | Arremessos reais | Detectados (casam) | FG% real | FG% previsto |
-|---|---|---|---|---|
-| LPB1_Jogo11 | 9 | 6 (5) | 11% | 0% |
-| LPB1_Jogo12 | 16 | 10 (10) | 50% | 60% |
-| LPB1_Jogo16 | 9 | 8 (5) | 56% | 50% |
-| LPB1_Jogo4 | 17 | 13 (13) | 24% | 31% |
-| **Total** | **51** | **37 (33)** | **35%** | **38%** |
+| Jogo | Arremessos reais | Disparos (antes da checagem) | Verdadeiros | FG% real | FG% previsto |
+|---|---|---|---|---|---|
+| LPB1_Jogo11 | 11 | 6 (7) | 5 | 9% | 0% |
+| LPB1_Jogo12 | 16 | 10 (13) | 10 | 50% | 70% |
+| LPB1_Jogo16 | 11 | 7 (8) | 5 | 55% | 57% |
+| LPB1_Jogo4 | 17 | 12 (15) | 12 | 24% | 33% |
+| **Total** | **55** | **35 (43)** | **32** | **35%** | **43%** |
 
-O detector acha 33 dos 51 arremessos, com 4 disparos falsos. Nos 32
-detectados com resultado anotado, o acerto/erro acerta 91%. O FG% previsto
-fica a 3 pontos do real no total. A maior perda está no recall do detector, não no
-acerto/erro. Relatório em `outputs/shooting/predict_outcomes.json`.
+O detector acha 32 dos 55 arremessos, com 3 disparos falsos. Nos 32
+arremessos detectados, o acerto/erro acerta 88%. O FG% previsto fica 8
+pontos acima do real: o modelo prevê mais cestas do que houve, sobretudo
+no LPB1_Jogo12 (70% contra 50%). A maior perda está no recall do detector, não no
+acerto/erro. Antes da revisão das bandejas, o total era 35% real contra
+38% previsto. Relatório em `outputs/shooting/predict_outcomes.json`.
 
 ### Teste final (LPB3_Jogo6b e LPB3_Jogo7)
 
@@ -536,7 +548,7 @@ Treina em treino + validação (15 jogos) e mede uma vez nos jogos de
 teste (`outputs/shooting/eval_outcome_test.json`). Nada é escolhido
 olhando o teste. Só rode com o modelo e os rótulos fechados.
 
-### Validação cruzada por jogo (15 jogos, 237 arremessos)
+### Validação cruzada por jogo (15 jogos, 259 arremessos)
 
 ```bash
 uv run python scripts/cv_shot_outcome.py
@@ -545,37 +557,40 @@ uv run python scripts/cv_shot_outcome.py
 Cada um dos 15 jogos de treino e validação é testado uma vez com o modelo
 treinado nos outros 14 (as regras escolhem os parâmetros em cada rodada
 só no treino). O intervalo de 95% vem de sortear jogos inteiros (bootstrap
-por jogo). É a estimativa mais confiável: usa 237 arremessos, não 51, e
+por jogo). É a estimativa mais confiável: usa 259 arremessos, não 55, e
 não depende da validação que já foi vista várias vezes. Os jogos de teste
 final (LPB3_Jogo6b e LPB3_Jogo7) ficam de fora.
 
 | Método | Acurácia [IC 95%] | F1 make [IC 95%] |
 |---|---|---|
-| Sempre erro | 0,62 [0,55–0,68] | 0 |
-| Regra da trajetória | 0,70 [0,63–0,76] | 0,52 [0,42–0,60] |
-| Regra da rede | 0,77 [0,71–0,82] | 0,73 [0,68–0,79] |
-| GBM bola | 0,77 [0,74–0,81] | 0,72 [0,67–0,75] |
-| **GBM bola + rede + fluxo** | **0,84 [0,79–0,90]** | **0,81 [0,75–0,88]** |
+| Sempre erro | 0,61 [0,54–0,67] | 0 |
+| Regra da trajetória | 0,69 [0,63–0,74] | 0,52 [0,43–0,59] |
+| Regra da rede | 0,77 [0,72–0,82] | 0,75 [0,71–0,78] |
+| GBM bola | 0,78 [0,74–0,81] | 0,73 [0,68–0,77] |
+| **GBM bola + rede + fluxo** | **0,85 [0,81–0,91]** | **0,83 [0,78–0,89]** |
 
-AUC do GBM bola + rede + fluxo: 0,92. Por jogo, a acurácia dele vai de
-0,61 (LPB3_Jogo8) a 1,00. O número para apresentar é 0,84.
+AUC do GBM bola + rede + fluxo: 0,93. Por jogo, a acurácia dele vai de
+0,69 (LPB1_Jogo2) a 1,00. O número para apresentar é 0,85. Na validação
+fixa (55 arremessos), o modelo salvo dá 0,91 (F1 0,88;
+[[32, 4], [1, 18]]).
 
 **Os 4 jogos novos (LPB3_Jogo5a, 5b, 6a e 8) são mais difíceis que os
-11 anteriores.** Com 11 jogos a validação cruzada dava 0,86 [0,82–0,90]
-em 145 arremessos. Nesses mesmos 11 jogos, o modelo treinado com os 14
-outros sobe para 0,876, de modo que mais dados ajudaram. A média geral
-cai porque os jogos novos ficam em 0,61–1,00 (5a 0,80, 5b 0,77, 8 0,61).
-No LPB3_Jogo8, a câmera vê a cesta quase de lado, contra a tabela branca e
-a arquibancada, e a rede quase não aparece. A regra da rede acerta 0,50
-ali (mediana de `net_peak` 12,8 nas cestas contra 9,3 nos erros, quando
-nos outros jogos os erros ficam em 2–6).
+11 anteriores.** Com 11 jogos, a validação cruzada dava 0,86 [0,82–0,90]
+em 145 arremessos. Com 15, antes da revisão das bandejas, deu 0,84; nos
+mesmos 11 jogos antigos, o modelo treinado com os outros 14 subia para
+0,876, então mais dados ajudaram. Depois da revisão: 5a 0,81, 5b 0,80,
+6a 1,00, 8 0,73 (era 0,61, com 15 bandejas a mais). No LPB3_Jogo8, a
+câmera vê a cesta quase de lado, contra a tabela branca e a arquibancada,
+e a rede quase não aparece. A regra da rede acerta 0,63 ali (antes da
+revisão, a mediana de `net_peak` era 12,8 nas cestas contra 9,3 nos
+erros; nos outros jogos, os erros ficam em 2–6).
 
 **Curva de aprendizado** (GBM bola + rede + fluxo; treino com k jogos
 sorteados, teste no jogo de fora; `AAacerto_curva_aprendizado.png`):
 
 | Jogos no treino | 2 | 4 | 6 | 8 | 10 | 12 | 14 |
 |---|---|---|---|---|---|---|---|
-| Acurácia no jogo de fora | 0,73 | 0,79 | 0,81 | 0,83 | 0,85 | 0,86 | 0,86 |
+| Acurácia no jogo de fora | 0,75 | 0,81 | 0,82 | 0,85 | 0,86 | 0,86 | 0,87 |
 
 A curva está achatando: de 10 para 14 jogos ganha ~1 ponto. Mais jogos
 do mesmo tipo ajudam pouco agora. Ângulos de câmera em que a rede quase

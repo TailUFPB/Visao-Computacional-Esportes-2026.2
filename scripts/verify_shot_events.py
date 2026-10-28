@@ -6,10 +6,11 @@ distância bola-aro nos 3 s seguintes (cache de bola, completado com o
 RF-DETR onde faltar) e descarta os disparos em que ela fica longe.
 
 O corte sai SÓ dos arremessos de treino (mantém 97% deles); o efeito é
-medido nos jogos de validação, com o v3 e o v4.
+medido nos jogos de validação (padrão: v3 e v4).
 
 Uso:
     uv run python scripts/verify_shot_events.py
+    uv run python scripts/verify_shot_events.py v3 v5
 """
 import sys
 from pathlib import Path
@@ -53,7 +54,8 @@ cut = float(np.percentile(train_d, 97))
 
 detector = RFDETRDetector(weights_path="models/detector/rfdetr-m-basketball.pth", confidence=0.05)
 out = {"cut_min_dist": cut}
-for name, model_path in (("v3", "models/shooting/shot_gbm_v3.joblib"), ("v4", "models/shooting/shot_gbm_v4.joblib")):
+for name in sys.argv[1:] or ["v3", "v4"]:
+    model_path = f"models/shooting/shot_gbm_{name}.joblib"
     bundle = ShootingModelBundle.load(Path(model_path))
     refr = 45
     rows = []
