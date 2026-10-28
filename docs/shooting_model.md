@@ -101,6 +101,12 @@ uv run python scripts/shot_dataset.py mine
   `--force`, e um jogo novo sem split interrompe o treino em vez de cair
   num dos lados por acidente. Sugestão: valide em jogos de torneios
   diferentes dos de treino.
+- O **teste** (`"test"` no `splits.json`) é o conjunto final: fica fora do
+  treino, da validação cruzada e de qualquer ajuste, e é olhado só para o
+  número final. O `split` não sorteia nem mexe nele; para incluir um jogo,
+  edite o `splits.json` à mão. Hoje: LPB3_Jogo6b, LPB3_Jogo7 e os dois
+  cortes do Paulista (`PAU3x3_Etapa2`, `PAU3x3_Final`), o único torneio
+  com outra câmera, quadra e resolução (720p).
 - O `mine` é o **pré-anotador**. Ele roda a regra sobre cada cache e cria
   candidatos de três fontes:
   - `rule`: picos do score da regra acima de 0.45, abaixo do limiar de
@@ -485,8 +491,8 @@ com 94 arremessos, incluindo o LPB3_Jogo1 (720p).
   ~100 arremessos, fixar 0,5 e usar profundidade 2 (melhor AUC fora da
   amostra no treino) foi mais estável. Nessa exploração a AUC da
   validação também foi vista, então leia o 0,84 como um pouco otimista.
-- **Incerteza:** com 51 arremessos, ±0,1 de acurácia é ruído. Mais jogos
-  de validação, incluindo o Paulista, dirão quanto disso generaliza.
+- **Incerteza:** com 51 arremessos, ±0,1 de acurácia é ruído. O teste no
+  Paulista (abaixo) é a primeira medida em outro torneio.
 - Relatório completo em `outputs/shooting/eval_outcome.json`; figuras em
   `outputs/shooting/AAacerto_*.png` (`scripts/plot_shooting_figures.py`).
 
@@ -618,6 +624,39 @@ A curva está achatando: de 10 para 14 jogos ganha ~1 ponto. Mais jogos
 do mesmo tipo ajudam pouco agora. Ângulos de câmera em que a rede quase
 não aparece, como no LPB3_Jogo8, pedem mais sinal da bola, não mais
 dados.
+
+### Teste no Paulista (outro torneio, out/2026)
+
+```bash
+uv run python scripts/extract_ball_windows.py --games PAU3x3_Etapa2 PAU3x3_Final
+uv run python scripts/shot_dataset.py outcome-features --games PAU3x3_Etapa2 PAU3x3_Final
+```
+
+Os dois cortes do Paulista (720p, outra câmera e quadra; o `PAU3x3_Final`
+tem 16,5% dos frames congelados) estão no conjunto de teste. São 29
+arremessos anotados: 6 cestas, 22 erros e 1 `unsure` (fora da conta).
+A regra da rede foi aplicada com o limiar do treino na LPB (8,22), sem
+nenhum ajuste:
+
+| Jogo | Arremessos | Acertos da regra | Cestas achadas | Erros vistos como cesta | FG% real | FG% previsto |
+|---|---|---|---|---|---|---|
+| PAU3x3_Etapa2 | 20 | 18 | 5/5 | 2 | 25% | 35% |
+| PAU3x3_Final | 8 | 8 | 1/1 | 0 | 12% | 12% |
+| **Total** | **28** | **26 (0,93)** | **6/6** | **2** | 21% | 29% |
+
+- O limiar transfere da LPB (360p) para o Paulista (720p): as cestas têm
+  pico de 9,8 a 18 e os erros sem contato com a rede ficam abaixo de 5,6;
+  nenhum arremesso cai perto do limiar.
+- Os 2 erros (`PAU3x3_Etapa2:2869:13129`, `3542:14249`, picos 13,9 e
+  14,2) são o mesmo caso da LPB: bola que bate no aro e mexe a rede.
+- **Incerteza:** com 6 cestas, 0,93 não é melhor que o 0,77 [0,72–0,82]
+  da validação cruzada de 15 jogos (que deixa o Paulista de fora); mostra
+  só que a regra não piora em outro torneio.
+- **Falta:** o GBM bola + rede + fluxo no Paulista. O `--final-test` faz
+  isso, mas precisa dos caches de bola dos 15 jogos de treino e validação
+  (não estão em todas as máquinas) e mede todos os jogos de `split.test`
+  juntos: só o FG% sai por jogo; acurácia e confusão somam Paulista e
+  LPB3.
 
 ## Versionamento do dataset (fora do git)
 
