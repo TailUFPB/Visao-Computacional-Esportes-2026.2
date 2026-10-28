@@ -517,13 +517,13 @@ acerto/erro, nos 4 jogos de validação (51 arremessos rotulados):
 |---|---|---|---|---|
 | LPB1_Jogo11 | 9 | 6 (5) | 11% | 0% |
 | LPB1_Jogo12 | 16 | 10 (10) | 50% | 60% |
-| LPB1_Jogo16 | 9 | 7 (5) | 56% | 57% |
-| LPB1_Jogo4 | 17 | 12 (12) | 24% | 33% |
-| **Total** | **51** | **35 (32)** | **35%** | **40%** |
+| LPB1_Jogo16 | 9 | 8 (5) | 56% | 50% |
+| LPB1_Jogo4 | 17 | 13 (13) | 24% | 31% |
+| **Total** | **51** | **37 (33)** | **35%** | **38%** |
 
-O detector acha 32 dos 51 arremessos, com 3 disparos falsos. Nos 32
-detectados, o acerto/erro acerta 90%. O FG% previsto fica a 5 pontos do
-real no total. A maior perda está no recall do detector, não no
+O detector acha 33 dos 51 arremessos, com 4 disparos falsos. Nos 32
+detectados com resultado anotado, o acerto/erro acerta 91%. O FG% previsto
+fica a 3 pontos do real no total. A maior perda está no recall do detector, não no
 acerto/erro. Relatório em `outputs/shooting/predict_outcomes.json`.
 
 ### Teste final (LPB3_Jogo6b e LPB3_Jogo7)
