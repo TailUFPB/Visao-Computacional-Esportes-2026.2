@@ -411,6 +411,15 @@ treino nem na escolha do limiar. Tolerância de 1 s, mesmo track.
   ajusta; bundles antigos carregam com 0.
 - O v3 + refratário é o `models/shooting/shot_gbm.joblib` (padrão do
   pipeline). Os arquivos `_v0` a `_v3` ficam ao lado para comparação.
+- **v4 (out/2026, 10 jogos de treino: + LPB3_Jogo5a, 5b, 6a e 8).**
+  Validação cruzada por janela: AUC 0,90 → 0,94, precisão média
+  0,48 → 0,60. Na validação, por evento: F1 0,644 (P ≥ 0,60, R 0,69;
+  38 TP, 25 FP, dos quais 10 sem rótulo) contra 0,653 do v3 (P 0,74,
+  R 0,58). Acha 6 arremessos a mais. A precisão é um limite inferior até
+  os 10 disparos sem rótulo serem anotados (exportados com
+  `--export-unlabeled`). Algumas bandejas desses jogos foram rotuladas
+  como `no_shot` e serão revisadas. Por isso o v4 fica em
+  `shot_gbm_v4.joblib` e não substitui o padrão.
 - Limitação: todos os jogos de validação são 360p do mesmo torneio. Para
   medir a generalização, inclua jogos de outros torneios e em 720p.
 
@@ -458,7 +467,11 @@ com 94 arremessos, incluindo o LPB3_Jogo1 (720p).
   os mesmos). As features foram definidas antes de olhar os resultados e
   comparadas só no treino; a validação foi vista uma vez no protótipo e
   uma vez no código final, sem ajuste entre as duas.
-- O **GBM bola + rede + fluxo** é o `models/shooting/outcome_gbm.joblib`.
+- O **GBM bola + rede + fluxo** é o `models/shooting/outcome_gbm.joblib`,
+  retreinado em out/2026 com os 4 jogos LPB3 novos (186 arremessos de
+  treino). Na mesma validação ele ficou em 0,88 (F1 0,84; [[29, 4], [2, 16]]):
+  duas cestas a menos encontradas, o que, com 51 arremessos, é ruído. A
+  estimativa que vale é a da validação cruzada abaixo.
 - **Como o GBM foi escolhido:** o limiar escolhido pelo F1 fora da
   amostra caía em ~0,1 e quase tudo virava acerto (acurácia 0,59). Com
   ~100 arremessos, fixar 0,5 e usar profundidade 2 (melhor AUC fora da
@@ -469,40 +482,61 @@ com 94 arremessos, incluindo o LPB3_Jogo1 (720p).
 - Relatório completo em `outputs/shooting/eval_outcome.json`; figuras em
   `outputs/shooting/AAacerto_*.png` (`scripts/plot_shooting_figures.py`).
 
-### Validação cruzada por jogo (todos os 145 arremessos)
+### Teste final (LPB3_Jogo6b e LPB3_Jogo7)
+
+```bash
+uv run python scripts/eval_shot_outcome.py --final-test
+```
+
+Treina em treino + validação (15 jogos) e mede uma vez nos jogos de
+teste (`outputs/shooting/eval_outcome_test.json`). Nada é escolhido
+olhando o teste. Só rode com o modelo e os rótulos fechados.
+
+### Validação cruzada por jogo (15 jogos, 237 arremessos)
 
 ```bash
 uv run python scripts/cv_shot_outcome.py
 ```
 
-Cada um dos 11 jogos é testado uma vez com o modelo treinado nos outros 10
-(as regras escolhem os parâmetros em cada rodada só no treino). O
-intervalo de 95% vem de sortear jogos inteiros (bootstrap por jogo). É a
-estimativa mais confiável: usa 145 arremessos, não 51, e não depende da
-validação que já foi vista várias vezes.
+Cada um dos 15 jogos de treino e validação é testado uma vez com o modelo
+treinado nos outros 14 (as regras escolhem os parâmetros em cada rodada
+só no treino). O intervalo de 95% vem de sortear jogos inteiros (bootstrap
+por jogo). É a estimativa mais confiável: usa 237 arremessos, não 51, e
+não depende da validação que já foi vista várias vezes. Os jogos de teste
+final (LPB3_Jogo6b e LPB3_Jogo7) ficam de fora.
 
 | Método | Acurácia [IC 95%] | F1 make [IC 95%] |
 |---|---|---|
-| Sempre erro | 0,64 [0,57–0,72] | 0 |
-| Regra da trajetória | 0,66 [0,58–0,73] | 0,52 [0,41–0,61] |
-| Regra da rede | 0,80 [0,74–0,86] | 0,75 [0,68–0,81] |
-| GBM bola | 0,77 [0,73–0,80] | 0,70 [0,61–0,76] |
-| **GBM bola + rede + fluxo** | **0,86 [0,82–0,90]** | **0,81 [0,74–0,86]** |
+| Sempre erro | 0,62 [0,55–0,68] | 0 |
+| Regra da trajetória | 0,70 [0,63–0,76] | 0,52 [0,42–0,60] |
+| Regra da rede | 0,77 [0,71–0,82] | 0,73 [0,68–0,79] |
+| GBM bola | 0,77 [0,74–0,81] | 0,72 [0,67–0,75] |
+| **GBM bola + rede + fluxo** | **0,84 [0,79–0,90]** | **0,81 [0,75–0,88]** |
 
-AUC do GBM bola + rede + fluxo: 0,91. Por jogo, a acurácia dele vai de
-0,77 (LPB1_Jogo2) a 1,00 (LPB1_Jogo11). O 0,92 da validação fixa está no
-alto da faixa; o número para apresentar é 0,86.
+AUC do GBM bola + rede + fluxo: 0,92. Por jogo, a acurácia dele vai de
+0,61 (LPB3_Jogo8) a 1,00. O número para apresentar é 0,84.
+
+**Os 4 jogos novos (LPB3_Jogo5a, 5b, 6a e 8) são mais difíceis que os
+11 anteriores.** Com 11 jogos a validação cruzada dava 0,86 [0,82–0,90]
+em 145 arremessos. Nesses mesmos 11 jogos, o modelo treinado com os 14
+outros sobe para 0,876, de modo que mais dados ajudaram. A média geral
+cai porque os jogos novos ficam em 0,61–1,00 (5a 0,80, 5b 0,77, 8 0,61).
+No LPB3_Jogo8, a câmera vê a cesta quase de lado, contra a tabela branca e
+a arquibancada, e a rede quase não aparece. A regra da rede acerta 0,50
+ali (mediana de `net_peak` 12,8 nas cestas contra 9,3 nos erros, quando
+nos outros jogos os erros ficam em 2–6).
 
 **Curva de aprendizado** (GBM bola + rede + fluxo; treino com k jogos
 sorteados, teste no jogo de fora; `AAacerto_curva_aprendizado.png`):
 
-| Jogos no treino | 2 | 4 | 6 | 8 | 10 |
-|---|---|---|---|---|---|
-| Acurácia no jogo de fora | 0,75 | 0,80 | 0,81 | 0,84 | 0,86 |
+| Jogos no treino | 2 | 4 | 6 | 8 | 10 | 12 | 14 |
+|---|---|---|---|---|---|---|---|
+| Acurácia no jogo de fora | 0,73 | 0,79 | 0,81 | 0,83 | 0,85 | 0,86 | 0,86 |
 
-A curva ainda sobe (~1 ponto por jogo no fim), então mais jogos anotados
-melhoram o modelo, mas um jogo a mais sozinho (~+1 ponto) fica abaixo do
-que a avaliação consegue medir. Para um ganho visível, são 4 a 6 jogos.
+A curva está achatando: de 10 para 14 jogos ganha ~1 ponto. Mais jogos
+do mesmo tipo ajudam pouco agora. Ângulos de câmera em que a rede quase
+não aparece, como no LPB3_Jogo8, pedem mais sinal da bola, não mais
+dados.
 
 ## Versionamento do dataset (fora do git)
 
