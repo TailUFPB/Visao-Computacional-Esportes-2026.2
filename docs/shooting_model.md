@@ -548,6 +548,28 @@ Treina em treino + validação (15 jogos) e mede uma vez nos jogos de
 teste (`outputs/shooting/eval_outcome_test.json`). Nada é escolhido
 olhando o teste. Só rode com o modelo e os rótulos fechados.
 
+**Resultado (out/2026, medido uma vez):** 33 arremessos (61% acertos;
+`unsure` fora, duplicatas contadas uma vez), modelo treinado nos 259
+arremessos de treino + validação.
+
+| Método | Acurácia [IC 95%] | F1 make | Precisão | Recall | Confusão [[VN FP] [FN VP]] |
+|---|---|---|---|---|---|
+| Sempre erro | 0,39 | 0 | – | 0 | [[13, 0], [20, 0]] |
+| Regra ball-in-basket | 0,42 | 0,10 | 1,00 | 0,05 | [[13, 0], [19, 1]] |
+| Regra da trajetória | 0,64 | 0,62 | 0,83 | 0,50 | [[11, 2], [10, 10]] |
+| Regra da rede | 0,82 [0,66–0,91] | 0,86 | 0,82 | 0,90 | [[9, 4], [2, 18]] |
+| GBM bola | 0,85 [0,69–0,93] | 0,86 | 0,94 | 0,80 | [[12, 1], [4, 16]] |
+| **GBM bola + rede + fluxo** | **0,91 [0,76–0,97]** | **0,92** | 0,95 | 0,90 | [[12, 1], [2, 18]] |
+
+AUC 0,95. FG% por jogo: LPB3_Jogo6b real 58% contra 50% previsto (12
+arremessos); LPB3_Jogo7 real 62% contra 62% previsto (21). O intervalo é
+de Wilson por arremesso (com 2 jogos, não dá para sortear jogos). Nos
+jogos de teste, a maioria dos arremessos é cesta (61%, contra 39% no
+resto), e o modelo, treinado com mais erros que cestas, continuou bem: a
+ordem dos métodos e o nível do GBM batem com a validação cruzada
+(0,85 [0,81–0,91]). O teste final está consumido: mudanças daqui em
+diante precisam de jogos de teste novos.
+
 ### Validação cruzada por jogo (15 jogos, 259 arremessos)
 
 ```bash
