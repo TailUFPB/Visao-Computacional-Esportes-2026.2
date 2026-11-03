@@ -47,7 +47,7 @@ Detalhes da integração (conflitos, correções e testes):
 
 ## Merge de 28/10 (João Sampaio e Pedro), teste em 03/11
 
-Entraram os 6 commits de 28/10 da `feature/deteccao-arremesso-pedroejoao` (merge `4bfcc30`):
+Entraram os 6 commits de 28/10 da `feature/deteccao-arremesso-pedroejoao` (merge `0589129`):
 `eval_shot_outcome.py --final-test`, o script novo `verify_shot_events.py` (movido para
 `backend/ai/scripts/`), a checagem da bola ligada no `predict_shot_outcomes.py` (com a correção do
 JSON) e os resultados no `docs/modelos/arremesso.md`, incluindo o teste da regra da rede no Paulista.
