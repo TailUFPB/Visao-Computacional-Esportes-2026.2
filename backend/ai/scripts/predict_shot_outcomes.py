@@ -6,8 +6,10 @@ Para cada jogo:
    release: a diferença típica (mediana de release - evento) é medida nos
    jogos de TREINO, nos eventos que casam com um arremesso rotulado;
 3. na janela, mede a bola (cache de bola, completado com o RF-DETR onde
-   faltar), o movimento e o fluxo da rede (lendo o vídeo) e o GBM de
-   acerto/erro decide;
+   faltar). Evento em que a bola não chega perto do aro é descartado
+   (passe, drible; o corte mantém 97% dos arremessos de treino, ver
+   verify_shot_events.py). Nos que ficam, o movimento e o fluxo da rede
+   (lendo o vídeo) entram e o GBM de acerto/erro decide;
 4. compara com o gabarito: arremessos detectados x rotulados, e o
    aproveitamento (FG%) previsto x real por jogo.
 
@@ -58,12 +60,13 @@ from src.actions.shot_dataset import (
     shot_window,
 )
 from src.actions.shot_dataset.ball import detect_frames
-from src.actions.shot_dataset.outcome import ball_track, outcome_clips, outcome_features
+from src.actions.shot_dataset.outcome import OUTCOME_FEATURE_NAMES, ball_track, outcome_clips, outcome_features
 from src.core.console import console, info, step
 from src.detectors.players.rfdetr_detector import RFDETRDetector
 
 silence_library_noise()
 
+MIN_DIST = OUTCOME_FEATURE_NAMES.index("min_dist")
 NET_FEATURE_NAMES = ["net_peak", "net_active", "control_peak", "peak_offset", "flow_peak", "flow_active"]
 
 
@@ -81,6 +84,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--offset-cache", type=Path, default=Path("outputs/shooting/predict_offset.json"),
                         help="Guarda a diferença release - evento medida no treino (refeita se o modelo ou o "
                              "dataset mudar).")
+    parser.add_argument("--no-ball-check", action="store_true",
+                        help="Não descarta os eventos em que a bola fica longe do aro.")
     return parser.parse_args()
 
 
@@ -88,6 +93,20 @@ def model_events(layout, game_id, shot_model, bundle, refractory, min_crop):
     tracks = GameTracks.load(layout.tracks_path(game_id))
     replay = replay_game(tracks, create_shooting_state_manager(shot_model), min_crop_height_px=min_crop)
     return tracks, detect_events(tracks, replay, bundle.enter_score, bundle.exit_score, refractory_frames=refractory)
+
+
+def ball_check_cut(layout, clips, rims, train_games, keep: float = 97.0) -> float:
+    """Menor distância bola-aro (larguras) que mantém keep% dos arremessos de treino."""
+    dists = []
+    for g in train_games:
+        if g not in rims or not layout.ball_path(g).exists():
+            continue
+        meta = GameTracks.load(layout.tracks_path(g))
+        cache = BallDetections.load(layout.ball_path(g))
+        for c in clips:
+            if c.game_id == g and c.label == LABEL_SHOT:
+                dists.append(outcome_features(ball_track(c, cache, rims[g], meta.frame_size[0], meta.fps))[MIN_DIST])
+    return float(np.percentile(dists, keep))
 
 
 def match(events, shots: List[Clip], tolerance: int) -> Dict[int, Clip]:
@@ -136,11 +155,14 @@ def main() -> int:
         args.offset_cache.parent.mkdir(parents=True, exist_ok=True)
         args.offset_cache.write_text(json.dumps({"key": key, "offset": offset, "n": n_offsets}, indent=2) + "\n")
     info("release - evento", f"mediana {offset} frames ({n_offsets} eventos casados no treino)")
+    max_dist = None if args.no_ball_check else ball_check_cut(layout, clips, rims, train_games)
+    if max_dist is not None:
+        info("checagem da bola", f"bola a até {max_dist:.1f} larguras do aro (97% dos arremessos de treino)")
 
     with step("Carregando o RF-DETR (bola onde o cache não cobre)"):
         detector = RFDETRDetector(weights_path=str(args.weights), confidence=0.05)
 
-    report = {"games": games, "offset_frames": offset, "by_game": {}}
+    report = {"games": games, "offset_frames": offset, "ball_check_max_dist": max_dist, "by_game": {}}
     totals = {"real_shots": 0, "real_makes": 0, "events": 0, "matched": 0, "pred_makes": 0,
               "matched_outcome_right": 0, "matched_labeled": 0}
     for g in games:
@@ -159,22 +181,27 @@ def main() -> int:
         if ran:
             cache.save(cache_path)
 
+        balls = [outcome_features(ball_track(p, cache, rims[g], height, fps)) for p in pseudo]
+        n_raw = len(events)
+        if max_dist is not None:
+            keep = [i for i, b in enumerate(balls) if b[MIN_DIST] <= max_dist]
+            events, pseudo, balls = [events[i] for i in keep], [pseudo[i] for i in keep], [balls[i] for i in keep]
+            matched = match(events, shots, int(round(args.tolerance * fps)))
         rows = []
-        for p in pseudo:
-            ball = outcome_features(ball_track(p, cache, rims[g], height, fps))
+        for p, ball in zip(pseudo, balls):
             net = compute_outcome_features(tracks.video_path, p, rims[g], fps)
             rows.append(np.concatenate([ball, [getattr(net, n) for n in NET_FEATURE_NAMES]]))
         prob = outcome["model"].predict_proba(np.array(rows))[:, 1] if rows else np.zeros(0)
         pred_make = prob >= outcome["threshold"]
 
-        right = sum(pred_make[i] == (s.outcome == OUTCOME_MAKE) for i, s in matched.items()
-                    if s.outcome in ("make", "miss"))
+        right = int(sum(pred_make[i] == (s.outcome == OUTCOME_MAKE) for i, s in matched.items()
+                    if s.outcome in ("make", "miss")))
         n_lab = sum(s.outcome in ("make", "miss") for s in matched.values())
         real_makes = sum(c.outcome == OUTCOME_MAKE for c in labeled)
         g_report = {
             "real_shots": len(labeled), "real_makes": real_makes,
             "real_fg": round(real_makes / len(labeled), 3) if labeled else None,
-            "events": len(events), "matched_to_shot": len(matched), "pred_makes": int(pred_make.sum()),
+            "events_before_ball_check": n_raw, "events": len(events), "matched_to_shot": len(matched), "pred_makes": int(pred_make.sum()),
             "pred_fg": round(float(pred_make.mean()), 3) if len(events) else None,
             "outcome_accuracy_on_matched": round(right / n_lab, 3) if n_lab else None,
             "ball_frames_detected_now": ran,

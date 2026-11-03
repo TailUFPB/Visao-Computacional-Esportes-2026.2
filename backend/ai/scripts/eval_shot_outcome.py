@@ -21,6 +21,11 @@ como referência: ~2/3 dos arremessos erram.
 Uso:
     uv run python scripts/eval_shot_outcome.py
     uv run python scripts/eval_shot_outcome.py --save-model models/shooting/outcome_gbm.joblib
+    uv run python scripts/eval_shot_outcome.py --final-test     # uma vez só, no fim
+
+--final-test treina em treino + validação e mede nos jogos de teste final
+(split.test). Nada é escolhido olhando o teste; rode só quando o modelo
+estiver fechado.
 """
 
 from __future__ import annotations
@@ -83,6 +88,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--out", type=Path, default=Path("outputs/shooting/eval_outcome.json"))
     parser.add_argument("--save-model", type=Path, default=None)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--final-test", action="store_true",
+                        help="Treina em treino + validação e mede no teste final (relatório em eval_outcome_test.json).")
     return parser.parse_args()
 
 
@@ -126,16 +133,25 @@ def main() -> int:
     layout = ShotDatasetLayout(args.dataset_dir)
     clips = load_clips(layout.clips_csv)
     split = GameSplit.load(layout.splits_json)
-    train_clips, train_tracks, skip_train = load_tracks(layout, clips, split.train)
-    val_clips, val_tracks, skip_val = load_tracks(layout, clips, split.val)
+    if args.final_test:
+        if not split.test:
+            raise SystemExit("ERROR: splits.json sem jogos de teste.")
+        fit_games, eval_games, eval_name = split.train + split.val, split.test, "teste"
+        if args.out == Path("outputs/shooting/eval_outcome.json"):
+            args.out = Path("outputs/shooting/eval_outcome_test.json")
+    else:
+        fit_games, eval_games, eval_name = split.train, split.val, "validação"
+    train_clips, train_tracks, skip_train = load_tracks(layout, clips, fit_games)
+    val_clips, val_tracks, skip_val = load_tracks(layout, clips, eval_games)
     if skip_train or skip_val:
         print(f"[!] sem aro ou cache de bola (fora da avaliação): {skip_train + skip_val}")
     y_train, y_val = labels(train_clips), labels(val_clips)
     print(f"[*] treino: {len(y_train)} arremessos ({y_train.mean():.0%} acertos) | "
-          f"validação: {len(y_val)} ({y_val.mean():.0%} acertos)")
+          f"{eval_name}: {len(y_val)} ({y_val.mean():.0%} acertos)")
 
     report: Dict[str, object] = {"train_games": sorted({c.game_id for c in train_clips}),
                                  "val_games": sorted({c.game_id for c in val_clips}),
+                                 "eval_set": eval_name,
                                  "dataset_fingerprint": dataset_fingerprint(layout), "methods": {}}
     preds: Dict[str, np.ndarray] = {}
 
@@ -211,7 +227,7 @@ def main() -> int:
               f"{v['recall_make']:>8.2f}   {v['confusion']}")
     print(f"\n[*] escolhidos no treino: ball-in-basket X={x_best} | trajetória {vars(rule_best)} | "
           f"rede net_peak >= {net_threshold:.2f} | GBM bola + rede limiar {threshold} (AUC fora da amostra no treino "
-          f"{report['methods']['GBM']['train_oof_auc']:.2f}, na validação {report['methods']['GBM']['val_auc']:.2f})")
+          f"{report['methods']['GBM']['train_oof_auc']:.2f}, na {eval_name} {report['methods']['GBM']['val_auc']:.2f})")
     print(f"\n{'FG% por jogo':<14}{'real':>7}" + "".join(f"{n:>22}" for n in preds if n != "sempre erro"))
     for game, (real, _, n) in report["methods"]["GBM"]["fg_by_game"].items():
         row = "".join(f"{report['methods'][m]['fg_by_game'][game][1]:>22.0%}" for m in preds if m != "sempre erro")
