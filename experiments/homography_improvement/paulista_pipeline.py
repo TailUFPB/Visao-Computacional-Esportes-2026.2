@@ -33,6 +33,19 @@ def prepare():
     if not samples:raise RuntimeError('Empty clip')
     cv2.imwrite(str(OUT/'images/median.jpg'),np.median(samples,axis=0).astype(np.uint8))
 
+def resume_point(existing):
+    """Frame por onde continuar, recusando cache fora de ordem ou com frame repetido.
+
+    O cache é escrito em append e tudo depois dele lê por índice de linha, então dois
+    processos no mesmo arquivo duplicam frames em silêncio e desalinham pose, times,
+    features e as referências de identidade. Melhor falhar alto.
+    """
+    frames=[r['frame'] for r in existing]
+    if frames!=list(range(len(frames))):
+        raise SystemExit('cache de detecções inconsistente (frame repetido ou fora de ordem); apague e rode de novo')
+    return len(frames)
+
+
 def detect():
     import torch
     torch.set_num_threads(2)
@@ -43,7 +56,7 @@ def detect():
     player_ids={int(k) for k,v in entries if str(v).lower()=='player'}
     dest=OUT/'cache/detections.jsonl'
     existing=[json.loads(l) for l in dest.read_text().splitlines()] if dest.exists() else []
-    start=len(existing)
+    start=resume_point(existing)
     with dest.open('a') as f:
         for i,im in frames():
             if i<start:continue
