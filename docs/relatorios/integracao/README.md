@@ -1,13 +1,14 @@
 # Branch de integração — situação atual
 
 Branch: `integracao-auxiliar/issues20,23,24`. Responsável: Marco Filho.
-Última atualização: 27/10/2026.
+Última atualização: 03/11/2026.
 
-## Status: aguardando, sem PR
+## Status: PR aberto para a `main`, aguardando revisão
 
 A branch reúne o trabalho de todas as branches com commits fora da `main` (Carlos, João Sampaio e
-Pedro, Chaves, Marco). Ela foi testada e está funcionando, mas **não tem PR e não deve ser mesclada
-na `main` por enquanto**:
+Pedro, Chaves, Marco), incluindo os commits de 28/10 do João Sampaio e do Pedro
+(ver [Merge de 28/10](#merge-de-2810-joão-sampaio-e-pedro-teste-em-0311)). Ela foi testada e está
+funcionando. Ficam em aberto:
 
 1. **Falta testar de ponta a ponta a Task 4 nos vídeos do Paulista (Chaves)**: os caches de
    inferência não estão no Drive. O acerto/erro (João e Pedro) e o modelo v6 (Carlos) já rodaram com
@@ -33,7 +34,9 @@ Detalhes da integração (conflitos, correções e testes):
 | Pendência | Com quem | Situação |
 |---|---|---|
 | Dataset de arremessos | João Sampaio | **resolvido (26/10):** está no Drive em `datasets/shooting/` ([link na #20](https://github.com/TailUFPB/Visao-Computacional-Esportes-2026.2/issues/20)). A versão mais nova lá é a **v4**; os números da documentação são da v7 |
-| Bug no `predict_shot_outcomes.py`: quebra ao gravar o JSON (`int64`) | João Sampaio, Pedro | encontrado em 27/10; correção de uma linha, ainda não aplicada |
+| Bug no `predict_shot_outcomes.py`: quebra ao gravar o JSON (`int64`) | João Sampaio, Pedro | **resolvido (28/10)** pelo João; conferido aqui em 03/11 |
+| Nomes repetidos dos modelos de arremesso: o v4 e o v5 do João não são o v4 e o v5 do Carlos, mas usam os mesmos arquivos `shot_gbm_v4/v5.joblib` | João Sampaio, Carlos | encontrado em 03/11; no doc estão como "v4 do João" e "v5 do João"; falta combinar os nomes no código |
+| Dataset de 15 jogos com o conjunto de teste (LPB3_Jogo6b, LPB3_Jogo7, Paulista), usado nos números de 28/10 | João Sampaio, Pedro | não está no Drive (lá só há a v4, de 11 jogos); sem ele, o `--final-test` não roda |
 | `shooting_temporal.py` exige os jogos 5, 7, 8 e 9, que não estão no Drive | Carlos | encontrado em 27/10 |
 | Subir no Drive a v7 do dataset (com os jogos 5, 7, 8 e 9 e o aro do LPB3_Jogo1) | João, Pedro, Carlos | em aberto |
 | Cortes do Paulista e caches de inferência, para rodar a Task 4 | Chaves (caches), Sarah e Chaves (cortes) | os cortes estão no Drive da Dupla 3; o local dos caches não está documentado |
@@ -41,6 +44,47 @@ Detalhes da integração (conflitos, correções e testes):
 | Definir como a integração entra na `main` | equipe | em aberto |
 | Trabalho novo do Thiago e da Sarah na #23 | Thiago, Sarah | nada novo até 22/10; se surgir, entra por merge nesta branch |
 | Branch do Carlos (`arremesso-fila-diagnosticos`) | Carlos | sem PR, pode estar em andamento; commits novos entram por merge |
+
+## Merge de 28/10 (João Sampaio e Pedro), teste em 03/11
+
+Entraram os 6 commits de 28/10 da `feature/deteccao-arremesso-pedroejoao` (merge `4bfcc30`):
+`eval_shot_outcome.py --final-test`, o script novo `verify_shot_events.py` (movido para
+`backend/ai/scripts/`), a checagem da bola ligada no `predict_shot_outcomes.py` (com a correção do
+JSON) e os resultados no `docs/modelos/arremesso.md`, incluindo o teste da regra da rede no Paulista.
+O merge não apagou nenhum arquivo e não mexeu em `src/` nem nos testes.
+
+**Conflitos no `docs/modelos/arremesso.md`:**
+- O texto do conjunto de teste entrou junto com o do `split --add` (os dois lados ficam).
+- O padrão do pipeline continua o **v6 do Carlos**. O texto do João dizia "o v3 continua o padrão"
+  porque comparava só com os modelos dele. O v4 e o v5 dele agora aparecem como "v4 do João" e "v5
+  do João", com um aviso: os scripts dele gravam e leem `shot_gbm_v4.joblib` e `shot_gbm_v5.joblib`,
+  os mesmos nomes dos modelos do Carlos, e um pode sobrescrever o outro. O código não foi alterado.
+
+**Testes depois do merge:** `backend/ai` 149 passando (1 pulado), `experiments` 51, `libs/homography`
+19, `backend/api` 12. O frontend não mudou neste merge. Os três scripts mexidos abrem na estrutura
+nova.
+
+**Com o dataset v4 do Drive** (o de 15 jogos não está lá), nos 4 jogos de validação:
+
+| O que | Antes do merge (27/10) | Depois do merge (03/11) |
+|---|---|---|
+| Acerto/erro (`eval_shot_outcome.py`), GBM | 0,87 | 0,87 (igual) |
+| v6 retreinado, validação F1 | 0,72 | 0,72 (igual) |
+| `predict_shot_outcomes.py`: grava o JSON | quebrava | **grava** |
+| De ponta a ponta: detectados / casam com arremesso real (46 reais) | 56 / 38 | 50 / 36 com a checagem da bola; 56 / 38 com `--no-ball-check` |
+| De ponta a ponta: FG% previsto x real | 27% x 30% | **30% x 30%** com a checagem; 27% x 30% sem |
+| Acerto/erro certo nos casados | 90% | 89% com a checagem; 90% sem |
+| `--final-test` | — | para com "splits.json sem jogos de teste" (esperado na v4) |
+
+**Checagem da bola no v6** (`verify_shot_events.py v6`, corte de 2,4 larguras do aro tirado só do
+treino): F1 0,717 → **0,727**. Os falsos positivos caem de 18 para 13, e 2 arremessos reais se
+perdem (precisão 0,68 → 0,74, recall 0,76 → 0,72). O ganho é menor que no v3 do João
+(0,647 → 0,681), porque o v6 já erra menos. Os modelos v3 e v4 do João não estão no Drive, então os
+números dele para esses modelos não foram repetidos aqui.
+
+Para repetir: os mesmos passos de "Como repetir este teste" (abaixo), mais
+`uv run python scripts/verify_shot_events.py v6` com o v6 salvo também como
+`models/shooting/shot_gbm_v6.joblib`. O padrão do script (`v3 v4`) espera os modelos do João.
 
 ## Teste com o dataset do Drive (27/10)
 
@@ -81,7 +125,7 @@ de origem):
 
 - **`predict_shot_outcomes.py` quebra no fim, ao gravar o JSON.** A tabela sai na tela, mas o
   arquivo não é gravado (`TypeError: int64 is not JSON serializable`). `right` (linha 170) é soma de
-  `numpy.bool_`; resolve com `int(...)`.
+  `numpy.bool_`; resolve com `int(...)`. **Corrigido pelo João em 28/10 e conferido em 03/11.**
 - **`extract_ball_windows.py` não confere se o vídeo é o do cache.** O `outcome-features` confere
   (pelo número de frames). Se `videos/` tiver outra versão do vídeo com o mesmo nome, o cache de bola
   sai errado sem aviso. Aconteceu aqui com o Jogo12: a versão local tem 17161 frames e a do cache
@@ -134,7 +178,7 @@ uv run python run_v6_v4data.py run cnn_pw1_blend50_v3games --seeds 1            
 uv run python run_v6_v4data.py save cnn_pw1_blend50_v3games models/shooting/shot_gbm.joblib
 
 # de ponta a ponta (lê os vídeos de videos/ pelo caminho do cache)
-uv run python scripts/predict_shot_outcomes.py               # ~14 min; quebra no fim (bug do int64)
+uv run python scripts/predict_shot_outcomes.py               # ~6 min; checagem da bola ligada (--no-ball-check desliga)
 ```
 
 **Scripts de apoio** (não estão no repo; crie em `backend/ai/`):
