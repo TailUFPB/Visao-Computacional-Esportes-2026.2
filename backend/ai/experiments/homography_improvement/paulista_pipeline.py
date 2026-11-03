@@ -33,17 +33,37 @@ def prepare():
     if not samples:raise RuntimeError('Empty clip')
     cv2.imwrite(str(OUT/'images/median.jpg'),np.median(samples,axis=0).astype(np.uint8))
 
+def resume_point(existing):
+    """Frame por onde continuar, recusando cache fora de ordem ou com frame repetido.
+
+    O cache é escrito em append e tudo depois dele lê por índice de linha, então dois
+    processos no mesmo arquivo duplicam frames em silêncio e desalinham pose, times,
+    features e as referências de identidade. Melhor falhar alto.
+    """
+    frames=[r['frame'] for r in existing]
+    if frames!=list(range(len(frames))):
+        raise SystemExit('cache de detecções inconsistente (frame repetido ou fora de ordem); apague e rode de novo')
+    return len(frames)
+
+
 def detect():
     import torch
     torch.set_num_threads(2)
     from src.detectors.players.rfdetr_detector import RFDETRDetector
     detector=RFDETRDetector(weights_path=str(weights.detector_path()),confidence=.2,optimize_inference=False)
+    # Só `player`, de propósito. Parece defeito — quem está com a bola ou arremessando também
+    # sai como player-in-possession/jump-shot/layup-dunk/shot-block — mas aceitar essas classes
+    # foi medido e piora: 102 -> 99 acertos em teste1+teste2. O RF-DETR não faz NMS entre
+    # classes, então a mesma pessoa vem com dois rótulos, e das 2750 caixas a mais só 209
+    # chegam ao rastreador (o resto cai em conf<0.25, fora de quadra ou no deduplicate do
+    # `features`); essas 209 são jogador no ar ou em aglomeração, onde o pé projetado erra.
+    # Ver docs/task4-chaves/filtro-de-classe.md.
     names=detector.class_names
     entries=names.items() if isinstance(names,dict) else enumerate(names)
     player_ids={int(k) for k,v in entries if str(v).lower()=='player'}
     dest=OUT/'cache/detections.jsonl'
     existing=[json.loads(l) for l in dest.read_text().splitlines()] if dest.exists() else []
-    start=len(existing)
+    start=resume_point(existing)
     with dest.open('a') as f:
         for i,im in frames():
             if i<start:continue

@@ -18,6 +18,9 @@ import weights  # noqa: E402
 from calibration_compare import carlos_camera_to_world, court_model, holdout_errors  # noqa: E402
 from recovery_tracking import RecoveryTracker, team  # noqa: E402
 
+sys.path.insert(0, str(HERE.parents[2]))
+from paulista_pipeline import resume_point  # noqa: E402
+
 ROOT = HERE.parents[2]
 
 
@@ -199,6 +202,28 @@ class CalibrationTests(unittest.TestCase):
         errors = holdout_errors(G, synthetic, court)
         self.assertLess(errors['m']['max'], 1e-3)
         self.assertLess(errors['px']['max'], .05)
+
+
+class DetectionCacheResumeTests(unittest.TestCase):
+    """O cache de detecções é escrito em append e lido por índice de linha.
+
+    Dois processos no mesmo arquivo duplicavam frames sem aviso, desalinhando pose, times,
+    features e as referências de identidade. Agora isso falha alto.
+    """
+
+    def test_resumes_after_the_last_frame(self):
+        self.assertEqual(resume_point([{'frame': i} for i in range(5)]), 5)
+
+    def test_empty_cache_starts_from_zero(self):
+        self.assertEqual(resume_point([]), 0)
+
+    def test_refuses_repeated_frames(self):
+        with self.assertRaises(SystemExit):
+            resume_point([{'frame': 0}, {'frame': 1}, {'frame': 1}, {'frame': 2}])
+
+    def test_refuses_frames_out_of_order(self):
+        with self.assertRaises(SystemExit):
+            resume_point([{'frame': 0}, {'frame': 2}, {'frame': 1}])
 
 
 if __name__ == '__main__':
