@@ -481,13 +481,13 @@ treino nem na escolha do limiar. Tolerância de 1 s, mesmo track.
 - O v6 é o `models/shooting/shot_gbm.joblib` (padrão do pipeline). Os
   arquivos `_v3` a `_v6` ficam ao lado para comparação (o v3 + refratário
   é o `shot_gbm_v3.joblib`).
-- **Atenção, nomes repetidos:** os dois itens abaixo são do João Sampaio
-  e foram numerados antes de ele ver os modelos do Carlos. O "v4 do João"
-  e o "v5 do João" **não** são os modelos do Carlos com o mesmo número, mas
-  os scripts dele gravam e leem os mesmos nomes de arquivo
-  (`shot_gbm_v4.joblib`, `shot_gbm_v5.joblib`), e um pode sobrescrever o
-  outro. Quando o texto do João diz que "o v3 continua o padrão", ele
-  compara só com os modelos dele; o padrão do pipeline é o v6.
+- **Nomes:** os dois itens abaixo são do João Sampaio e foram numerados
+  antes de ele ver os modelos do Carlos. O "v4 do João" e o "v5 do João"
+  **não** são os modelos do Carlos com o mesmo número. Para um arquivo não
+  sobrescrever o outro, eles ficam em `shot_gbm_joao_v4.joblib` e
+  `shot_gbm_joao_v5.joblib` (`verify_shot_events.py joao_v4 joao_v5`).
+  Quando o texto do João diz que "o v3 continua o padrão", ele compara só
+  com os modelos dele; o padrão do pipeline é o v6.
 - **v4 do João (out/2026, 10 jogos de treino: + LPB3_Jogo5a, 5b, 6a e 8).**
   Validação cruzada por janela: AUC 0,90 → 0,94, precisão média
   0,48 → 0,60. Na validação, por evento: F1 0,644 (P ≥ 0,60, R 0,69;
@@ -496,7 +496,7 @@ treino nem na escolha do limiar. Tolerância de 1 s, mesmo track.
   os 10 disparos sem rótulo serem anotados (exportados com
   `--export-unlabeled`). Algumas bandejas desses jogos foram rotuladas
   como `no_shot` e serão revisadas. Por isso o v4 do João fica em
-  `shot_gbm_v4.joblib` e não substitui o padrão.
+  `shot_gbm_joao_v4.joblib` e não substitui o padrão.
 - **v5 do João (out/2026, depois da revisão das bandejas: ~30 `no_shot` viraram
   `shot`).** Pior que o v3. O limiar escolhido por evento no treino subiu
   para 0,95 (F1 fora da amostra 0,43, recall 0,33), e na validação ficou

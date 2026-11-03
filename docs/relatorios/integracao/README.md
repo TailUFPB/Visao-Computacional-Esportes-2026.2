@@ -35,7 +35,7 @@ Detalhes da integração (conflitos, correções e testes):
 |---|---|---|
 | Dataset de arremessos | João Sampaio | **resolvido (26/10):** está no Drive em `datasets/shooting/` ([link na #20](https://github.com/TailUFPB/Visao-Computacional-Esportes-2026.2/issues/20)). A versão mais nova lá é a **v4**; os números da documentação são da v7 |
 | Bug no `predict_shot_outcomes.py`: quebra ao gravar o JSON (`int64`) | João Sampaio, Pedro | **resolvido (28/10)** pelo João; conferido aqui em 03/11 |
-| Nomes repetidos dos modelos de arremesso: o v4 e o v5 do João não são o v4 e o v5 do Carlos, mas usam os mesmos arquivos `shot_gbm_v4/v5.joblib` | João Sampaio, Carlos | encontrado em 03/11; no doc estão como "v4 do João" e "v5 do João"; falta combinar os nomes no código |
+| Nomes repetidos dos modelos de arremesso: o v4 e o v5 do João não são o v4 e o v5 do Carlos, mas usavam os mesmos arquivos `shot_gbm_v4/v5.joblib` | João Sampaio, Carlos | **resolvido (03/11):** os do João passam a ser `shot_gbm_joao_v4/v5.joblib`; quem tem os arquivos antigos na máquina precisa renomear |
 | Dataset de 15 jogos com o conjunto de teste (LPB3_Jogo6b, LPB3_Jogo7, Paulista), usado nos números de 28/10 | João Sampaio, Pedro | não está no Drive (lá só há a v4, de 11 jogos); sem ele, o `--final-test` não roda |
 | `shooting_temporal.py` exige os jogos 5, 7, 8 e 9, que não estão no Drive | Carlos | encontrado em 27/10 |
 | Subir no Drive a v7 do dataset (com os jogos 5, 7, 8 e 9 e o aro do LPB3_Jogo1) | João, Pedro, Carlos | em aberto |
@@ -57,8 +57,10 @@ O merge não apagou nenhum arquivo e não mexeu em `src/` nem nos testes.
 - O texto do conjunto de teste entrou junto com o do `split --add` (os dois lados ficam).
 - O padrão do pipeline continua o **v6 do Carlos**. O texto do João dizia "o v3 continua o padrão"
   porque comparava só com os modelos dele. O v4 e o v5 dele agora aparecem como "v4 do João" e "v5
-  do João", com um aviso: os scripts dele gravam e leem `shot_gbm_v4.joblib` e `shot_gbm_v5.joblib`,
-  os mesmos nomes dos modelos do Carlos, e um pode sobrescrever o outro. O código não foi alterado.
+  do João". Os arquivos deles usavam `shot_gbm_v4.joblib` e `shot_gbm_v5.joblib`, os mesmos nomes
+  dos modelos do Carlos, e um sobrescrevia o outro. Em 03/11 os do João passaram a ser
+  `shot_gbm_joao_v4.joblib` e `shot_gbm_joao_v5.joblib`. No código, só o `verify_shot_events.py`
+  lê esses nomes; o padrão dele passou de `v3 v4` para `v3 v6`, com um comentário explicando.
 
 **Testes depois do merge:** `backend/ai` 149 passando (1 pulado), `experiments` 51, `libs/homography`
 19, `backend/api` 12. O frontend não mudou neste merge. Os três scripts mexidos abrem na estrutura
@@ -84,7 +86,7 @@ números dele para esses modelos não foram repetidos aqui.
 
 Para repetir: os mesmos passos de "Como repetir este teste" (abaixo), mais
 `uv run python scripts/verify_shot_events.py v6` com o v6 salvo também como
-`models/shooting/shot_gbm_v6.joblib`. O padrão do script (`v3 v4`) espera os modelos do João.
+`models/shooting/shot_gbm_v6.joblib` (o padrão do script compara o v3 com o v6).
 
 ## Teste com o dataset do Drive (27/10)
 
