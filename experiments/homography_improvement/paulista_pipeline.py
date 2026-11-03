@@ -51,6 +51,13 @@ def detect():
     torch.set_num_threads(2)
     from src.detectors.players.rfdetr_detector import RFDETRDetector
     detector=RFDETRDetector(weights_path=str(weights.detector_path()),confidence=.2,optimize_inference=False)
+    # Só `player`, de propósito. Parece defeito — quem está com a bola ou arremessando também
+    # sai como player-in-possession/jump-shot/layup-dunk/shot-block — mas aceitar essas classes
+    # foi medido e piora: 102 -> 99 acertos em teste1+teste2. O RF-DETR não faz NMS entre
+    # classes, então a mesma pessoa vem com dois rótulos, e das 2750 caixas a mais só 209
+    # chegam ao rastreador (o resto cai em conf<0.25, fora de quadra ou no deduplicate do
+    # `features`); essas 209 são jogador no ar ou em aglomeração, onde o pé projetado erra.
+    # Ver docs/task4-chaves/filtro-de-classe.md.
     names=detector.class_names
     entries=names.items() if isinstance(names,dict) else enumerate(names)
     player_ids={int(k) for k,v in entries if str(v).lower()=='player'}
