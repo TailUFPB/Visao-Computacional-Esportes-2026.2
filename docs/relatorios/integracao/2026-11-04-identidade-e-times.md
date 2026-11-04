@@ -12,28 +12,29 @@ anotadas às cegas pelo Chaves. O rastreador roda com a configuração do `main_
 buffer de 3 s, 3 frames para confirmar um ID) sobre o cache de detecções de cada trecho, e a medida é
 o mesmo `assess()` da Task 4. Script: `task4/production_tracker_eval.py`.
 
-**O cache foi refeito aqui.** O do Chaves não está no Drive. Os trechos foram cortados com o mesmo
-comando do `make_segments.sh` e as detecções saíram na GPU, não na CPU, como no original. As
-referências apontam para o índice da detecção no cache, então um cache diferente mudaria a medida sem
-erro nenhum. **Conferência:** a cor do recorte de cada referência pela regra de cor do jogo
-concorda com o time da pessoa anotada em 230 de 281 (82%, perto do acerto da regra: 92% na E2 e 72%
-na Final). Com o índice deslocado em 1, a concordância cai para 115 de 250 (46%). O cache casa com
-as referências.
+**O cache foi refeito aqui, e não casa com as referências.** O do Chaves não está no Drive. Os
+trechos foram cortados com o mesmo comando do `make_segments.sh` e as detecções saíram de novo. As
+referências apontam para o índice da detecção no cache, então um cache diferente muda a medida sem
+erro nenhum.
 
-| Grupo | Refs | BoT-SORT do pipeline: certos / trocas | Tracking v2, rodada 4: certos / trocas |
-|---|---|---|---|
-| Desenvolvimento | 113 | 67 (59%) / 48 | 99 / 11 |
-| Teste 1 | 58 | 35 / 23 | 45 / 7 |
-| Teste 2 | 69 | 46 / 24 | 57 / 5 |
-| Teste 3 | 55 | 34 / 23 | 42 / 5 |
-| **Testes cegos** | **182** | **115 (63%) / 70** | **144 (79%) / 17** |
+- A primeira conferência foi pela cor: a regra de cor do jogo concorda com o time da pessoa anotada
+  em 230 de 281 referências (82%); com o índice deslocado em 1, cai para 46%. Isso pareceu suficiente,
+  mas a cor não pega troca entre duas pessoas do mesmo time.
+- A conferência visual desmente: na folha com os recortes de cada pessoa anotada no trecho E2 30 s,
+  uns 4 dos 22 recortes são de outra pessoa (camisa preta em "W5", camisa 5 em "W19", camisa branca
+  em "B06").
+- Refazer a detecção na CPU, como no original, não resolve: no trecho E2 30 s, os recortes das
+  referências saem iguais aos da GPU, embora os dois caches difiram em 158 de 900 frames.
+- O `evaluate` do próprio `run_game.py` dá o mesmo número que o `assess()` deste script no trecho
+  E2 30 s (15 certos, 7 trocas). A medida está certa; o que está errado é o cache.
 
-O tracking original do Thiago, na mesma conta, deu 106 (58%) e 31 trocas.
+**Números suspensos.** Neste cache, o BoT-SORT do pipeline deu 115 de 182 (63%) nos testes cegos. O
+tracking v2 congelado da rodada 2, rodado aqui com o mesmo protocolo do Chaves, deu 73 de 113 no
+desenvolvimento e 109 de 182 nos testes; nos dados do Chaves foram 99 e 142. Como o v2 não se
+reproduz, nenhum dos dois números serve para decidir o item 2.4 (`--tracker v2`). A decisão fica
+para quando houver os `outputs/task4/<trecho>/cache/detections.jsonl` originais do Chaves.
 
-**Conclusão.** O v2 acerta 16 pontos a mais e troca 4 vezes menos que o pipeline atual. O item 2.4
-(`--tracker v2`) se justifica.
-
-**Limites.**
+**Limites (valem também para a medida refeita).**
 - O cache só tem a classe `player`. No pipeline, árbitros e as outras classes de jogador também
   vão ao rastreador. A medida aproxima o pipeline, não o reproduz.
 - Os trechos têm 15 fps; o pipeline roda a 30 fps. O buffer foi mantido em 3 s.
