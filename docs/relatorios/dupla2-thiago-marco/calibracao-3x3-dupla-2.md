@@ -60,7 +60,7 @@ Foi utilizada a ferramenta interativa de marcação `scripts/prepare_homography_
 - **Inliers RANSAC:** 5 / 8 pontos (limiar 10px).
 - **Erro Médio de Reprojeção (8 pontos):** ~10.2 px (pontos da quadra principal com erro < 5 px).
 - **Diagnóstico Visual:**
-  - O alinhamento das linhas da quadra projetadas (`val_court_overlay_outdoor.png`) sobre o frame original foi altamente satisfatório: as bordas laterais, o garrafão cinza, o semicírculo de lance livre e o arco de 2 pontos coincidiram com grande precisão.
+  - O alinhamento das linhas da quadra projetadas (`imagens/val_court_overlay_outdoor.png`) sobre o frame original foi altamente satisfatório: as bordas laterais, o garrafão cinza, o semicírculo de lance livre e o arco de 2 pontos coincidiram com grande precisão.
   - O enquadramento frontal e a perspectiva aberta permitiram cobrir toda a área de jogo útil sem oclusões severas de borda.
   - **Conclusão Outdoor:** Homografia excelente e perfeitamente apta para suportar detecção de arremessos (dentro/fora do arco), mapas de calor de jogadores e cálculo de velocidade/distância.
 
@@ -90,8 +90,8 @@ Foi utilizada a ferramenta interativa de marcação `scripts/prepare_homography_
 2. **Exportação Padronizada (`assets/dst_homo_3x3_*.json`):**
    - Criação dos arquivos com o schema padrão do pipeline, permitindo consumo direto pelas classes `HomographyStep` e `VideoProcessor`.
 3. **Geração de Imagens de Validação:**
-   - `assets/val_warp_outdoor.png` e `assets/val_warp_lpb.png`: Deformação direta sobre o template.
-   - `assets/val_court_overlay_outdoor.png` e `assets/val_court_overlay_lpb.png`: Retroprojeção das linhas da quadra no frame de vídeo.
+   - `imagens/val_warp_outdoor.png` e `imagens/val_warp_lpb.png`: Deformação direta sobre o template.
+   - `imagens/val_court_overlay_outdoor.png` e `imagens/val_court_overlay_lpb.png`: Retroprojeção das linhas da quadra no frame de vídeo.
 
 ---
 
