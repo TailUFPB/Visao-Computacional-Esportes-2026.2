@@ -743,11 +743,39 @@ nenhum ajuste:
 - **Incerteza:** com 6 cestas, 0,93 não é melhor que o 0,77 [0,72–0,82]
   da validação cruzada de 15 jogos (que deixa o Paulista de fora); mostra
   só que a regra não piora em outro torneio.
-- **Falta:** o GBM bola + rede + fluxo no Paulista. O `--final-test` faz
-  isso, mas precisa dos caches de bola dos 15 jogos de treino e validação
-  (não estão em todas as máquinas) e mede todos os jogos de `split.test`
-  juntos: só o FG% sai por jogo; acurácia e confusão somam Paulista e
-  LPB3.
+
+**GBM bola + rede + fluxo no Paulista (nov/2026, medido uma vez).** Os
+dados do Paulista entraram com `juntar_paulista.py --so-paulista-no-teste`
+(só o Paulista em `test` nesta rodada, para não somar com o LPB3), e o
+modelo foi treinado nos 259 arremessos de treino + validação:
+
+```bash
+uv run python scripts/eval_shot_outcome.py --final-test --out outputs/shooting/eval_outcome_test_paulista.json
+```
+
+| Método | Acurácia [IC 95%] | F1 make | Confusão [[VN FP] [FN VP]] |
+|---|---|---|---|
+| Sempre erro | 0,79 | 0 | [[22, 0], [6, 0]] |
+| Regra ball-in-basket | 0,75 | 0,63 | [[15, 7], [0, 6]] |
+| Regra da trajetória | 0,79 | 0,57 | [[18, 4], [2, 4]] |
+| Regra da rede (limiar 7,65 do treino) | 0,93 [0,77–0,98] | 0,86 | [[20, 2], [0, 6]] |
+| GBM bola | 0,86 | 0,67 | [[20, 2], [2, 4]] |
+| **GBM bola + rede + fluxo** | **0,96 [0,82–0,99]** | **0,91** | [[22, 0], [1, 5]] |
+
+- O GBM corrige os 2 erros que a regra da rede via como cesta (bola no
+  aro mexendo a rede), mas perde 1 das 6 cestas. AUC 1,00: a ordem dos
+  scores separa tudo, e a cesta perdida ficou só abaixo do corte de 0,5.
+- FG% por jogo: PAU3x3_Etapa2 25% real contra 20% previsto (20
+  arremessos); PAU3x3_Final 12% contra 12% (8).
+- O IC é de Wilson por arremesso. Com 6 cestas, 0,96 e 0,93 não se
+  distinguem. O que o teste mostra é que o modelo treinado só na LPB
+  (360p) **transfere para outro torneio, outra câmera e 720p** sem perder
+  qualidade: fica no nível da validação cruzada (0,85 [0,81–0,91]) e do
+  teste na LPB3 (0,91 [0,76–0,97]).
+- Atenção à referência: aqui só 21% dos arremessos são cesta, então
+  "sempre erro" já dá 0,79. O F1 de cesta (0,91) é a medida mais justa.
+- O resultado do LPB3 está em `outputs/shooting/eval_outcome_test_lpb3.json`.
+  Depois da rodada, o `splits.json` voltou a ter os quatro jogos em `test`.
 
 ## Versionamento do dataset (fora do git)
 
