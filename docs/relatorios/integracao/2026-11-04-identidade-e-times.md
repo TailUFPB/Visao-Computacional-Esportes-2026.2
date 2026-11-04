@@ -12,10 +12,29 @@ anotadas às cegas pelo Chaves. O rastreador roda com a configuração do `main_
 buffer de 3 s, 3 frames para confirmar um ID) sobre o cache de detecções de cada trecho, e a medida é
 o mesmo `assess()` da Task 4. Script: `task4/production_tracker_eval.py`.
 
-**O cache foi refeito aqui, e não casa com as referências.** O do Chaves não está no Drive. Os
-trechos foram cortados com o mesmo comando do `make_segments.sh` e as detecções saíram de novo. As
-referências apontam para o índice da detecção no cache, então um cache diferente muda a medida sem
-erro nenhum.
+**Cache.** As referências apontam para o índice da detecção no cache, então um cache diferente muda a
+medida sem erro nenhum. A medida vale no cache original do Chaves (pacote
+`task4-paulista-2026-11-03.tar.gz` no Drive de vídeos, 126 arquivos conferidos pelo manifesto): nele, o
+`r4_eval.py testes --params task4/r4_frozen.json` reproduz exatamente os números do Chaves (144 certos,
+17 trocas, 0 piscadas).
+
+| Grupo | Refs | BoT-SORT do pipeline: certos / trocas | Tracking v2, rodada 4: certos / trocas |
+|---|---|---|---|
+| Desenvolvimento | 113 | 78 (69%) / 31 | 99 / 11 |
+| Teste 1 | 58 | 39 / 18 | 45 / 7 |
+| Teste 2 | 69 | 53 / 14 | 57 / 5 |
+| Teste 3 | 55 | 42 / 11 | 42 / 5 |
+| **Testes cegos** | **182** | **134 (74%) / 43** | **144 (79%) / 17** |
+
+O tracking original do Thiago, na mesma conta, deu 106 (58%) e 31 trocas.
+
+**Conclusão.** O v2 acerta 10 referências a mais e troca 2,5 vezes menos. A diferença em acertos é
+pequena (empata no teste 3); a que importa para as estatísticas por jogadora é a de trocas, porque
+cada troca mistura distância e arremessos de duas pessoas. O item 2.4 (`--tracker v2`) se justifica
+pelas trocas.
+
+**Antes do cache original, a medida saiu errada.** O cache foi refeito aqui com o mesmo comando do
+`make_segments.sh` e não casa com as referências:
 
 - A primeira conferência foi pela cor: a regra de cor do jogo concorda com o time da pessoa anotada
   em 230 de 281 referências (82%); com o índice deslocado em 1, cai para 46%. Isso pareceu suficiente,
@@ -28,23 +47,23 @@ erro nenhum.
 - O `evaluate` do próprio `run_game.py` dá o mesmo número que o `assess()` deste script no trecho
   E2 30 s (15 certos, 7 trocas). A medida está certa; o que está errado é o cache.
 
-**Números suspensos.** Neste cache, o BoT-SORT do pipeline deu 115 de 182 (63%) nos testes cegos. O
-tracking v2 congelado da rodada 2, rodado aqui com o mesmo protocolo do Chaves, deu 73 de 113 no
-desenvolvimento e 109 de 182 nos testes; nos dados do Chaves foram 99 e 142. Como o v2 não se
-reproduz, nenhum dos dois números serve para decidir o item 2.4 (`--tracker v2`). A decisão fica
-para quando houver os `outputs/task4/<trecho>/cache/detections.jsonl` originais do Chaves.
+- No cache refeito, o BoT-SORT deu 115 de 182 (63%) e o v2 da rodada 2 deu 109 de 182, os dois
+  abaixo do que dão no cache original. Medida de identidade só vale no cache exato em que a
+  referência foi anotada.
 
-**Limites (valem também para a medida refeita).**
+**Limites.**
 - O cache só tem a classe `player`. No pipeline, árbitros e as outras classes de jogador também
   vão ao rastreador. A medida aproxima o pipeline, não o reproduz.
 - Os trechos têm 15 fps; o pipeline roda a 30 fps. O buffer foi mantido em 3 s.
 - Anotação única, de uma pessoa (como na Task 4).
 
-**Reproduzir** (em `backend/ai`, com os trechos em `videos/paulista/trechos/`):
+**Reproduzir** (em `backend/ai`, com o pacote do Chaves extraído em `<pacote>`):
 
 ```bash
-.venv/bin/python experiments/homography_improvement/run_game.py --video videos/paulista/trechos/<trecho>.mp4 detect
-.venv/bin/python experiments/homography_improvement/task4/production_tracker_eval.py testes --per-clip
+.venv/bin/python experiments/homography_improvement/task4/r4_eval.py testes \
+    --params experiments/homography_improvement/task4/r4_frozen.json --root <pacote>/outputs/task4
+.venv/bin/python experiments/homography_improvement/task4/production_tracker_eval.py testes --per-clip \
+    --root <pacote>/outputs/task4 --videos <pacote>/videos/paulista/trechos
 ```
 
 ## 2.5 — Time híbrido: não entra

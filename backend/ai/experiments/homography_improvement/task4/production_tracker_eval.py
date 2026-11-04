@@ -88,10 +88,11 @@ def main():
     p.add_argument('--confidence', type=float, default=0.5, help='o --confidence do main_3x3.py')
     p.add_argument('--videos', default='videos/paulista/trechos', help='trechos de 60 s a 15 fps (make_segments.sh)')
     p.add_argument('--per-clip', action='store_true')
+    p.add_argument('--root', default=str(ROOT / 'outputs/task4'), help='raiz dos caches (padrão outputs/task4)')
     args = p.parse_args()
     total = dict.fromkeys(FIELDS.values(), 0)
     for stem in GROUPS[args.group]:
-        rows = [json.loads(l) for l in (ROOT / 'outputs/task4' / stem / 'cache/detections.jsonl').read_text().splitlines()]
+        rows = [json.loads(l) for l in (Path(args.root) / stem / 'cache/detections.jsonl').read_text().splitlines()]
         frames = video_frames(ROOT / args.videos / f'{stem}.mp4', len(rows))
         refs = json.loads((HERE / 'references' / f'{stem}.json').read_text())
         m = assess(track(rows, frames, production_tracker(), args.confidence), refs)
