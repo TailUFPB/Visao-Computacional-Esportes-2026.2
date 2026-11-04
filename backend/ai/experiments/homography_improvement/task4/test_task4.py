@@ -226,5 +226,30 @@ class DetectionCacheResumeTests(unittest.TestCase):
             resume_point([{'frame': 0}, {'frame': 2}, {'frame': 1}])
 
 
+class ProductionTrackerTests(unittest.TestCase):
+    def test_ids_follow_cache_detection_index(self):
+        """Detecção de conf baixa no meio da lista: o ID tem de voltar ao índice certo do cache."""
+        from production_tracker_eval import production_tracker, track
+        rows = []
+        for f in range(20):
+            a = [100 + 2 * f, 200, 160 + 2 * f, 340, .9, 0]
+            low = [600, 50, 620, 90, .3, 0]   # abaixo de 0,5: fora do rastreador
+            b = [900 - 2 * f, 200, 960 - 2 * f, 340, .9, 0]
+            late = [[400, 400, 460, 540, .9, 0]] if f >= 10 else []   # entra no meio: 3 frames até ter ID
+            rows.append({'frame': f, 'detections': ([a, low, b] if f % 2 else [b, low, a]) + late})
+        frames = [np.zeros((720, 1280, 3), np.uint8)] * len(rows)
+        out = track(rows, frames, production_tracker())
+        self.assertEqual([p['id'] for p in out[10]['players'] if p['detection_index'] == 3], [None])
+        ids = {}
+        for row, r in zip(rows, out):
+            self.assertNotIn(1, [p['detection_index'] for p in r['players']])
+            for p in r['players']:
+                if p['id'] is not None and p['detection_index'] != 3:
+                    x = row['detections'][p['detection_index']][0]
+                    ids.setdefault('a' if x < 640 else 'b', set()).add(p['id'])
+        self.assertEqual([len(ids['a']), len(ids['b'])], [1, 1])
+        self.assertNotEqual(ids['a'], ids['b'])
+
+
 if __name__ == '__main__':
     unittest.main()
