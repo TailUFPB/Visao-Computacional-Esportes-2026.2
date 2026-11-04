@@ -104,6 +104,12 @@ def main() -> int:
         cap = cv2.VideoCapture(str(video))
         n_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         cap.release()
+        # Outra versão do vídeo com o mesmo nome (outros cortes) desalinha a bola dos arremessos sem erro nenhum
+        n_cache = int(tracks.frame_ids.max()) + 1
+        if n_frames != n_cache:
+            console.print(f"[red]✘[/] {game_id}: {video} tem {n_frames} frames e o cache {n_cache}; "
+                          "não é o vídeo do cache, pulado")
+            continue
         # a janela do último arremesso pode passar do fim do vídeo
         todo = sorted(f for f in frames_to_cover(clips, game_id, tracks.fps) - set(cache.covered_frames.tolist())
                       if f < n_frames)
