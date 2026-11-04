@@ -136,6 +136,7 @@ Cada etapa é uma classe `PipelineStep` (`src/core/pipeline_step.py`) com `proce
 | `--detector-resolution 704` | jogadores pequenos na imagem (múltiplo de 32) |
 | `--dump-every N` | salva frames e previsões para avaliar contra anotação do CVAT |
 | `--teams fashionclip` | usa o modelo treinado em vez das cores do jogo |
+| `--shot-model none` | arremesso pela regra de pose; o padrão é o v6 em `models/shooting/shot_gbm.joblib` (sem o arquivo, cai na regra) |
 
 `uv run python main_3x3.py --help` lista todas.
 

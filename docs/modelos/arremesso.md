@@ -412,6 +412,10 @@ uv run python scripts/run_shooting_detection_on_video.py --input videos/x.mp4 --
 Em código: `create_shooting_state_manager()` devolve o `ShootingStateManager`
 pronto para o `ShootingDetectionStep`.
 
+O `main_3x3.py` usa o mesmo modelo (`--shot-model`, padrão o v6). A
+confirmação pela bola (`verify_shot_events.py`) ainda não roda no pipeline:
+ela precisa da posição do aro, que a calibração ainda não marca.
+
 ## Resultados (dataset v2, out/2026)
 
 Treino: LPB1_Jogo1, 2, 3, 13, 15 e LPB3_Jogo1 (90 arremessos).
