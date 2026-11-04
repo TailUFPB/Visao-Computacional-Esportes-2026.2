@@ -6,7 +6,7 @@ os resultados vão para o mesmo outputs/shooting/experiments.jsonl, então as
 tabelas comparam os dois modelos lado a lado.
 
 Pré-requisito: caches de features e de sequências dos jogos
-(shooting_experiments.py cache ... e load_game_sequences).
+(shooting_experiments.py cache ..., que monta os dois).
 
 Uso:
     uv run python scripts/shooting_temporal.py run cnn cnn_v3games --seeds 3
@@ -34,7 +34,7 @@ import numpy as np
 from sklearn.model_selection import GroupKFold
 
 from shooting_experiments import (
-    ALL_TRAIN, NO_ES, SWEEP, V3_GAMES, VAL_GAMES, choose_threshold, event_metrics, print_row, read_results,
+    ALL_TRAIN, NO_ES, SWEEP, V3_GAMES, VAL_GAMES, choose_threshold, event_metrics, games_for, print_row, read_results,
     summarize,
 )
 from src.actions.shot_dataset import ShotDatasetLayout, load_clips
@@ -276,7 +276,7 @@ def main() -> int:
         return 1
 
     clips = load_clips(layout.clips_csv)
-    games = ALL_TRAIN + VAL_GAMES
+    games = games_for(EXPERIMENTS[n] for n in names)
     feats = {g: load_game_features(layout, g, args.window, args.min_crop_height, build=False) for g in games}
     seqs = LazySequences(layout, args.window, args.min_crop_height, load_ball(layout, feats))
     if args.command == "save":

@@ -14,7 +14,7 @@ Média e desvio entre seeds vão para outputs/shooting/experiments.jsonl (uma
 linha por experimento, gravada ao terminar).
 
 Uso:
-    uv run python scripts/shooting_experiments.py cache LPB1_Jogo1        # um jogo por processo
+    uv run python scripts/shooting_experiments.py cache LPB1_Jogo1        # features + sequências (v6), um jogo por processo
     uv run python scripts/shooting_experiments.py list
     uv run python scripts/shooting_experiments.py run base no_es
 """
@@ -41,6 +41,7 @@ from sklearn.model_selection import GroupKFold
 
 from src.actions.shot_dataset import EventMetrics, ShotDatasetLayout, detect_events, load_clips, match_events
 from src.actions.shot_dataset.feature_cache import GameFeatures, load_game_features, window_dataset_from_cache
+from src.actions.shot_dataset.sequence_cache import load_game_sequences
 from src.actions.shot_dataset.training import EVENT_SWEEP, EXIT_TO_ENTER_RATIO, make_gbm
 
 # A faixa do treino para em 0,95; com class_weight=balanced o ótimo pode ficar acima.
@@ -106,6 +107,14 @@ EXPERIMENTS: Dict[str, Dict[str, Any]] = {
     "v3_plus_5_7": cfg(train=V3_GAMES + ["LPB1_Jogo5", "LPB1_Jogo7"], gbm=NO_ES),
     "v3_plus_8_9": cfg(train=V3_GAMES + ["LPB1_Jogo8", "LPB1_Jogo9"], gbm=NO_ES),
 }
+
+
+def games_for(configs) -> List[str]:
+    """Jogos de treino dos experimentos pedidos mais os de validação: só eles precisam de cache.
+
+    Carregar todos os jogos conhecidos obrigava a ter o cache de jogos que o experimento nem usa.
+    """
+    return list(dict.fromkeys([g for c in configs for g in c["train"]] + VAL_GAMES))
 
 
 def parse_args() -> argparse.Namespace:
@@ -254,6 +263,8 @@ def main() -> int:
         for game in args.games:
             t0 = time.time()
             gf = load_game_features(layout, game, args.window, args.min_crop_height)
+            # O modelo temporal (v6, shooting_temporal.py) também lê o cache de sequências.
+            load_game_sequences(layout, game, args.window, args.min_crop_height)
             print(f"[*] {game}: {len(gf.rows)} janelas completas, {int(gf.passes.sum())} passam no filtro "
                   f"[{time.time() - t0:.0f} s]", flush=True)
         return 0
@@ -273,7 +284,7 @@ def main() -> int:
         return 1
     clips = load_clips(layout.clips_csv)
     cache = {g: load_game_features(layout, g, args.window, args.min_crop_height, build=False)
-             for g in ALL_TRAIN + VAL_GAMES}
+             for g in games_for(EXPERIMENTS[n] for n in args.names)}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     for name in args.names:
         if name in done and not args.force:
