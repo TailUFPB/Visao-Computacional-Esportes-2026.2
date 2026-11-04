@@ -56,11 +56,12 @@ def build_results(
     game: dict,
     fps: Optional[float] = None,
     params: Optional[dict] = None,
+    shot_results: Optional[List[Optional[str]]] = None,
 ) -> dict:
     """Monta o dicionário results.json a partir do que o PlayerHeatmapTracker acumulou.
 
     `stats` é o DataFrame de get_stats_dataframe(); `shots` são (frame, track_id, x, y) em pixels táticos;
-    `game` precisa ter pelo menos "slug" e "title".
+    `game` precisa ter pelo menos "slug" e "title"; `shot_results` ("make"/"miss"/None) vem na ordem de `shots`.
     """
     width, length = float(court_width_m), float(court_length_m)
     players, all_points = [], []
@@ -117,8 +118,8 @@ def build_results(
         "players": players,
         "shots": [
             {"frame": int(frame), "track_id": int(track_id), "x_m": round(x / px_per_m, 2),
-             "y_m": round(y / px_per_m, 2), "result": None}
-            for frame, track_id, x, y in shots
+             "y_m": round(y / px_per_m, 2), "result": result}
+            for (frame, track_id, x, y), result in zip(shots, shot_results or [None] * len(shots))
         ],
         "heatmap": heatmap_grid(everyone, width, length),
         "run": {

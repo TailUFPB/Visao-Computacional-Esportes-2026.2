@@ -412,9 +412,25 @@ uv run python scripts/run_shooting_detection_on_video.py --input videos/x.mp4 --
 Em código: `create_shooting_state_manager()` devolve o `ShootingStateManager`
 pronto para o `ShootingDetectionStep`.
 
-O `main_3x3.py` usa o mesmo modelo (`--shot-model`, padrão o v6). A
-confirmação pela bola (`verify_shot_events.py`) ainda não roda no pipeline:
-ela precisa da posição do aro, que a calibração ainda não marca.
+O `main_3x3.py` usa o mesmo modelo (`--shot-model`, padrão o v6). No fim do
+vídeo, `src/actions/shot_outcome.py` faz com cada arremesso o que o
+`predict_shot_outcomes.py` faz no dataset: acha a bola com limiar 0,05 na
+janela do arremesso, descarta o evento se a bola não chega perto do aro e
+passa bola + rede pelo GBM de acerto/erro, que preenche `shots[].result`.
+Os quadros são reduzidos a 360p, a resolução em que as features foram
+medidas. Precisa de três coisas; sem qualquer uma, `result` fica `null`:
+
+1. o aro marcado na calibração (`calibrate_3x3_court.py`, tecla `a`: borda
+   esquerda e borda direita);
+2. `models/shooting/outcome_gbm.joblib`;
+3. `models/shooting/outcome_params.json`, com a diferença release - evento e
+   o corte da bola medidos no treino para o detector em uso. Gere com
+   `predict_shot_outcomes.py --save-params models/shooting/outcome_params.json`
+   e refaça sempre que trocar o modelo de arremesso.
+
+O vídeo anotado é gravado antes dessa etapa, então o minimapa dele ainda
+mostra os eventos que a checagem da bola tira; o shotmap e o `results.json`,
+não.
 
 ## Resultados (dataset v2, out/2026)
 

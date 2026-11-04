@@ -158,6 +158,7 @@ def main():
     with step("Carregando bibliotecas (PyTorch, RF-DETR, YOLO)"):
         import torch
         from src.actions import LearnedShootingClassifier, ShootingDetectionStep, create_shooting_state_manager
+        from src.actions.shot_outcome import create_shot_outcome_predictor
         from src.core import CourtFilterStep, DrawStep, PredictionDumpStep, VideoProcessor
         from src.detectors.players.classes import PLAYER_CLASS_IDS, REFEREE, TEAM_PLAYER_CLASS_IDS
         from src.detectors.players.detection_step import DetectionStep
@@ -216,6 +217,11 @@ def main():
         info("Arremesso", f"modelo aprendido [dim]({Path(args.shot_model).name})[/]")
     else:
         info("Arremesso", "regra de pose [dim](sem modelo: precisão bem menor)[/]", "yellow")
+    shot_outcome, why = create_shot_outcome_predictor(args.calibration, detector_weights=args.detector)
+    if shot_outcome is not None:
+        info("Acerto/erro", f"bola + rede [dim]({Path(why).name})[/]")
+    else:
+        info("Acerto/erro", f"desligado: {why}", "yellow")
 
     court_filter = CourtFilterStep(
         play_area_px=court.play_area_px(margin_m=args.court_margin, depth_m=args.play_depth),
@@ -261,6 +267,7 @@ def main():
         min_track_seconds=1.0,
         pixels_per_meter=court.px_per_m,
         court_image=court_image,
+        shot_outcomes=(lambda shots, fps: shot_outcome.apply(args.video, shots, fps)) if shot_outcome else None,
         results_meta={
             "title": Path(args.video).stem,
             "court_template": "half" if "half" in Path(args.court).stem else "fiba",

@@ -55,3 +55,13 @@ def test_build_results_converts_to_meters_and_teams():
     assert players[4]["team_key"] == "0" and players[7]["team_key"] is None
     assert results["shots"] == [{"frame": 30, "track_id": 4, "x_m": 7.5, "y_m": 6.0, "result": None}]
     assert np.array(results["heatmap"]["grid"]).sum() == 3
+
+
+def test_build_results_fills_shot_results_in_order():
+    stats, positions, teams, shots = make_inputs()
+    shots = shots + [(60, 7, 1.0, 1.0)]
+    results = build_results(stats, positions, teams, shots, {0: "Claros", 1: "Escuros"}, PX_PER_M,
+                            15.0, 11.0, {"title": "x"}, fps=30.0, shot_results=["make", "miss"])
+    assert [s["result"] for s in results["shots"]] == ["make", "miss"]
+    assert [s["result"] for s in build_results(stats, positions, teams, shots, {}, PX_PER_M, 15.0, 11.0,
+                                               {"title": "x"})["shots"]] == [None, None]
