@@ -37,6 +37,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'experiments/homography_improvement'))
 
 PASSO_AJUSTE = 15
+VAZIO_APOS = 60  # frames processados antes de julgar se há jogo
+VAZIO_MEDIA = 1.0  # pessoas por frame abaixo das quais não é jogo
 CORES = {0: (80, 80, 240), 1: (90, 220, 90), 2: (240, 200, 80), -1: (160, 160, 160)}
 
 
@@ -87,8 +89,13 @@ def capturar(args):
     if not linhas:
         erro('yt-dlp respondeu sem nenhuma URL de mídia.', r.stdout.strip())
 
-    f = subprocess.run(['ffmpeg', '-y', '-i', linhas[0], '-t', str(args.segundos),
-                        '-c', 'copy', str(saida)], capture_output=True, text=True)
+    # `-nostdin`: sem isso, qualquer tecla digitada no terminal durante a captura vai para o
+    # ffmpeg, e algumas o encerram. Colar o próximo comando enquanto ele roda mata a captura.
+    # `frag_keyframe+empty_moov`: mp4 fragmentado, que fica legível mesmo interrompido. Um mp4
+    # comum só escreve o índice (moov) no fim, então um corte no meio deixa o arquivo inútil.
+    f = subprocess.run(['ffmpeg', '-nostdin', '-y', '-i', linhas[0], '-t', str(args.segundos),
+                        '-c', 'copy', '-movflags', 'frag_keyframe+empty_moov', str(saida)],
+                       capture_output=True, text=True)
     if f.returncode != 0:
         erro(f'ffmpeg falhou (código {f.returncode}).', f.stderr.strip()[-2000:])
 
@@ -154,6 +161,18 @@ def rodar(args):
             recortes_ajuste += [t for d, t in zip(ds, troncos) if d[4] >= .6 and t.size]
         if k % 30 == 0:
             print(f'frame {i}  pessoas {len(ds)}  {time.perf_counter() - t0:.1f}s', flush=True)
+        # Transmissão em vinheta, intervalo ou "next game" não tem jogo em quadra. Sem isto o
+        # trecho inteiro é processado para só então faltar recorte e tudo ser perdido. Num 3x3
+        # esperam-se 6 jogadoras mais arbitragem, então menos de uma pessoa por frame na média
+        # não é jogo — nem com alguém de público aparecendo em alguns frames.
+        if k == VAZIO_APOS - 1:
+            media = sum(len(d) for d in deteccoes) / len(deteccoes)
+            if media < args.vazio_media:
+                erro(f'quase ninguém detectado nos primeiros {VAZIO_APOS} frames processados '
+                     f'(média de {media:.1f} pessoa por frame).',
+                     'A transmissão provavelmente está em vinheta, intervalo ou "next game".',
+                     'Confira o que está no ar e capture de novo com a bola rolando.',
+                     'Se o trecho for mesmo assim, rode com --vazio-media 0 para seguir.')
 
     n = len(deteccoes)
     fim = time.perf_counter()
@@ -176,12 +195,26 @@ def rodar(args):
     if args.medir:
         return
 
-    clf = TeamClassifierColor(n_groups=args.grupos, torso_band=(0., 1.))
-    clf.fit(recortes_ajuste)
-    print(f'times ajustados em {len(recortes_ajuste)} recortes')
+    # Sem recortes de tronco suficientes não há como agrupar cor. Isso não justifica perder a
+    # inferência inteira: o vídeo sai com todo mundo em cinza e o aviso fica explícito.
+    clf = None
+    if len(recortes_ajuste) >= args.grupos:
+        clf = TeamClassifierColor(n_groups=args.grupos, torso_band=(0., 1.))
+        try:
+            clf.fit(recortes_ajuste)
+            print(f'times ajustados em {len(recortes_ajuste)} recortes')
+        except ValueError as e:
+            clf = None
+            print(f'ajuste de time falhou ({e})', file=sys.stderr)
+    if clf is None:
+        print(f'SEM SEPARAÇÃO DE TIMES: só {len(recortes_ajuste)} recortes de tronco válidos.',
+              'O vídeo sai com as caixas em cinza.', file=sys.stderr)
 
     rotulos = []
     for troncos in quadros:
+        if clf is None:
+            rotulos.append([-1] * len(troncos))
+            continue
         validos = [t for t in troncos if t.size]
         times, _ = clf.predict_with_confidence(validos) if validos else ([], [])
         it = iter(times)
@@ -238,6 +271,9 @@ def main():
     r.add_argument('--threads', type=int, default=2)
     r.add_argument('--otimizar', action='store_true',
                    help='otimiza o detector (medido MAIS LENTO nesta máquina; meça antes de usar)')
+    r.add_argument('--vazio-media', type=float, default=VAZIO_MEDIA, dest='vazio_media',
+                   metavar='X', help='desiste se os primeiros frames tiverem menos de X pessoas '
+                                     'por frame; 0 desliga a checagem')
     r.add_argument('--pular', type=int, default=1, metavar='N',
                    help='processa 1 de cada N frames, para acompanhar uma transmissão ao vivo')
     r.add_argument('--medir', type=int, metavar='N',
