@@ -57,19 +57,50 @@ def frames(video, limite=None, passo=1):
         cap.release()
 
 
+def erro(*linhas):
+    """Sai com mensagem legível. Isto roda em demo ao vivo: traceback não ajuda ninguém."""
+    for l in linhas:
+        print(l, file=sys.stderr)
+    raise SystemExit(1)
+
+
 def capturar(args):
     """Baixa um trecho do stream ao vivo. yt-dlp resolve o HLS, ffmpeg corta a duração."""
+    if not args.url.startswith(('http://', 'https://')):
+        erro(f'isso não é uma URL: {args.url!r}',
+             'passe o endereço da transmissão, por exemplo:',
+             '  python scripts/demo_ao_vivo.py capturar https://www.youtube.com/watch?v=XXXX')
     saida = Path(args.saida)
     saida.parent.mkdir(parents=True, exist_ok=True)
-    url = subprocess.run(['yt-dlp', '-g', '-f', args.formato, args.url],
-                         capture_output=True, text=True, check=True).stdout.strip().splitlines()[0]
-    subprocess.run(['ffmpeg', '-y', '-i', url, '-t', str(args.segundos),
-                    '-c', 'copy', str(saida)], check=True)
+
+    r = subprocess.run(['yt-dlp', '-g', '-f', args.formato, args.url],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        erro(f'yt-dlp não resolveu a transmissão (código {r.returncode}).',
+             (r.stderr or r.stdout).strip(),
+             '',
+             f'O formato pedido foi {args.formato!r}. Se a transmissão não tiver essa altura,'
+             ' veja o que existe com:',
+             f'  yt-dlp -F {args.url}',
+             'e escolha outro com --formato.')
+    linhas = [l for l in r.stdout.strip().splitlines() if l.startswith('http')]
+    if not linhas:
+        erro('yt-dlp respondeu sem nenhuma URL de mídia.', r.stdout.strip())
+
+    f = subprocess.run(['ffmpeg', '-y', '-i', linhas[0], '-t', str(args.segundos),
+                        '-c', 'copy', str(saida)], capture_output=True, text=True)
+    if f.returncode != 0:
+        erro(f'ffmpeg falhou (código {f.returncode}).', f.stderr.strip()[-2000:])
+
     cap = cv2.VideoCapture(str(saida))
     n, fps = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)), cap.get(cv2.CAP_PROP_FPS)
     largura, altura = int(cap.get(3)), int(cap.get(4))
+    ok = cap.read()[0]
     cap.release()
+    if not ok or n < 1:
+        erro(f'{saida} saiu ilegível — a transmissão pode ter caído no meio da captura.')
     print(f'{saida}: {n} frames, {fps:.0f} fps, {largura}x{altura}')
+    print(f'agora: python scripts/demo_ao_vivo.py rodar {saida} --medir 90')
 
 
 def rodar(args):
@@ -194,7 +225,9 @@ def main():
     c.add_argument('url')
     c.add_argument('--segundos', type=int, default=60)
     c.add_argument('--saida', default='videos/aovivo/jogo.mp4')
-    c.add_argument('--formato', default='best[height<=720]')
+    # `bestvideo` e não `best`: transmissão do YouTube serve vídeo e áudio separados, então
+    # `best` não encontra nada. A demo não usa áudio.
+    c.add_argument('--formato', default='bestvideo[height<=720]')
     c.set_defaults(func=capturar)
 
     r = sub.add_parser('rodar', help='detecta, separa os times e renderiza')
