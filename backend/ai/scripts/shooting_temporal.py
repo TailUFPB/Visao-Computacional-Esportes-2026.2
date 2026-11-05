@@ -34,7 +34,7 @@ import numpy as np
 from sklearn.model_selection import GroupKFold
 
 from shooting_experiments import (
-    ALL_TRAIN, NO_ES, SWEEP, V3_GAMES, VAL_GAMES, choose_threshold, event_metrics, games_for, print_row, read_results,
+    ALL_TRAIN, NO_ES, SWEEP, V3_GAMES, V9_TRAIN, VAL_GAMES, choose_threshold, event_metrics, games_for, print_row, read_results,
     summarize,
 )
 from src.actions.shot_dataset import ShotDatasetLayout, load_clips
@@ -72,6 +72,7 @@ EXPERIMENTS: Dict[str, Dict[str, Any]] = {
     "cnn_pw1_v3games": cfg(train=V3_GAMES, cnn={"pos_weight": 1.0}),
     "cnn_pw1_blend50": cfg(cnn={"pos_weight": 1.0}, blend=0.5),
     "cnn_pw1_blend50_v3games": cfg(train=V3_GAMES, cnn={"pos_weight": 1.0}, blend=0.5),
+    "cnn_pw1_blend50_v9train": cfg(train=V9_TRAIN, cnn={"pos_weight": 1.0}, blend=0.5),
     "cnn_pw1_blend30_v3games": cfg(train=V3_GAMES, cnn={"pos_weight": 1.0}, blend=0.3),
     "cnn_pw1_blend70_v3games": cfg(train=V3_GAMES, cnn={"pos_weight": 1.0}, blend=0.7),
     "cnn3_pw1_blend50_v3games": cfg(train=V3_GAMES, cnn={"pos_weight": 1.0}, blend=0.5, cnn_bag=3),

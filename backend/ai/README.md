@@ -57,6 +57,8 @@ e no [relatório da Task 4](../../docs/relatorios/chaves/task4/README.md).
 | `shooting/shot_gbm_v3.joblib` … `_v6.joblib` | versões anteriores, para comparação | Carlos | v3 + refratário 0,65; v5 0,52 |
 | `shooting/shot_gbm_joao_v4.joblib`, `_joao_v5.joblib` | variantes do João (não são o v4 e o v5 do Carlos) | João Sampaio | 0,644 e 0,533 |
 | `shooting/outcome_gbm.joblib` | acerto/erro (bola + rede + fluxo óptico) | João Sampaio, Pedro | acurácia 0,92 (v7); 0,91 no teste final |
+| `shooting/shot_gbm_sarah_v6v9.joblib` | receita do v6 treinada nos 11 jogos de treino do dataset v9 (`cnn_pw1_blend50_v9train`) | Sarah | validação F1 0,62 no v9 (o v6 original dá 0,56 no v9) |
+| `shooting/outcome_gbm_sarah_v9.joblib` | o GBM de acerto/erro retreinado no dataset v9 | Sarah | acurácia 0,91, F1 cesta 0,88 na validação do v9 |
 | `shooting/outcome_params.json` | offset release - evento e corte da bola para o pipeline (`predict_shot_outcomes.py --save-params`) | — | refazer ao trocar o modelo de arremesso |
 | `reid/osnet_x1_0_msmt17.pth` | Re-ID do tracking da Task 4 (HuggingFace `kaiyangzhou/osnet`) | — | só em `experiments/` |
 

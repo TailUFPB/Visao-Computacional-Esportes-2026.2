@@ -50,6 +50,9 @@ SWEEP = np.concatenate([EVENT_SWEEP, [0.97, 0.98, 0.99]])
 V3_GAMES = ["LPB1_Jogo1", "LPB1_Jogo2", "LPB1_Jogo3", "LPB1_Jogo13", "LPB1_Jogo15", "LPB3_Jogo1"]
 NEW_GAMES = ["LPB1_Jogo5", "LPB1_Jogo7", "LPB1_Jogo8", "LPB1_Jogo9"]
 ALL_TRAIN = V3_GAMES + NEW_GAMES
+# Treino do splits.json do dataset v9 (Drive, 04/11); NEW_GAMES não existem nele.
+V9_TRAIN = ["LPB1_Jogo1", "LPB1_Jogo2", "LPB1_Jogo3", "LPB1_Jogo13", "LPB1_Jogo14", "LPB1_Jogo15", "LPB3_Jogo1",
+            "LPB3_Jogo5a", "LPB3_Jogo5b", "LPB3_Jogo6a", "LPB3_Jogo8"]
 VAL_GAMES = ["LPB1_Jogo4", "LPB1_Jogo11", "LPB1_Jogo12", "LPB1_Jogo16"]
 
 BASE: Dict[str, Any] = dict(train=ALL_TRAIN, gbm={}, jitter=3, negative_stride=3, threshold="argmax_mid",
