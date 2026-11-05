@@ -48,8 +48,15 @@ arremessador no de baixo. A pergunta é: a bola passou pela cesta? Aro ou
 bola escondidos, ou o vídeo corta antes, é "incerto".
 
     m  acertou (2x)       e  errou (2x)         u  incerto
-    l  liga/desliga lance livre                 k  remarca o aro (clique)
+    1  arremesso          2  bandeja            3  enterrada
+    l  lance livre        k  remarca o aro (clique)
     z , . espaço r b p q  como acima
+
+O tipo é obrigatório: sem ele, a ferramenta não grava o resultado. Apertar
+de novo a tecla do tipo escolhido limpa a escolha.
+
+Para dar tipo aos arremessos que já têm resultado, use --type-review: cada
+tecla de tipo grava e passa para o próximo, sem mudar o resultado.
 
 O primeiro m/e pausa: ajuste com , . até o frame em que a bola chega ao
 aro (entra, ou bate e sai) e aperte m/e de novo. Se a bola nem chega ao
@@ -61,6 +68,7 @@ Na primeira vez em cada jogo, a ferramenta pede um clique no centro do aro
 
     uv run python scripts/annotate_shot_outcomes.py --annotator maria --outcome --game LPB1_Jogo1 LPB1_Jogo2
     uv run python scripts/annotate_shot_outcomes.py --annotator maria --outcome --relabel --game LPB1_Jogo4  # revisa
+    uv run python scripts/annotate_shot_outcomes.py --annotator maria --type-review --game LPB1_Jogo4
 """
 
 from __future__ import annotations
@@ -89,7 +97,11 @@ from src.actions.shot_dataset import (
     OUTCOME_MISS,
     OUTCOME_PENDING,
     OUTCOME_UNSURE,
+    SHOT_TYPE_DUNK,
     SHOT_TYPE_FREE_THROW,
+    SHOT_TYPE_JUMP_SHOT,
+    SHOT_TYPE_LAYUP,
+    SHOT_TYPE_NAMES,
     VALID_LABELS,
     Clip,
     GameTracks,
@@ -102,6 +114,7 @@ from src.actions.shot_dataset import (
     same_shot_twins,
     save_clips,
     save_rims,
+    shot_type_review_queue,
 )
 from src.core.coco_skeleton import COCO_SKELETON_EDGES
 
@@ -117,7 +130,11 @@ RIM_CROP_WIDTHS = 8.0  # o recorte do aro tem 8 larguras de aro de lado
 KEY_OUTCOMES = {ord("m"): OUTCOME_MAKE, ord("e"): OUTCOME_MISS}
 OUTCOME_HINT = ("{}: , . ate a bola chegar ao aro e aperte [{}] | [n] nao chegou ao aro | "
                 "[m] [e] trocam  [esc] cancela")
-KEY_ESC, KEY_ENTER = 27, 13
+KEY_ESC, KEY_ENTER, KEY_NONE = 27, 13, 255
+KEY_SHOT_TYPES = {ord("1"): SHOT_TYPE_JUMP_SHOT, ord("2"): SHOT_TYPE_LAYUP, ord("3"): SHOT_TYPE_DUNK,
+                  ord("l"): SHOT_TYPE_FREE_THROW}
+KEYS_CHANGING_OUTCOME = (ord("m"), ord("e"), ord("n"), ord("u"))  # desligadas no --type-review
+TYPE_HINT = "ESCOLHA O TIPO: [1] arremesso [2] bandeja [3] enterrada [l] livre"
 
 
 def parse_args() -> argparse.Namespace:
@@ -138,11 +155,14 @@ def parse_args() -> argparse.Namespace:
                         help="Relatório com os falsos positivos do modelo (usado por --rebound-review).")
     parser.add_argument("--outcome", action="store_true",
                         help="Anota o resultado (acerto/erro) dos clipes label=shot (ver acima).")
+    parser.add_argument("--type-review", action="store_true",
+                        help="Dá tipo aos arremessos que já têm resultado, sem mudar o resultado (ver acima).")
     parser.add_argument("--outcome-seconds", type=float, default=3.0,
                         help="No --outcome, quanto mostrar depois do release.")
     parser.add_argument("--speed", type=float, default=1.0, help="0.5 = câmera lenta.")
     parser.add_argument("--show-score", action="store_true")
     args = parser.parse_args()
+    args.outcome = args.outcome or args.type_review
     if args.outcome and (args.label or args.rebound_review):
         parser.error("--outcome só anota clipes 'shot'; não combine com --label nem --rebound-review.")
     return args
@@ -355,6 +375,8 @@ def run_outcome(args: argparse.Namespace, layout: ShotDatasetLayout, clips: List
             print(f"ERROR: clipes shot não encontrados: {sorted(unknown)}", file=sys.stderr)
             return 1
         queue = [c for c in clips if c.clip_id in args.clip]
+    elif args.type_review:
+        queue = shot_type_review_queue(clips, args.game)
     else:
         queue = [
             c for c in clips
@@ -364,7 +386,8 @@ def run_outcome(args: argparse.Namespace, layout: ShotDatasetLayout, clips: List
     if not queue:
         print("[*] Nada para anotar.")
         return 0
-    print(f"[*] {len(queue)} arremessos para anotar o resultado ({args.annotator})")
+    task = "dar o tipo" if args.type_review else "anotar o resultado"
+    print(f"[*] {len(queue)} arremessos para {task} ({args.annotator})")
 
     twins = same_shot_twins(clips)
     rims = load_rims(layout.rims_json)
@@ -444,12 +467,15 @@ def run_outcome(args: argparse.Namespace, layout: ShotDatasetLayout, clips: List
             else:
                 dup = f"DUPLICATA? {' '.join(twins[clip.clip_id])} | " if clip.clip_id in twins else ""
                 current = f" | atual: {clip.outcome}" if clip.outcome else ""
-                free = " | LANCE LIVRE" if shot_type == SHOT_TYPE_FREE_THROW else ""
-                title = (f"{dup}{pos + 1}/{len(queue)} {clip.clip_id}{current}{free}"
-                         "  [m]acertou [e]rrou [u]ncerto [l]ivre [k]aro [p]ula [z]desfaz  espaco , . r b q")
+                chosen = f" | {SHOT_TYPE_NAMES[shot_type].upper()}" if shot_type else ""
+                keys = "" if args.type_review else "[m]acertou [e]rrou [u]ncerto "
+                title = (f"{warn or dup}{pos + 1}/{len(queue)} {clip.clip_id}{current}{chosen}"
+                         f"  {keys}[1]arremesso [2]bandeja [3]enterrada [l]ivre [k]aro [p]ula [z]desfaz")
             cv2.imshow(window, renderer.render(frame, clip, frame_id, title, footer(),
                                                rim=rims[clip.game_id], rim_frame=clip.rim_frame))
             key = cv2.waitKey(0 if paused else delay) & 0xFF
+            if args.type_review and key in KEYS_CHANGING_OUTCOME:
+                key = KEY_NONE
 
             outcome, rim_frame = None, NO_RIM_FRAME
             if key in (ord(","), ord(".")) and marking:
@@ -468,8 +494,15 @@ def run_outcome(args: argparse.Namespace, layout: ShotDatasetLayout, clips: List
                 outcome = OUTCOME_UNSURE
             elif key == KEY_ESC and marking:
                 marking, warn, stepped = None, "", False
-            elif key == ord("l"):
-                shot_type = "" if shot_type == SHOT_TYPE_FREE_THROW else SHOT_TYPE_FREE_THROW
+            elif key in KEY_SHOT_TYPES:
+                shot_type = "" if shot_type == KEY_SHOT_TYPES[key] else KEY_SHOT_TYPES[key]
+                warn = ""
+                if args.type_review and shot_type:
+                    history.append((pos, clip, _snapshot(clip, OUTCOME_FIELDS)))
+                    clip.shot_type = shot_type
+                    save_clips(layout.clips_csv, clips)
+                    print(f"[{pos + 1}/{len(queue)}] {clip.clip_id} -> {SHOT_TYPE_NAMES[shot_type]}")
+                    action = "next"
             elif key == ord("k"):
                 if not set_rim(clip.game_id, frame, rims[clip.game_id]):
                     action = "quit"
@@ -493,15 +526,16 @@ def run_outcome(args: argparse.Namespace, layout: ShotDatasetLayout, clips: List
             elif not paused:
                 i = (i + 1) % len(frames)
 
-            if outcome is not None:
+            if outcome is not None and not shot_type:
+                warn = TYPE_HINT
+            elif outcome is not None:
                 history.append((pos, clip, _snapshot(clip, OUTCOME_FIELDS)))
                 clip.outcome, clip.rim_frame, clip.shot_type = outcome, rim_frame, shot_type
                 clip.outcome_annotator = args.annotator
                 clip.outcome_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
                 save_clips(layout.clips_csv, clips)
                 aro = f" (aro no frame {rim_frame})" if rim_frame != NO_RIM_FRAME else ""
-                free = " [lance livre]" if shot_type else ""
-                print(f"[{pos + 1}/{len(queue)}] {clip.clip_id} -> {outcome}{aro}{free}")
+                print(f"[{pos + 1}/{len(queue)}] {clip.clip_id} -> {outcome}{aro} [{SHOT_TYPE_NAMES[shot_type]}]")
                 action = "next"
 
         if action == "quit":

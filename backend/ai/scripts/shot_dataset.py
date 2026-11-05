@@ -5,7 +5,7 @@ Subcomandos:
     split   define os jogos de treino e de validação (splits.json)
     status  contagens de rótulos por jogo/origem e o que falta anotar
     freeze  congela uma versão (MANIFEST.json com sha256) para subir ao Drive
-    merge-outcomes  junta os resultados (acerto/erro) e os aros de outra cópia do dataset
+    merge-outcomes  junta clipes, rótulos, resultados, tipos, aros e caches de outra cópia do dataset
 
 Uso:
     uv run python scripts/shot_dataset.py mine
@@ -15,14 +15,17 @@ Uso:
     uv run python scripts/shot_dataset.py freeze --version v1
     uv run python scripts/shot_dataset.py merge-outcomes --from data/shooting_pedro --dry-run
 
-merge-outcomes serve para duas pessoas anotarem o resultado em cópias
-diferentes do dataset: só preenche resultados pendentes (nunca sobrescreve)
-e só acrescenta aros de jogos que ainda não têm. Rode com --dry-run antes.
+merge-outcomes serve para várias pessoas anotarem em cópias diferentes do
+dataset. Acrescenta os clipes e os caches que faltam aqui e só preenche o que
+está pendente: nada é sobrescrito, e as divergências aparecem como conflito.
+A única exceção é no_shot aqui e rebound lá, que vira rebound. Rode com
+--dry-run antes.
 """
 
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 from collections import Counter
 from pathlib import Path
@@ -34,6 +37,7 @@ from src.actions.learned_shooting_classifier import create_shooting_state_manage
 from src.actions.shot_dataset import (
     LABEL_REBOUND,
     LABEL_SHOT,
+    SHOT_TYPE_NAMES,
     GameSplit,
     GameTracks,
     MiningConfig,
@@ -41,6 +45,7 @@ from src.actions.shot_dataset import (
     extend_game_split,
     load_clips,
     load_rims,
+    merge_labels,
     merge_outcomes,
     make_game_split,
     merge_new_clips,
@@ -138,6 +143,11 @@ def cmd_status(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
         counts = Counter(c.outcome for c in clips if c.game_id == game_id and c.label == LABEL_SHOT)
         print(f"{game_id:<24}{('ok' if game_id in rims else '-'):<7}"
               + "".join(f"{counts[o]:>10}" for o in outcomes))
+    shot_types = (*SHOT_TYPE_NAMES, "")
+    print(f"\n{'tipo (só shot)':<31}" + "".join(f"{(t or 'sem tipo'):>11}" for t in shot_types))
+    for game_id in sorted({c.game_id for c in clips if c.label == LABEL_SHOT}):
+        counts = Counter(c.shot_type for c in clips if c.game_id == game_id and c.label == LABEL_SHOT)
+        print(f"{game_id:<31}" + "".join(f"{counts[t]:>11}" for t in shot_types))
 
     if split is None:
         print("\n[!] sem splits.json — rode `shot_dataset.py split`.")
@@ -159,20 +169,30 @@ def cmd_merge_outcomes(args: argparse.Namespace, layout: ShotDatasetLayout) -> i
         print(f"ERROR: {other.clips_csv} não existe.", file=sys.stderr)
         return 1
     clips = load_clips(layout.clips_csv)
-    report = merge_outcomes(clips, load_clips(other.clips_csv))
+    their_clips = load_clips(other.clips_csv)
+    label_report = merge_labels(clips, their_clips)
+    report = merge_outcomes(clips, their_clips)
+    new_tracks = sorted(set(other.game_ids()) - set(layout.game_ids()))
 
     rims, their_rims = load_rims(layout.rims_json), load_rims(other.rims_json)
     new_rims = sorted(set(their_rims) - set(rims))
     rim_conflicts = [g for g in sorted(set(their_rims) & set(rims))
                      if abs(rims[g].x - their_rims[g].x) > 5 or abs(rims[g].y - their_rims[g].y) > 5]
 
-    for title, items in (("copiados", report.copied), ("copiados com release diferente", report.moved),
-                         ("já iguais", report.same), ("CONFLITOS (fica o daqui)", report.conflicts),
+    quiet = ("clipes novos", "rótulos copiados", "no_shot que viraram rebound", "resultados copiados",
+             "tipos copiados", "resultados já iguais")
+    for title, items in (("clipes novos", label_report.added), ("rótulos copiados", label_report.labeled),
+                         ("no_shot que viraram rebound", label_report.refined),
+                         ("CONFLITOS DE RÓTULO (fica o daqui)", label_report.conflicts),
+                         ("resultados copiados", report.copied), ("copiados com release diferente", report.moved),
+                         ("tipos copiados", report.typed), ("resultados já iguais", report.same),
+                         ("CONFLITOS DE RESULTADO (fica o daqui)", report.conflicts),
                          ("SEM CORRESPONDENTE aqui (não copiados)", report.unmatched)):
         print(f"[*] {title}: {len(items)}")
-        if items and title not in ("copiados", "já iguais"):
+        if items and title not in quiet:
             for item in items:
                 print(f"      {item}")
+    print(f"[*] caches novos: {new_tracks or '-'}")
     print(f"[*] aros novos: {new_rims or '-'}")
     for g in rim_conflicts:
         print(f"      aro de {g} diferente lá ({their_rims[g].x:.0f}, {their_rims[g].y:.0f}); fica o daqui")
@@ -181,6 +201,10 @@ def cmd_merge_outcomes(args: argparse.Namespace, layout: ShotDatasetLayout) -> i
         print("[*] --dry-run: nada foi gravado.")
         return 0
     save_clips(layout.clips_csv, clips)
+    for game_id in new_tracks:
+        target = layout.tracks_path(game_id)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(other.tracks_path(game_id), target)
     if new_rims:
         rims.update({g: their_rims[g] for g in new_rims})
         save_rims(layout.rims_json, rims)
@@ -213,9 +237,9 @@ def main() -> int:
     freeze = sub.add_parser("freeze", help="congela uma versão do dataset")
     freeze.add_argument("--version", required=True)
 
-    merge = sub.add_parser("merge-outcomes", help="junta os resultados de outra cópia do dataset")
+    merge = sub.add_parser("merge-outcomes", help="junta as anotações de outra cópia do dataset")
     merge.add_argument("--from", dest="source", type=Path, required=True,
-                       help="Pasta da outra cópia (com clips.csv e rims.json).")
+                       help="Pasta da outra cópia (com clips.csv, rims.json e tracks/).")
     merge.add_argument("--dry-run", action="store_true", help="Só mostra o que faria.")
 
     args = parser.parse_args()
