@@ -3,7 +3,7 @@
 import numpy as np
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Protocol, Sequence, Tuple
 
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import average_precision_score, roc_auc_score
@@ -13,7 +13,7 @@ from ..learned_shooting_classifier import LearnedShootingClassifier
 from ..rule_based_shooting_classifier import RuleBasedShootingClassifier
 from ..shooting_state_manager import ShootingStateManager
 from ..window_features import WindowFeatureBuilder
-from .clips import LABEL_SHOT, NEGATIVE_LABELS, Clip
+from .clips import LABEL_NO_SHOT, LABEL_REBOUND, LABEL_SHOT, Clip
 from .events import EventMetrics, detect_events, match_events
 from .layout import ShotDatasetLayout
 from .replay import replay_game
@@ -25,6 +25,23 @@ GameProgress = Callable[[str, int, int], None]
 # Histerese: exit proporcional ao enter, na mesma razão da regra (0.35 / 0.6)
 EXIT_TO_ENTER_RATIO = 0.35 / 0.6
 EVENT_SWEEP = np.round(np.arange(0.05, 0.96, 0.05), 2)
+
+# Rótulos que entram no treino; o alvo é o positivo e os demais são negativos.
+TRAINABLE_LABELS = (LABEL_SHOT, LABEL_NO_SHOT, LABEL_REBOUND)
+
+# (track_id, frame final da janela) -> features de contexto daquele jogador
+ContextFn = Callable[[int, int], np.ndarray]
+
+
+class WindowContext(Protocol):
+    """Features além da pose (ex.: distância ao aro), calculadas do cache do jogo."""
+    feature_names: List[str]
+
+    def for_game(self, tracks: GameTracks) -> ContextFn: ...
+
+
+# Monta o state manager de um jogo para o modelo de um fold (escolha do limiar por evento)
+ManagerFactory = Callable[[GameTracks, Any], ShootingStateManager]
 
 
 @dataclass
@@ -51,15 +68,23 @@ def build_window_dataset(
     min_crop_height_px: int = 64,
     builder: Optional[WindowFeatureBuilder] = None,
     on_progress: Optional[GameProgress] = None,
+    positive_label: str = LABEL_SHOT,
+    require_moment: bool = False,
+    context: Optional[WindowContext] = None,
 ) -> WindowDataset:
     """Janelas rotuladas a partir dos clipes.
 
-    - shot: janelas terminando a até ±jitter_frames do centro (release).
-    - no_shot: não há arremesso em nenhum ponto do clipe, então toda janela
-      terminando dentro dele é negativa (a cada negative_stride frames). Isso
-      inclui as transições — ex.: defensor começando a levantar o braço.
-      Exceto a menos de meia janela de um release rotulado do mesmo jogador
-      (finta logo antes do arremesso): ali o rótulo seria contraditório.
+    - positivo (positive_label, ex.: shot): janelas terminando a até
+      ±jitter_frames do centro (release do arremesso, posse do rebote).
+    - os demais rótulos de TRAINABLE_LABELS: não há o lance em nenhum ponto
+      do clipe, então toda janela terminando dentro dele é negativa (a cada
+      negative_stride frames). Isso inclui as transições — ex.: defensor
+      começando a levantar o braço. Exceto a menos de meia janela de um
+      positivo rotulado do mesmo jogador (finta logo antes do arremesso):
+      ali o rótulo seria contraditório.
+    - require_moment: positivos sem o instante marcado à mão (rebotes
+      antigos) ficam fora, nem positivos nem negativos.
+    - context: acrescenta features por (jogador, frame) depois das da pose.
 
     As janelas saem do replay do step de produção (mesma janela, mesmo
     descarte de tracks), então treino e inferência veem a mesma coisa. Só
@@ -70,12 +95,16 @@ def build_window_dataset(
     rows, labels, groups, clip_ids, dropped = [], [], [], [], []
 
     for game_id in game_ids:
-        game_clips = [c for c in clips if c.game_id == game_id and c.label in (LABEL_SHOT, *NEGATIVE_LABELS)]
+        game_clips = [
+            c for c in clips
+            if c.game_id == game_id and c.label in TRAINABLE_LABELS
+            and not (require_moment and c.label == positive_label and not c.moment_marked)
+        ]
         if not game_clips:
             continue
-        releases = [(c.track_id, c.center_frame) for c in game_clips if c.label == LABEL_SHOT]
+        releases = [(c.track_id, c.center_frame) for c in game_clips if c.label == positive_label]
         ends = {
-            c.clip_id: _window_ends(c, releases, window_size, jitter_frames, negative_stride)
+            c.clip_id: _window_ends(c, releases, window_size, jitter_frames, negative_stride, positive_label)
             for c in game_clips
         }
         tracks = GameTracks.load(layout.tracks_path(game_id))
@@ -87,35 +116,39 @@ def build_window_dataset(
             window_requests=requests,
             on_frame=_bind_game(on_progress, game_id),
         )
+        context_fn = context.for_game(tracks) if context is not None else None
         for clip in game_clips:
-            windows = [replay.windows.get((clip.track_id, end)) for end in ends[clip.clip_id]]
-            windows = [w for w in windows if w is not None and len(w[0]) == window_size]
-            if not windows:
+            keyed = [(end, replay.windows.get((clip.track_id, end))) for end in ends[clip.clip_id]]
+            keyed = [(end, w) for end, w in keyed if w is not None and len(w[0]) == window_size]
+            if not keyed:
                 dropped.append(clip.clip_id)
                 continue
-            for features, prior in windows:
-                rows.append(builder.build(features, prior))
-                labels.append(int(clip.label == LABEL_SHOT))
+            for end, (features, prior) in keyed:
+                row = builder.build(features, prior)
+                if context_fn is not None:
+                    row = np.concatenate([row, context_fn(clip.track_id, end)])
+                rows.append(row)
+                labels.append(int(clip.label == positive_label))
                 groups.append(game_id)
                 clip_ids.append(clip.clip_id)
 
-    n_features = len(builder.feature_names)
+    names = list(builder.feature_names) + (list(context.feature_names) if context is not None else [])
     return WindowDataset(
-        X=np.asarray(rows, dtype=np.float32).reshape(-1, n_features),
+        X=np.asarray(rows, dtype=np.float32).reshape(-1, len(names)),
         y=np.asarray(labels, dtype=np.int32),
         groups=np.asarray(groups),
         clip_ids=clip_ids,
-        feature_names=list(builder.feature_names),
+        feature_names=names,
         dropped_clips=dropped,
     )
 
 
 def _window_ends(
     clip: Clip, releases: Sequence[Tuple[int, int]], window_size: int,
-    jitter_frames: int, negative_stride: int,
+    jitter_frames: int, negative_stride: int, positive_label: str = LABEL_SHOT,
 ) -> List[int]:
     """Frames finais das janelas de um clipe (ver build_window_dataset)."""
-    if clip.label == LABEL_SHOT:
+    if clip.label == positive_label:
         return list(range(clip.center_frame - jitter_frames, clip.center_frame + jitter_frames + 1))
     return [
         end for end in range(clip.start_frame, clip.end_frame + 1, negative_stride)
@@ -209,6 +242,9 @@ def tune_event_threshold(
     tolerance_s: float = 1.0,
     on_progress: Optional[GameProgress] = None,
     refractory_frames: int = 0,
+    make_manager: Optional[ManagerFactory] = None,
+    positive_label: str = LABEL_SHOT,
+    require_moment: bool = False,
 ) -> Tuple[float, float, Dict[str, float]]:
     """Escolhe o limiar de entrada pelo F1 POR EVENTO, no jogo inteiro, fora da amostra.
 
@@ -217,14 +253,21 @@ def tune_event_threshold(
     janela (best_f1_threshold) só vê as janelas dos clipes candidatos e
     subestima os disparos no resto do jogo.
 
+    make_manager troca o classificador (ex.: o de rebote, que precisa do
+    contexto do jogo); positive_label e require_moment vão para o match_events.
+
     Returns:
         (enter, exit, métricas por evento no limiar escolhido)
     """
+    def default_manager(_tracks: GameTracks, model: Any) -> ShootingStateManager:
+        classifier = LearnedShootingClassifier(model, min_window_frames=window_size)
+        return ShootingStateManager(classifier, window_size=window_size)
+
+    make_manager = make_manager or default_manager
     scored = []
     for game_id, model in fold_models.items():
         tracks = GameTracks.load(layout.tracks_path(game_id))
-        classifier = LearnedShootingClassifier(model, min_window_frames=window_size)
-        manager = ShootingStateManager(classifier, window_size=window_size)
+        manager = make_manager(tracks, model)
         scored.append((tracks, replay_game(
             tracks, manager, min_crop_height_px=min_crop_height_px,
             on_frame=_bind_game(on_progress, game_id),
@@ -237,7 +280,8 @@ def tune_event_threshold(
             events = detect_events(tracks, replay, float(enter), float(enter * EXIT_TO_ENTER_RATIO),
                                    refractory_frames=refractory_frames)
             m = match_events(events, [c for c in clips if c.game_id == tracks.game_id],
-                             tolerance_frames=int(round(tolerance_s * tracks.fps)))
+                             tolerance_frames=int(round(tolerance_s * tracks.fps)),
+                             positive_label=positive_label, require_moment=require_moment)
             total.tp, total.fn = total.tp + m.tp, total.fn + m.fn
             total.fp_confirmed += m.fp_confirmed
             total.fp_unlabeled += m.fp_unlabeled

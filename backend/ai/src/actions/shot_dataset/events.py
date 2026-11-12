@@ -111,17 +111,21 @@ class EventMetrics:
 
 
 def match_events(
-    predicted: Sequence[ShotEvent], clips: Sequence[Clip], tolerance_frames: int
+    predicted: Sequence[ShotEvent], clips: Sequence[Clip], tolerance_frames: int,
+    positive_label: str = LABEL_SHOT, require_moment: bool = False,
 ) -> EventMetrics:
-    """Casa previsões com arremessos rotulados (mesmo jogo e track, |Δt| <= tolerância).
+    """Casa previsões com lances rotulados (mesmo jogo e track, |Δt| <= tolerância).
 
     Casamento guloso 1-para-1 pela menor distância no tempo; uma segunda
-    previsão sobre o mesmo arremesso conta como falso positivo.
+    previsão sobre o mesmo lance conta como falso positivo. positive_label
+    escolhe o lance (arremesso ou rebote). Com require_moment, um positivo
+    sem o instante marcado (rebote antigo) fica fora do gabarito, e uma
+    previsão sobre ele é ignorada, como num clipe "unsure".
     """
     metrics = EventMetrics()
     shots_by_key: Dict[Tuple[str, int], List[Clip]] = defaultdict(list)
     for clip in clips:
-        if clip.label == LABEL_SHOT:
+        if clip.label == positive_label and (clip.moment_marked or not require_moment):
             shots_by_key[(clip.game_id, clip.track_id)].append(clip)
     preds_by_key: Dict[Tuple[str, int], List[ShotEvent]] = defaultdict(list)
     for event in predicted:
@@ -153,10 +157,12 @@ def match_events(
         if near is None:
             metrics.fp_unlabeled += 1
             metrics.unlabeled_events.append(event)
-        elif near.label == LABEL_UNSURE:
+        elif near.label == LABEL_UNSURE or (
+            require_moment and near.label == positive_label and not near.moment_marked
+        ):
             metrics.ignored += 1
         else:
-            # no_shot/rebound, ou previsão duplicada sobre um arremesso já casado
+            # outro rótulo, ou previsão duplicada sobre um lance já casado
             metrics.fp_confirmed += 1
             metrics.confirmed_events.append(event)
     return metrics

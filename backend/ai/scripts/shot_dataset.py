@@ -2,6 +2,7 @@
 
 Subcomandos:
     mine    pré-anotação: roda a regra sobre os caches e acrescenta candidatos em clips.csv
+    mine-rebounds  candidatos a rebote: jogadores perto do aro depois dos arremessos rotulados
     split   define os jogos de treino e de validação (splits.json)
     status  contagens de rótulos por jogo/origem e o que falta anotar
     freeze  congela uma versão (MANIFEST.json com sha256) para subir ao Drive
@@ -53,8 +54,10 @@ from src.actions.shot_dataset import (
     replay_game,
     save_clips,
     save_rims,
+    update_clips,
     write_manifest,
 )
+from src.actions.shot_dataset.rebound import ReboundMiningConfig, mine_rebound_candidates
 
 
 def cmd_mine(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
@@ -84,6 +87,25 @@ def cmd_mine(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
         print(f"[*] {game_id}: {len(candidates)} candidatos {dict(by_source)} -> "
               f"{len(clips) - before} novos em clips.csv")
     print(f"[*] {layout.clips_csv}: {len(load_clips(layout.clips_csv))} clipes")
+    return 0
+
+
+def cmd_mine_rebounds(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
+    """Candidatos a rebote: jogadores perto do aro logo depois de cada arremesso já rotulado."""
+    config = ReboundMiningConfig(max_players=args.max_players)
+    games = args.games or layout.game_ids()
+    rims = load_rims(layout.rims_json)
+    for game_id in games:
+        tracks = GameTracks.load(layout.tracks_path(game_id))
+        clips = load_clips(layout.clips_csv)
+        if not any(c.game_id == game_id and c.label == LABEL_SHOT for c in clips):
+            print(f"[!] {game_id}: sem arremesso rotulado; anote os arremessos antes.")
+            continue
+        if game_id not in rims:
+            print(f"[!] {game_id}: sem aro em rims.json; todos os jogadores da janela viram candidatos.")
+        candidates = mine_rebound_candidates(tracks, clips, rims.get(game_id), config)
+        update_clips(layout.clips_csv, candidates)
+        print(f"[*] {game_id}: {len(candidates)} candidatos a rebote novos")
     return 0
 
 
@@ -149,6 +171,14 @@ def cmd_status(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
         counts = Counter(c.shot_type for c in clips if c.game_id == game_id and c.label == LABEL_SHOT)
         print(f"{game_id:<31}" + "".join(f"{counts[t]:>11}" for t in shot_types))
 
+    rebounds = [c for c in clips if c.label == LABEL_REBOUND]
+    if rebounds:
+        print(f"\n{'rebote':<31}{'com posse':>11}{'sem posse':>11}")
+        for game_id in sorted({c.game_id for c in rebounds}):
+            marked = Counter(c.moment_marked for c in rebounds if c.game_id == game_id)
+            print(f"{game_id:<31}{marked[True]:>11}{marked[False]:>11}")
+        print("  (sem posse: rotulado antes da marcação; revise com annotate_shot_clips.py --label rebound)")
+
     if split is None:
         print("\n[!] sem splits.json — rode `shot_dataset.py split`.")
     return 0
@@ -179,10 +209,11 @@ def cmd_merge_outcomes(args: argparse.Namespace, layout: ShotDatasetLayout) -> i
     rim_conflicts = [g for g in sorted(set(their_rims) & set(rims))
                      if abs(rims[g].x - their_rims[g].x) > 5 or abs(rims[g].y - their_rims[g].y) > 5]
 
-    quiet = ("clipes novos", "rótulos copiados", "no_shot que viraram rebound", "resultados copiados",
+    refined = "rebotes refinados (no_shot -> rebound, ou posse marcada lá)"
+    quiet = ("clipes novos", "rótulos copiados", refined, "resultados copiados",
              "tipos copiados", "resultados já iguais")
     for title, items in (("clipes novos", label_report.added), ("rótulos copiados", label_report.labeled),
-                         ("no_shot que viraram rebound", label_report.refined),
+                         (refined, label_report.refined),
                          ("CONFLITOS DE RÓTULO (fica o daqui)", label_report.conflicts),
                          ("resultados copiados", report.copied), ("copiados com release diferente", report.moved),
                          ("tipos copiados", report.typed), ("resultados já iguais", report.same),
@@ -232,6 +263,11 @@ def main() -> int:
     split.add_argument("--add", action="store_true",
                        help="mantém o split atual e acrescenta os jogos novos (--val-games vão para validação)")
 
+    rebounds = sub.add_parser("mine-rebounds", help="candidatos a rebote depois dos arremessos rotulados")
+    rebounds.add_argument("--games", nargs="*", help="Default: todos os caches.")
+    rebounds.add_argument("--max-players", type=int, default=ReboundMiningConfig.max_players,
+                          help="Jogadores mais perto do aro por arremesso.")
+
     sub.add_parser("status", help="contagens de rótulos")
 
     freeze = sub.add_parser("freeze", help="congela uma versão do dataset")
@@ -244,7 +280,7 @@ def main() -> int:
 
     args = parser.parse_args()
     layout = ShotDatasetLayout(args.dataset_dir)
-    handlers = {"mine": cmd_mine, "split": cmd_split, "status": cmd_status, "freeze": cmd_freeze,
+    handlers = {"mine": cmd_mine, "mine-rebounds": cmd_mine_rebounds, "split": cmd_split, "status": cmd_status, "freeze": cmd_freeze,
                 "merge-outcomes": cmd_merge_outcomes}
     return handlers[args.command](args, layout)
 

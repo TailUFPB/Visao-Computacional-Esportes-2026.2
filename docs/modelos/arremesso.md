@@ -132,7 +132,7 @@ painel lateral. A linha do tempo embaixo mostra onde o alvo é detectado:
 uma faixa vermelha no instante do lance indica troca de ID, ou seja, `u`.
 Clique ou arraste nela para ir a um frame.
 
-Teclas: `a` arremesso, `n` não arremesso, `e` rebote, `u` incerto, `p` pula
+Teclas: `a` arremesso, `n` não arremesso, `e` rebote (2x, marca a posse), `u` incerto, `p` pula
 (mantém o rótulo), `z` desfaz o último rótulo, `t` troca o jogador, espaço reproduz/pausa, `←` `→`
 (ou `,` `.`) andam frame a frame, `-` `+` mudam a velocidade, `b` volta, `h`
 abre a ajuda, `q` sai. `f`, `o` e `k` ligam e desligam o escurecimento, os
@@ -154,11 +154,12 @@ de um arremesso de outro jogador e os que receberam um falso positivo do
 modelo (lidos de `outputs/shooting/error_analysis.json`).
 
 - **Critério:** *este* jogador (caixa amarela) tenta um arremesso no
-  clipe? Passe, toco e finta são `n`. Rebote (disputar ou pegar a bola
-  depois de um arremesso) é `e`: para o modelo de arremesso ele é um
-  negativo igual ao `n`, mas fica separado para medir quanto confunde o
-  modelo e, no futuro, contar rebotes. Troca de ID no meio do
-  clipe, ou jogador escondido no instante do arremesso, é `u`.
+  clipe? Passe, toco e finta são `n`. Rebote (pegar a bola depois de um
+  arremesso de outro jogador) é `e`, e o `e` também pede o frame da posse
+  (2x, como o `a`). Para o modelo de arremesso, o rebote é um negativo igual
+  ao `n`; o [detector de rebote](rebote.md) usa esse rótulo como positivo.
+  Troca de ID no meio do clipe, ou jogador escondido no instante do
+  arremesso, é `u`.
 - **Arremesso pede o release:** o primeiro `a` pausa o vídeo. Ajuste com
   `,` e `.` até o frame em que a bola sai da mão e aperte `a` de novo.
   Esse frame vira o centro do clipe: o treino ancora as janelas positivas

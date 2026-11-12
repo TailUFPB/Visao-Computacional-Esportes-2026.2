@@ -15,8 +15,10 @@ rótulo (use --show-score só para depurar).
 
 Arremesso pede o frame do release: o primeiro "a" pausa o vídeo; ajuste
 com ← → (ou , .) até a bola sair da mão e aperte "a" de novo (Esc cancela).
-Esse frame vira o centro do clipe: é nele que o treino ancora as janelas
-positivas e a avaliação mede o acerto no tempo.
+Rebote pede o frame da posse do mesmo jeito: o primeiro "e" pausa; ajuste
+até o jogador pegar a bola e aperte "e" de novo. Esse frame vira o centro
+do clipe: é nele que o treino ancora as janelas positivas e a avaliação
+mede o acerto no tempo.
 
 Jogador errado em destaque (ex.: quem pegou o rebote é outro)? Aperte "t" e
 clique no jogador certo: ele ganha um clipe próprio (mesma janela,
@@ -24,7 +26,7 @@ source=manual), que entra logo depois do atual. O clipe atual continua
 valendo para o jogador dele (em geral "não").
 
 Teclas (também na tela e na ajuda, tecla h):
-    a  arremesso (2x)     n  não arremesso      e  rebote      u  incerto
+    a  arremesso (2x)     n  não arremesso      e  rebote (2x)      u  incerto
     espaço  reproduz/pausa       ← → , .  frame anterior/seguinte
     - +  velocidade              clique na linha do tempo: vai ao frame
     z  desfaz o último rótulo (repetível) e volta àquele clipe
@@ -83,6 +85,7 @@ from src.actions.shot_dataset import (
     LABEL_REBOUND,
     LABEL_SHOT,
     LABEL_UNSURE,
+    MOMENT_LABELS,
     SOURCE_MANUAL,
     VALID_LABELS,
     Clip,
@@ -96,6 +99,23 @@ from src.actions.shot_dataset import (
 KEY_LABELS = {"a": LABEL_SHOT, "n": LABEL_NO_SHOT, "e": LABEL_REBOUND, "u": LABEL_UNSURE}
 WINDOW = "Anotacao de arremessos"
 IDLE_MS = 30     # pausado: ainda acorda para o mouse e para o aviso sumir
+
+
+def label_key(key: str, marking: str) -> Tuple[str, Optional[str]]:
+    """Tecla de rótulo -> (novo modo de marcação, rótulo a gravar ou None).
+
+    Arremesso e rebote pedem o instante (MOMENT_LABELS): o primeiro "a"/"e"
+    só arma a marcação, e a mesma tecla (ou Enter) grava. Outra tecla de
+    instante troca o que está sendo marcado; "n"/"u" gravam direto.
+    """
+    if key == "enter":
+        return ("", marking) if marking else (marking, None)
+    label = KEY_LABELS.get(key)
+    if label is None:
+        return marking, None
+    if label in MOMENT_LABELS and marking != label:
+        return label, None
+    return "", label
 
 
 def parse_args() -> argparse.Namespace:
@@ -122,7 +142,7 @@ def parse_args() -> argparse.Namespace:
 
 def _snapshot(clip: Clip) -> Dict[str, object]:
     """Campos que a anotação altera — o suficiente para desfazer."""
-    return {f: getattr(clip, f) for f in ("label", "center_frame", "annotator", "labeled_at")}
+    return {f: getattr(clip, f) for f in ("label", "center_frame", "annotator", "labeled_at", "moment_marked")}
 
 
 def read_frames(video_path: Path, start: int, end: int) -> List[Tuple[int, np.ndarray]]:
@@ -287,7 +307,7 @@ def main() -> int:
     state: Optional[ViewState] = None
     while pos >= 0:
         if pos >= len(queue):
-            end_state = state or ViewState(0, len(queue), queue[-1], 0, False, speed, False, "", session)
+            end_state = state or ViewState(0, len(queue), queue[-1], 0, False, speed, "", "", session)
             end_state.last = last_text()
             window.show(ui.end_screen(len(queue), end_state))
             key = read_key(IDLE_MS)
@@ -312,7 +332,7 @@ def main() -> int:
         target = ClipTarget(game, clip, [f for f, _ in frames], frames[0][1].shape[:2])
 
         state = ViewState(pos=pos, total=len(queue), clip=clip, index=0, playing=True, speed=speed,
-                          marking=False, last=last_text(), session=session, show_score=args.show_score)
+                          marking="", last=last_text(), session=session, show_score=args.show_score)
         window.picking, window.click = False, None
         action = None
         dirty = True
@@ -367,12 +387,14 @@ def main() -> int:
             if key == "t" and not state.marking:
                 state.playing, state.picking = False, True
                 window.picking = True
-            elif key == "a" and not state.marking:
-                state.playing, state.marking = False, True
             elif key in KEY_LABELS or (key == "enter" and state.marking):
-                label = KEY_LABELS.get(key, LABEL_SHOT)
+                state.marking, label = label_key(key, state.marking)
+                if label is None:
+                    state.playing = False
+                    continue
                 history.append((pos, clip, _snapshot(clip)))
-                if label == LABEL_SHOT:
+                clip.moment_marked = label in MOMENT_LABELS
+                if clip.moment_marked:
                     clip.center_frame = target.frame_ids[state.index]
                 clip.label = label
                 clip.annotator = args.annotator
@@ -384,7 +406,7 @@ def main() -> int:
                 print(f"[{pos + 1}/{len(queue)}] {clip.clip_id} -> {clip.label}")
                 action = "next"
             elif key == "esc" and state.marking:
-                state.marking = False
+                state.marking = ""
             elif key == "z" and history:
                 pos = undo()
                 action = "goto"

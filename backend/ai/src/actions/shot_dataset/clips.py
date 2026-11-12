@@ -29,6 +29,9 @@ LABEL_PENDING = ""
 VALID_LABELS = {LABEL_SHOT, LABEL_NO_SHOT, LABEL_UNSURE, LABEL_REBOUND, LABEL_PENDING}
 # Negativos do modelo de arremesso (o rebote é separado só para medir e, no futuro, contar)
 NEGATIVE_LABELS = (LABEL_NO_SHOT, LABEL_REBOUND)
+# Rótulos cujo center_frame é um instante marcado à mão: o release do arremesso
+# e a posse do rebote. É nele que o treino ancora as janelas positivas.
+MOMENT_LABELS = (LABEL_SHOT, LABEL_REBOUND)
 
 # Resultado do arremesso (só em label=shot)
 OUTCOME_MAKE = "make"
@@ -55,6 +58,7 @@ SOURCE_RULE = "rule"        # pico do score da regra
 SOURCE_PRIOR = "prior"      # detector marcou jump-shot/layup-dunk
 SOURCE_RANDOM = "random"    # amostra aleatória: mede o que a regra deixa passar
 SOURCE_MANUAL = "manual"    # arremesso perdido, adicionado à mão
+SOURCE_POST_SHOT = "post_shot"  # outro jogador logo depois de um arremesso rotulado (candidato a rebote)
 
 
 @dataclass
@@ -75,6 +79,9 @@ class Clip:
     shot_type: str = ""             # "" (sem tipo) ou uma chave de SHOT_TYPE_NAMES
     outcome_annotator: str = ""
     outcome_at: str = ""
+    # center_frame foi marcado à mão no instante do lance (MOMENT_LABELS). Os
+    # rebotes rotulados antes da marcação da posse ficam False e não ancoram o treino.
+    moment_marked: bool = False
 
     @property
     def clip_id(self) -> str:
@@ -115,6 +122,8 @@ def load_clips(path: Union[str, Path]) -> List[Clip]:
                 outcome_annotator=row.get("outcome_annotator") or "",
                 # outcome_labeled_at: nome da coluna na primeira versão do --outcome
                 outcome_at=row.get("outcome_at") or row.get("outcome_labeled_at") or "",
+                # coluna nova: CSVs antigos não têm (rebotes sem posse marcada)
+                moment_marked=(row.get("moment_marked") or "").strip().lower() in ("true", "1"),
             )
             if clip.label not in VALID_LABELS:
                 raise ValueError(f"{path}: label inválido {clip.label!r} em {clip.clip_id}")
@@ -242,7 +251,7 @@ def same_shot_twins(clips: Sequence[Clip], tolerance_frames: int = 15) -> Dict[s
 
 
 OUTCOME_FIELDS = ("outcome", "rim_frame", "shot_type", "outcome_annotator", "outcome_at")
-LABEL_MERGE_FIELDS = ("label", "center_frame", "annotator", "labeled_at", "notes")
+LABEL_MERGE_FIELDS = ("label", "center_frame", "annotator", "labeled_at", "notes", "moment_marked")
 
 
 @dataclass
@@ -272,9 +281,11 @@ def merge_labels(target: List[Clip], source: Sequence[Clip], tolerance_frames: i
                 by_key[clip_key(copy)] = copy
                 report.added.append(copy.clip_id)
             continue
-        if theirs.label in (LABEL_PENDING, ours.label):
+        if _gains_moment(ours, theirs):
+            names = report.refined
+        elif theirs.label in (LABEL_PENDING, ours.label):
             continue
-        if ours.label == LABEL_PENDING:
+        elif ours.label == LABEL_PENDING:
             names = report.labeled
         elif (ours.label, theirs.label) == (LABEL_NO_SHOT, LABEL_REBOUND):
             names = report.refined
@@ -285,6 +296,11 @@ def merge_labels(target: List[Clip], source: Sequence[Clip], tolerance_frames: i
             setattr(ours, name, getattr(theirs, name))
         names.append(ours.clip_id)
     return report
+
+
+def _gains_moment(ours: Clip, theirs: Clip) -> bool:
+    """Mesmo rótulo, mas só a outra cópia marcou o instante (ex.: posse do rebote)."""
+    return ours.label == theirs.label != LABEL_PENDING and theirs.moment_marked and not ours.moment_marked
 
 
 @dataclass

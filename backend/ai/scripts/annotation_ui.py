@@ -59,8 +59,14 @@ class LabelStyle:
 LABEL_STYLES: Dict[str, LabelStyle] = {
     LABEL_SHOT: LabelStyle("A", "Arremesso", "tenta arremessar (marca o release)", (46, 204, 113)),
     LABEL_NO_SHOT: LabelStyle("N", "Não arremesso", "passe, toco, finta, corrida", (231, 76, 60)),
-    LABEL_REBOUND: LabelStyle("E", "Rebote", "disputa ou pega a bola após arremesso", (52, 152, 219)),
+    LABEL_REBOUND: LabelStyle("E", "Rebote", "pega a bola após arremesso (marca a posse)", (52, 152, 219)),
     LABEL_UNSURE: LabelStyle("U", "Incerto", "troca de ID ou jogador escondido", (155, 89, 182)),
+}
+
+# Rótulos que pedem um instante: (nome do instante, quando ele acontece)
+MOMENTS: Dict[str, Tuple[str, str]] = {
+    LABEL_SHOT: ("release", "a bola sai da mão"),
+    LABEL_REBOUND: ("posse", "o jogador pega a bola"),
 }
 
 SPEEDS = (0.25, 0.5, 0.75, 1.0, 1.5, 2.0)
@@ -283,7 +289,7 @@ class ViewState:
     index: int                 # frame atual dentro do clipe
     playing: bool
     speed: float
-    marking: bool              # esperando o frame do release
+    marking: str               # rótulo cujo instante está sendo marcado ("" = nenhum)
     last: str                  # "clipe → rótulo" do último rótulo salvo
     session: Session
     show_score: bool = False
@@ -496,8 +502,10 @@ class AnnotatorUI:
             p.text((vw // 2 + 60, 52), "Cria um clipe dele, logo depois deste (este continua aberto)   ·   "
                    "← → muda o frame   ·   Esc cancela", 15, TEXT, False, "mm")
         elif s.marking:
-            p.text((vw // 2 + 60, 24), "MARQUE O RELEASE", 22, RELEASE, True, "mm")
-            p.text((vw // 2 + 60, 52), "← → até o frame em que a bola sai da mão, depois A   ·   Esc cancela",
+            moment, when = MOMENTS[s.marking]
+            key = LABEL_STYLES[s.marking].key
+            p.text((vw // 2 + 60, 24), f"MARQUE O {moment.upper()}", 22, RELEASE, True, "mm")
+            p.text((vw // 2 + 60, 52), f"← → até o frame em que {when}, depois {key}   ·   Esc cancela",
                    15, TEXT, False, "mm")
         else:
             p.text((vw // 2 + 60, 26), "Este jogador (amarelo) tenta um arremesso?", 22, TEXT, True, "mm")
@@ -544,7 +552,7 @@ class AnnotatorUI:
         y += 24
         for label, st in LABEL_STYLES.items():
             current = s.clip.label == label
-            armed = s.marking and label == LABEL_SHOT
+            armed = s.marking == label
             _rect(canvas, x, y, x + size, y + 42, PANEL_HI if current or armed else BG)
             _rect(canvas, x, y, x + 5, y + 42, st.color)
             if current or armed:
@@ -552,7 +560,7 @@ class AnnotatorUI:
             _rect(canvas, x + 14, y + 7, x + 42, y + 35, PANEL_HI)
             _rect(canvas, x + 14, y + 7, x + 42, y + 35, BORDER, 1)
             p.text((x + 28, y + 21), st.key, 16, TEXT, True, "mm")
-            p.text((x + 54, y + 4), "Confirmar release" if armed else st.name, 16,
+            p.text((x + 54, y + 4), f"Confirmar {MOMENTS[label][0]}" if armed else st.name, 16,
                    RELEASE if armed else st.color, True)
             p.text((x + 54, y + 24), "neste frame" if armed else st.hint, 12, MUTED)
             if current:
@@ -565,8 +573,9 @@ class AnnotatorUI:
         if s.picking:
             keys = [("clique", "escolher jogador"), ("← →", "mudar frame"), ("Esc", "cancelar")]
         elif s.marking:
-            keys = [("← →", "ajustar frame"), ("A Enter", "confirmar"), ("Esc", "cancelar"),
-                    ("N E U", "trocar rótulo"), ("clique", "ir ao frame")]
+            others = " ".join(st.key for lb, st in LABEL_STYLES.items() if lb != s.marking)
+            keys = [("← →", "ajustar frame"), (f"{LABEL_STYLES[s.marking].key} Enter", "confirmar"),
+                    ("Esc", "cancelar"), (others, "trocar rótulo"), ("clique", "ir ao frame")]
         else:
             keys = [("Espaço", "play / pausa"), ("← →", "frame a frame"), ("− +", "velocidade"),
                     ("R", "recomeçar"), ("P  B", "pular / voltar"), ("Z", "desfazer"),
@@ -604,11 +613,12 @@ class AnnotatorUI:
 
         if s.clip.center_frame in target.frame_ids:
             c = target.frame_ids.index(s.clip.center_frame)
-            shot = s.clip.label == LABEL_SHOT
-            color = LABEL_STYLES[LABEL_SHOT].color if shot else MUTED
+            # Arremessos antigos não têm moment_marked, mas sempre tiveram o release marcado
+            marked = s.clip.label == LABEL_SHOT or (s.clip.label == LABEL_REBOUND and s.clip.moment_marked)
+            color = LABEL_STYLES[s.clip.label].color if marked else MUTED
             cx = int(x1 + (c + 0.5) * cell)
             cv2.line(canvas, (cx, ty1 - 4), (cx, ty2 + 4), _bgr(color), 2)
-            p.text((cx, ty2 + 5), "release" if shot else "centro", 12, color, True, "ma")
+            p.text((cx, ty2 + 5), MOMENTS[s.clip.label][0] if marked else "centro", 12, color, True, "ma")
 
         # Rodapé: legenda, último rótulo e sessão.
         y = ty2 + 22
@@ -651,7 +661,7 @@ class AnnotatorUI:
         col += 10
         tips = [
             "Arremesso pede o release: o primeiro A pausa; ajuste com ← → até a bola sair da mão e aperte A de novo.",
-            "Rebote (disputar ou pegar a bola depois de um arremesso) é E, não N.",
+            "Rebote (pegar a bola depois de um arremesso) é E, não N; também pede o frame da posse (E 2x).",
             "Se o alvo some na linha do tempo (faixa vermelha) no instante do lance, é U.",
             "Use − para câmera lenta nos lances rápidos e F para tirar o escurecimento da quadra.",
             "Jogador errado em destaque? T e clique no certo: ele ganha um clipe próprio, logo depois deste.",
