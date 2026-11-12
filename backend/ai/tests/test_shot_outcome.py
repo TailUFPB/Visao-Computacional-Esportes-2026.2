@@ -5,22 +5,28 @@ import pytest
 
 from src.actions.shot_dataset import (
     LABEL_NO_SHOT,
+    LABEL_REBOUND,
     LABEL_SHOT,
     NO_RIM_FRAME,
     OUTCOME_MAKE,
     OUTCOME_MISS,
     OUTCOME_PENDING,
+    SHOT_TYPE_DUNK,
     SHOT_TYPE_FREE_THROW,
+    SHOT_TYPE_JUMP_SHOT,
+    SHOT_TYPE_LAYUP,
     Clip,
     GameTracks,
     RimPosition,
     guess_rim,
     load_clips,
     load_rims,
+    merge_labels,
     merge_outcomes,
     same_shot_twins,
     save_clips,
     save_rims,
+    shot_type_review_queue,
 )
 from src.detectors.players.classes import PLAYER, RIM
 
@@ -62,6 +68,33 @@ def test_invalid_outcome_is_rejected(tmp_path):
     save_clips(path, [clip(1, 100, outcome="cesta")])
     with pytest.raises(ValueError, match="outcome inválido"):
         load_clips(path)
+
+
+@pytest.mark.parametrize("shot_type", [SHOT_TYPE_JUMP_SHOT, SHOT_TYPE_LAYUP, SHOT_TYPE_DUNK])
+def test_shot_types_round_trip_csv(tmp_path, shot_type):
+    path = tmp_path / "clips.csv"
+    save_clips(path, [clip(1, 100, outcome=OUTCOME_MAKE, shot_type=shot_type)])
+    (loaded,) = load_clips(path)
+    assert loaded.shot_type == shot_type
+
+
+def test_invalid_shot_type_is_rejected(tmp_path):
+    path = tmp_path / "clips.csv"
+    save_clips(path, [clip(1, 100, shot_type="gancho")])
+    with pytest.raises(ValueError, match="shot_type inválido"):
+        load_clips(path)
+
+
+def test_type_review_queue_has_only_shots_with_outcome_and_no_type():
+    clips = [
+        clip(1, 100, outcome=OUTCOME_MAKE),                                   # entra
+        clip(2, 200, outcome=OUTCOME_MISS, shot_type=SHOT_TYPE_LAYUP),        # já tem tipo
+        clip(3, 300),                                                         # sem resultado
+        clip(4, 400, label=LABEL_NO_SHOT),                                    # não é arremesso
+        clip(5, 500, game_id="H", outcome=OUTCOME_MAKE),                      # outro jogo
+    ]
+    assert [c.clip_id for c in shot_type_review_queue(clips, ["G"])] == ["G:1:100"]
+    assert len(shot_type_review_queue(clips)) == 2
 
 
 def test_same_shot_twins_finds_id_switch_duplicates():
@@ -154,3 +187,65 @@ def test_merge_outcomes_fills_only_pending():
     assert (ours[1].outcome, ours[2].outcome, ours[2].shot_type, ours[2].outcome_annotator) == \
         (OUTCOME_MISS, OUTCOME_MISS, SHOT_TYPE_FREE_THROW, "pedro")
     assert (ours[3].outcome, ours[3].rim_frame, ours[3].center_frame) == (OUTCOME_MAKE, 740, 700)
+
+
+def test_merge_outcomes_copies_type_when_outcome_matches():
+    ours = [
+        clip(1, 100, outcome=OUTCOME_MAKE, rim_frame=140),                                # sem tipo aqui
+        clip(2, 300, outcome=OUTCOME_MAKE, rim_frame=340, shot_type=SHOT_TYPE_DUNK),      # tipo diferente lá
+        clip(3, 500, outcome=OUTCOME_MISS, rim_frame=540, shot_type=SHOT_TYPE_LAYUP),     # sem tipo lá
+    ]
+    theirs = [
+        clip(1, 100, outcome=OUTCOME_MAKE, rim_frame=140, shot_type=SHOT_TYPE_LAYUP),
+        clip(2, 300, outcome=OUTCOME_MAKE, rim_frame=340, shot_type=SHOT_TYPE_LAYUP),
+        clip(3, 500, outcome=OUTCOME_MISS, rim_frame=540),
+    ]
+    report = merge_outcomes(ours, theirs)
+    assert report.typed == ["G:1:100"] and report.same == ["G:3:500"]
+    assert len(report.conflicts) == 1 and report.conflicts[0].startswith("G:2:300")
+    assert [c.shot_type for c in ours] == [SHOT_TYPE_LAYUP, SHOT_TYPE_DUNK, SHOT_TYPE_LAYUP]
+
+
+def test_merge_labels_adds_new_games_and_keeps_existing_labels():
+    ours = [
+        clip(1, 100, label=""),                # pendente aqui
+        clip(2, 300, label=LABEL_NO_SHOT),     # vira rebote
+        clip(3, 500, label=LABEL_SHOT),        # divergente: fica o daqui
+    ]
+    theirs = [
+        clip(1, 100, label=LABEL_REBOUND, annotator="pedro"),
+        clip(2, 300, label=LABEL_REBOUND),
+        clip(3, 500, label=LABEL_NO_SHOT),
+        clip(7, 100, game_id="NOVO", outcome=OUTCOME_MAKE, shot_type=SHOT_TYPE_LAYUP),
+        clip(8, 900, label=""),                # candidato novo, ainda pendente
+    ]
+    report = merge_labels(ours, theirs)
+    assert report.labeled == ["G:1:100"] and report.refined == ["G:2:300"]
+    assert report.added == ["NOVO:7:100", "G:8:900"]
+    assert len(report.conflicts) == 1 and report.conflicts[0].startswith("G:3:500")
+    by_id = {c.clip_id: c for c in ours}
+    assert by_id["G:1:100"].label == LABEL_REBOUND and by_id["G:1:100"].annotator == "pedro"
+    assert by_id["G:3:500"].label == LABEL_SHOT
+    assert by_id["NOVO:7:100"].shot_type == SHOT_TYPE_LAYUP
+    assert by_id["NOVO:7:100"] is not theirs[3]
+
+
+def test_merge_labels_keeps_release_adjusted_in_the_other_copy():
+    ours = [Clip("G", 1, 100, 70, 130, "rule")]
+    theirs = [Clip("G", 1, 108, 70, 130, "rule", label=LABEL_SHOT)]
+    report = merge_labels(ours, theirs)
+    assert report.labeled == ["G:1:108"] and (ours[0].label, ours[0].center_frame) == (LABEL_SHOT, 108)
+
+
+def test_three_copies_merge_into_one_dataset():
+    """Três pessoas, cada uma em jogos diferentes: tudo chega à cópia final."""
+    final: list = []
+    for game_id, shot_type in (("A", SHOT_TYPE_JUMP_SHOT), ("B", SHOT_TYPE_DUNK), ("C", SHOT_TYPE_LAYUP)):
+        copy = [clip(1, 100, game_id=game_id, outcome=OUTCOME_MAKE, rim_frame=140, shot_type=shot_type),
+                clip(2, 300, game_id=game_id, label=LABEL_REBOUND)]
+        merge_labels(final, copy)
+        assert merge_outcomes(final, copy).conflicts == []
+    assert len(final) == 6
+    assert {c.shot_type for c in final if c.label == LABEL_SHOT} == \
+        {SHOT_TYPE_JUMP_SHOT, SHOT_TYPE_DUNK, SHOT_TYPE_LAYUP}
+    assert sum(c.label == LABEL_REBOUND for c in final) == 3
