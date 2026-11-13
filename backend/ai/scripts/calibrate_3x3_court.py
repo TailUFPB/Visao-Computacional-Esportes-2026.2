@@ -230,6 +230,12 @@ class Calibrator:
         self.recompute()
 
     def undo(self):
+        if self.rim_clicks is not None:  # marcando o aro: desfaz só o clique do aro
+            if self.rim_clicks:
+                self.rim_clicks.pop()
+            else:
+                self.rim_clicks = None  # nenhum clique ainda: sai do modo aro
+            return
         if not self.history:
             return
         kind, key = self.history.pop()
@@ -377,13 +383,7 @@ def main():
         elif key == ord("d"):
             calib.delete_selected()
         elif key == ord("z"):
-            if calib.rim_clicks is not None:  # marcando o aro: desfaz só o clique do aro
-                if calib.rim_clicks:
-                    calib.rim_clicks.pop()
-                else:
-                    calib.rim_clicks = None  # nenhum clique ainda: sai do modo aro
-            else:
-                calib.undo()
+            calib.undo()
         elif key == 13:
             if calib.result is not None:
                 break
