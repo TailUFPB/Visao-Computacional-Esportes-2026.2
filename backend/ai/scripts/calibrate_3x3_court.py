@@ -377,7 +377,13 @@ def main():
         elif key == ord("d"):
             calib.delete_selected()
         elif key == ord("z"):
-            calib.undo()
+            if calib.rim_clicks is not None:  # marcando o aro: desfaz só o clique do aro
+                if calib.rim_clicks:
+                    calib.rim_clicks.pop()
+                else:
+                    calib.rim_clicks = None  # nenhum clique ainda: sai do modo aro
+            else:
+                calib.undo()
         elif key == 13:
             if calib.result is not None:
                 break
