@@ -161,9 +161,13 @@ class StatsStep(PipelineStep):
 
         if self.shot_outcomes is not None and self.tracker.recorded_shots:
             # Antes do shotmap e do results.json: a checagem da bola tira passes e dribles da lista
-            with step("Acerto/erro dos arremessos (bola e rede)"):
-                self.tracker.recorded_shots, self.shot_results = self.shot_outcomes(
-                    self.tracker.recorded_shots, self.tracker.fps)
+            try:
+                with step("Acerto/erro dos arremessos (bola e rede)"):
+                    shots, results = self.shot_outcomes(self.tracker.recorded_shots, self.tracker.fps)
+                self.tracker.recorded_shots, self.shot_results = shots, results
+            except Exception as e:  # o acerto/erro é opcional: não pode impedir de salvar o resto
+                console.print(f"[yellow]![/] Acerto/erro falhou ({e}); seguindo com result null.")
+                self.shot_results = None
 
         self._print_report(df)
         self._save_outputs(df)
