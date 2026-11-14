@@ -40,9 +40,31 @@ models/
 ├── seg/yolo26m-seg.pt                    # segmentação (recorte do uniforme)
 ├── court_keypoint/yolo26l-court-v1a-teste.pt   # só no pipeline 5x5
 ├── pose/yolo11n-pose.pt                  # pose para o classificador de arremesso
-└── shooting/shot_gbm.joblib              # classificador de arremesso (docs/modelos/arremesso.md)
+├── shooting/shot_gbm.joblib              # classificador de arremesso (docs/modelos/arremesso.md)
+├── shooting/outcome_gbm.joblib           # acerto/erro do arremesso
+└── shooting/outcome_params.json          # parâmetros do acerto/erro no pipeline
 fashionclip_trained/best_model/           # opcional, --teams fashionclip
 ```
+
+#### Versões dos modelos treinados aqui
+
+Métricas na validação, detalhes em [`docs/modelos/arremesso.md`](../../docs/modelos/arremesso.md)
+e no [relatório da Task 4](../../docs/relatorios/chaves/task4/README.md).
+
+| Arquivo em `models/` | O que é | Autor | Métrica |
+|---|---|---|---|
+| `shooting/shot_gbm.joblib` | arremesso **v6** (CNN + GBM), o padrão | Carlos | F1 por evento 0,65 (dataset v2); 0,72 retreinado na v4 |
+| `shooting/shot_gbm_v3.joblib` … `_v6.joblib` | versões anteriores, para comparação | Carlos | v3 + refratário 0,65; v5 0,52 |
+| `shooting/shot_gbm_joao_v4.joblib`, `_joao_v5.joblib` | variantes do João (não são o v4 e o v5 do Carlos) | João Sampaio | 0,644 e 0,533 |
+| `shooting/outcome_gbm.joblib` | acerto/erro (bola + rede + fluxo óptico) | João Sampaio, Pedro | acurácia 0,92 (v7); 0,91 no teste final |
+| `shooting/shot_gbm_sarah_v6v9.joblib` | receita do v6 treinada nos 11 jogos de treino do dataset v9 (`cnn_pw1_blend50_v9train`) | Sarah | validação F1 0,62 no v9 (o v6 original dá 0,56 no v9) |
+| `shooting/outcome_gbm_sarah_v9.joblib` | o GBM de acerto/erro retreinado no dataset v9 | Sarah | acurácia 0,91, F1 cesta 0,88 na validação do v9 |
+| `shooting/outcome_params.json` | offset release - evento e corte da bola para o pipeline (`predict_shot_outcomes.py --save-params`) | — | refazer ao trocar o modelo de arremesso |
+| `reid/osnet_x1_0_msmt17.pth` | Re-ID do tracking da Task 4 (HuggingFace `kaiyangzhou/osnet`) | — | só em `experiments/` |
+
+Modelo novo ganha arquivo novo com o autor no nome (`shot_gbm_<autor>_v<N>.joblib`) e uma linha
+nesta tabela. Nunca reaproveite o nome de outra pessoa: o v4 e o v5 do João já sobrescreveram os
+do Carlos uma vez.
 
 ### Vídeos
 
@@ -53,7 +75,7 @@ Salve em `backend/ai/videos/`. Vídeos nunca vão para o git; só os trechos `*_
 ## Do vídeo ao site, em 4 comandos
 
 ```bash
-# 1. Calibrar a quadra uma vez por vídeo (janela interativa)
+# 1. Calibrar a quadra uma vez por vídeo (janela interativa; tecla 'a' marca o aro, para dizer se foi cesta)
 uv run python scripts/calibrate_3x3_court.py --video videos/jogo.mp4
 
 # 2. Testar em 10 s de vídeo (300 frames)
@@ -119,6 +141,7 @@ Cada etapa é uma classe `PipelineStep` (`src/core/pipeline_step.py`) com `proce
 | `--detector-resolution 704` | jogadores pequenos na imagem (múltiplo de 32) |
 | `--dump-every N` | salva frames e previsões para avaliar contra anotação do CVAT |
 | `--teams fashionclip` | usa o modelo treinado em vez das cores do jogo |
+| `--shot-model none` | arremesso pela regra de pose; o padrão é o v6 em `models/shooting/shot_gbm.joblib` (sem o arquivo, cai na regra) |
 
 `uv run python main_3x3.py --help` lista todas.
 

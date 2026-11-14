@@ -137,9 +137,12 @@ de origem):
   é a da Dupla 2.
 - **`shooting_experiments.py` e `shooting_temporal.py` carregam sempre os jogos 5, 7, 8 e 9**
   (`NEW_GAMES`), mesmo nos experimentos que não os usam, e esses jogos não estão na v4. Para rodar,
-  foi usado um script de apoio fora do repo que zera `NEW_GAMES`.
+  foi usado um script de apoio fora do repo que zera `NEW_GAMES`. **Resolvido na branch
+  `integracao/unificacao`:** os dois scripts carregam só os jogos dos experimentos pedidos.
 - **Não há script para montar o cache de sequências** (`data/shooting/sequences/`), que o v6 exige.
   Ele foi montado chamando `load_game_sequences(..., build=True)`, cerca de 30 s por jogo.
+  **Resolvido na branch `integracao/unificacao`:** `shooting_experiments.py cache` monta as
+  features e as sequências.
 
 ### Como repetir este teste
 
@@ -171,44 +174,19 @@ uv run python scripts/extract_ball_windows.py                 # ~25 min nos 11 j
 uv run python scripts/shot_dataset.py outcome-features        # use --video JOGO=CAMINHO se o nome não bater
 uv run python scripts/eval_shot_outcome.py --save-model models/shooting/outcome_gbm.joblib
 
-# modelo v6 (precisa dos dois scripts de apoio abaixo)
+# modelo v6
 for g in LPB1_Jogo1 LPB1_Jogo2 LPB1_Jogo3 LPB1_Jogo4 LPB1_Jogo11 LPB1_Jogo12 LPB1_Jogo13 LPB1_Jogo14 LPB1_Jogo15 LPB1_Jogo16 LPB3_Jogo1; do
-  uv run python scripts/shooting_experiments.py cache $g     # ~1,5 a 6 min por jogo
+  uv run python scripts/shooting_experiments.py cache $g     # features + sequências, ~2 a 6,5 min por jogo
 done
-uv run python build_sequences.py LPB1_Jogo1 LPB1_Jogo2 LPB1_Jogo3 LPB1_Jogo13 LPB1_Jogo15 LPB3_Jogo1 LPB1_Jogo4 LPB1_Jogo11 LPB1_Jogo12 LPB1_Jogo16
-uv run python run_v6_v4data.py run cnn_pw1_blend50_v3games --seeds 1                         # ~10 min
-uv run python run_v6_v4data.py save cnn_pw1_blend50_v3games models/shooting/shot_gbm.joblib
+uv run python scripts/shooting_temporal.py run cnn_pw1_blend50_v3games --seeds 1                         # ~10 min
+uv run python scripts/shooting_temporal.py save cnn_pw1_blend50_v3games models/shooting/shot_gbm.joblib
 
 # de ponta a ponta (lê os vídeos de videos/ pelo caminho do cache)
 uv run python scripts/predict_shot_outcomes.py               # ~6 min; checagem da bola ligada (--no-ball-check desliga)
 ```
 
-**Scripts de apoio** (não estão no repo; crie em `backend/ai/`):
-
-```python
-# build_sequences.py: monta data/shooting/sequences/ (o v6 exige e nenhum script do repo monta)
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path.cwd()))
-from src.actions.shot_dataset import ShotDatasetLayout
-from src.actions.shot_dataset.sequence_cache import load_game_sequences
-layout = ShotDatasetLayout(Path("data/shooting"))
-for g in sys.argv[1:]:
-    load_game_sequences(layout, g)
-```
-
-```python
-# run_v6_v4data.py: roda shooting_temporal.py sem os jogos 5, 7, 8 e 9 (ausentes na v4)
-import runpy, sys
-from pathlib import Path
-scripts = Path.cwd() / "scripts"
-sys.path.insert(0, str(scripts)); sys.path.insert(0, str(Path.cwd()))
-import shooting_experiments as se
-se.NEW_GAMES = []
-se.ALL_TRAIN = list(se.V3_GAMES)
-sys.argv = [str(scripts / "shooting_temporal.py")] + sys.argv[1:]
-runpy.run_path(sys.argv[0], run_name="__main__")
-```
+Os dois scripts de apoio usados em 27/10 (`build_sequences.py` e `run_v6_v4data.py`) não são mais
+necessários na branch `integracao/unificacao`.
 
 Nesta rodada, o modelo v6 e o GBM de acerto/erro foram salvos fora do repo. Nenhum arquivo de
 código foi alterado.

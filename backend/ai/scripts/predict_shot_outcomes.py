@@ -19,6 +19,10 @@ inventa e acertos/erros trocados. É o número que um usuário veria.
 Uso:
     uv run python scripts/predict_shot_outcomes.py                     # jogos de validação
     uv run python scripts/predict_shot_outcomes.py --games LPB1_Jogo4
+    uv run python scripts/predict_shot_outcomes.py --save-params models/shooting/outcome_params.json
+
+--save-params grava a diferença release - evento e o corte da checagem da
+bola, que o main_3x3.py usa para dizer se cada arremesso foi cesta.
 """
 
 from __future__ import annotations
@@ -61,6 +65,7 @@ from src.actions.shot_dataset import (
 )
 from src.actions.shot_dataset.ball import detect_frames
 from src.actions.shot_dataset.outcome import OUTCOME_FEATURE_NAMES, ball_track, outcome_clips, outcome_features
+from src.actions.shot_outcome import OutcomeParams
 from src.core.console import console, info, step
 from src.detectors.players.rfdetr_detector import RFDETRDetector
 
@@ -84,6 +89,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--offset-cache", type=Path, default=Path("outputs/shooting/predict_offset.json"),
                         help="Guarda a diferença release - evento medida no treino (refeita se o modelo ou o "
                              "dataset mudar).")
+    parser.add_argument("--save-params", type=Path, default=None,
+                        help="Grava offset e corte da bola para o main_3x3.py (models/shooting/outcome_params.json).")
     parser.add_argument("--no-ball-check", action="store_true",
                         help="Não descarta os eventos em que a bola fica longe do aro.")
     return parser.parse_args()
@@ -158,6 +165,9 @@ def main() -> int:
     max_dist = None if args.no_ball_check else ball_check_cut(layout, clips, rims, train_games)
     if max_dist is not None:
         info("checagem da bola", f"bola a até {max_dist:.1f} larguras do aro (97% dos arremessos de treino)")
+    if args.save_params:
+        OutcomeParams(offset, max_dist, str(args.shot_model)).save(args.save_params)
+        info("parâmetros do pipeline", str(args.save_params))
 
     with step("Carregando o RF-DETR (bola onde o cache não cobre)"):
         detector = RFDETRDetector(weights_path=str(args.weights), confidence=0.05)

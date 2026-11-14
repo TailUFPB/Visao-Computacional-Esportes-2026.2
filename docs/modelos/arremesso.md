@@ -201,7 +201,10 @@ visível.
 | `e` (2x) | errou (no modo `--outcome`, `e` é *errou*, não rebote) |
 | `n` (depois do 1º `m`/`e`) | a bola não chegou ao aro (air ball, toco) |
 | `u` | incerto |
-| `l` | liga/desliga lance livre (`shot_type=free_throw`) |
+| `1` | tipo: arremesso (`shot_type=jump_shot`) |
+| `2` | tipo: bandeja (`shot_type=layup`) |
+| `3` | tipo: enterrada (`shot_type=dunk`) |
+| `l` | tipo: lance livre (`shot_type=free_throw`) |
 | `k` | remarca o aro com um clique |
 | `Esc` | cancela a marcação do frame do aro |
 | `z` `,` `.` espaço `r` `b` `p` `q` | como na anotação de arremesso |
@@ -216,6 +219,19 @@ visível.
 - **Critério:** é `make` se a bola passa pela cesta. Se o aro ou a bola
   estão escondidos, ou o vídeo corta antes, é `unsure`. Na dúvida, confira
   o placar.
+- **Tipo:** é obrigatório, e sem ele o resultado não é gravado. Apertar de
+  novo a tecla do tipo escolhido limpa a escolha.
+  - **Arremesso:** tentativa de fora, com a bola saindo da mão antes de
+    chegar ao aro.
+  - **Bandeja:** tentativa em movimento perto do aro, soltando a bola com a
+    mão acima da cabeça, sem empurrá-la para dentro.
+  - **Enterrada:** a mão leva a bola para dentro do aro.
+  - **Lance livre:** arremesso da linha, com o jogo parado.
+  - **Rebote:** não é tipo de arremesso. Continua sendo o rótulo `rebound`,
+    dado em `annotate_shot_clips.py` (tecla `e`).
+- **Arremessos já anotados:** `annotate_shot_outcomes.py --annotator <nome>
+  --type-review --game X` mostra os que têm resultado e não têm tipo. Cada
+  tecla de tipo grava e passa para o próximo, sem mudar o resultado.
 - **Aro por jogo:** a câmera é parada e o 3x3 tem uma cesta só, então a
   posição do aro é um ponto por jogo em `data/shooting/rims.json`. Na
   primeira vez em cada jogo, a ferramenta pede um clique no centro do aro
@@ -234,15 +250,18 @@ visível.
 - O resultado só vale em clipes `shot`: se um clipe é rotulado de novo
   como não arremesso, ele perde o resultado. `shot_dataset.py status`
   mostra o resultado por jogo e se o aro já foi marcado.
-- **Duas pessoas anotando:** cada uma anota numa cópia do dataset, em
+- **Várias pessoas anotando:** cada uma anota numa cópia do dataset, em
   jogos diferentes. Para juntar, quem tem a cópia mais nova (do Drive) põe
-  a outra em outra pasta e roda
+  cada outra cópia em outra pasta e roda, uma de cada vez,
   `uv run python scripts/shot_dataset.py merge-outcomes --from <pasta> --dry-run`
-  e, se estiver tudo certo, sem `--dry-run`. Só os resultados pendentes
-  são preenchidos (casando por `clip_id`, ou mesmo jogo e track com
-  release a ±15 frames). Nada é sobrescrito: as divergências aparecem como
-  conflito. Aros entram só para jogos que ainda não têm. Depois, `freeze`
-  numa versão nova.
+  e, se estiver tudo certo, sem `--dry-run`. O comando acrescenta os clipes
+  e os caches que faltam (jogos novos entram inteiros) e preenche só
+  rótulos, resultados e tipos pendentes. Os clipes casam pela janela, ou
+  por `clip_id`, ou por mesmo jogo e track com release a ±15 frames. Nada é
+  sobrescrito, e as divergências aparecem como conflito. A única exceção é
+  `no_shot` aqui e `rebound` lá, que vira `rebound`. Aros entram só para
+  jogos que ainda não têm. Depois, inclua os jogos novos com `split --add`
+  e rode `freeze` numa versão nova.
 
 ### 4. Treinar
 
@@ -411,6 +430,26 @@ uv run python scripts/run_shooting_detection_on_video.py --input videos/x.mp4 --
 
 Em código: `create_shooting_state_manager()` devolve o `ShootingStateManager`
 pronto para o `ShootingDetectionStep`.
+
+O `main_3x3.py` usa o mesmo modelo (`--shot-model`, padrão o v6). No fim do
+vídeo, `src/actions/shot_outcome.py` faz com cada arremesso o que o
+`predict_shot_outcomes.py` faz no dataset: acha a bola com limiar 0,05 na
+janela do arremesso, descarta o evento se a bola não chega perto do aro e
+passa bola + rede pelo GBM de acerto/erro, que preenche `shots[].result`.
+Os quadros são reduzidos a 360p, a resolução em que as features foram
+medidas. Precisa de três coisas; sem qualquer uma, `result` fica `null`:
+
+1. o aro marcado na calibração (`calibrate_3x3_court.py`, tecla `a`: borda
+   esquerda e borda direita);
+2. `models/shooting/outcome_gbm.joblib`;
+3. `models/shooting/outcome_params.json`, com a diferença release - evento e
+   o corte da bola medidos no treino para o detector em uso. Gere com
+   `predict_shot_outcomes.py --save-params models/shooting/outcome_params.json`
+   e refaça sempre que trocar o modelo de arremesso.
+
+O vídeo anotado é gravado antes dessa etapa, então o minimapa dele ainda
+mostra os eventos que a checagem da bola tira; o shotmap e o `results.json`,
+não.
 
 ## Resultados (dataset v2, out/2026)
 
@@ -723,11 +762,39 @@ nenhum ajuste:
 - **Incerteza:** com 6 cestas, 0,93 não é melhor que o 0,77 [0,72–0,82]
   da validação cruzada de 15 jogos (que deixa o Paulista de fora); mostra
   só que a regra não piora em outro torneio.
-- **Falta:** o GBM bola + rede + fluxo no Paulista. O `--final-test` faz
-  isso, mas precisa dos caches de bola dos 15 jogos de treino e validação
-  (não estão em todas as máquinas) e mede todos os jogos de `split.test`
-  juntos: só o FG% sai por jogo; acurácia e confusão somam Paulista e
-  LPB3.
+
+**GBM bola + rede + fluxo no Paulista (nov/2026, medido uma vez).** Os
+dados do Paulista entraram com `juntar_paulista.py --so-paulista-no-teste`
+(só o Paulista em `test` nesta rodada, para não somar com o LPB3), e o
+modelo foi treinado nos 259 arremessos de treino + validação:
+
+```bash
+uv run python scripts/eval_shot_outcome.py --final-test --out outputs/shooting/eval_outcome_test_paulista.json
+```
+
+| Método | Acurácia [IC 95%] | F1 make | Confusão [[VN FP] [FN VP]] |
+|---|---|---|---|
+| Sempre erro | 0,79 | 0 | [[22, 0], [6, 0]] |
+| Regra ball-in-basket | 0,75 | 0,63 | [[15, 7], [0, 6]] |
+| Regra da trajetória | 0,79 | 0,57 | [[18, 4], [2, 4]] |
+| Regra da rede (limiar 7,65 do treino) | 0,93 [0,77–0,98] | 0,86 | [[20, 2], [0, 6]] |
+| GBM bola | 0,86 | 0,67 | [[20, 2], [2, 4]] |
+| **GBM bola + rede + fluxo** | **0,96 [0,82–0,99]** | **0,91** | [[22, 0], [1, 5]] |
+
+- O GBM corrige os 2 erros que a regra da rede via como cesta (bola no
+  aro mexendo a rede), mas perde 1 das 6 cestas. AUC 1,00: a ordem dos
+  scores separa tudo, e a cesta perdida ficou só abaixo do corte de 0,5.
+- FG% por jogo: PAU3x3_Etapa2 25% real contra 20% previsto (20
+  arremessos); PAU3x3_Final 12% contra 12% (8).
+- O IC é de Wilson por arremesso. Com 6 cestas, 0,96 e 0,93 não se
+  distinguem. O que o teste mostra é que o modelo treinado só na LPB
+  (360p) **transfere para outro torneio, outra câmera e 720p** sem perder
+  qualidade: fica no nível da validação cruzada (0,85 [0,81–0,91]) e do
+  teste na LPB3 (0,91 [0,76–0,97]).
+- Atenção à referência: aqui só 21% dos arremessos são cesta, então
+  "sempre erro" já dá 0,79. O F1 de cesta (0,91) é a medida mais justa.
+- O resultado do LPB3 está em `outputs/shooting/eval_outcome_test_lpb3.json`.
+  Depois da rodada, o `splits.json` voltou a ter os quatro jogos em `test`.
 
 ## Versionamento do dataset (fora do git)
 

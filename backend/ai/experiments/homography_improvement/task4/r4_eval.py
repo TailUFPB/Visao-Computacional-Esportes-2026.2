@@ -33,6 +33,11 @@ GROUPS['testes'] = GROUPS['teste1'] + GROUPS['teste2'] + GROUPS['teste3']
 GROUPS['todos'] = GROUPS['dev'] + GROUPS['testes']
 CONFIGS = {E2: 'configs/paulista_e2.json', FINAL: 'configs/paulista_final.json'}
 
+# Raiz das saídas e pasta das referências; --root e --references trocam as duas, para medir
+# um conjunto de caches alternativo (ex.: o cache com todas as classes de jogador).
+OUT_ROOT = ROOT / 'outputs/task4'
+REF_DIR = HERE / 'references'
+
 
 def activate(stem, min_confidence=.05):
     game = E2 if stem.startswith(E2) else FINAL
@@ -45,7 +50,7 @@ def load(stem, base='frozen'):
     """Tracking da rodada 2 congelada, features com o time do modelo e embeddings x1_0."""
     import team_model
     activate(stem)
-    out = ROOT / 'outputs/task4' / stem
+    out = OUT_ROOT / stem
     folder = out / 'tracking_v2_r2pose'
     path = folder / f'{base}.jsonl'
     if not path.exists():
@@ -58,7 +63,7 @@ def load(stem, base='frozen'):
         for d in r['items']:
             d['team'] = team_model.label(teams, r['frame'], d['index'])
     embeddings = [json.loads(l) for l in (out / 'tracking_v2/reid_embeddings_x1.jsonl').read_text().splitlines()]
-    refs = json.loads((HERE / 'references' / f'{stem}.json').read_text())
+    refs = json.loads((REF_DIR / f'{stem}.json').read_text())
     return {'rows': rows, 'features': features, 'embeddings': embeddings, 'refs': refs}
 
 
@@ -100,7 +105,14 @@ def main():
     p.add_argument('--params', help='JSON com "parameters" de uma combinação')
     p.add_argument('--per-clip', action='store_true')
     p.add_argument('--write', help='grava o tracking refinado de cada trecho como tracking_v2_r2pose/<nome>.jsonl')
+    p.add_argument('--root', help='raiz das saídas (padrão outputs/task4)')
+    p.add_argument('--references', help='pasta das referências (padrão task4/references)')
     args = p.parse_args()
+    global OUT_ROOT, REF_DIR
+    if args.root:
+        OUT_ROOT = Path(args.root) if Path(args.root).is_absolute() else ROOT / args.root
+    if args.references:
+        REF_DIR = Path(args.references) if Path(args.references).is_absolute() else ROOT / args.references
     clips = {stem: load(stem) for stem in GROUPS[args.group]}
     if args.params:
         combos = [('params', json.loads(Path(args.params).read_text())['parameters'])]
@@ -114,7 +126,7 @@ def main():
             activate(stem)
             rows, relinks = refine(clip, params)
             if args.write:
-                out = ROOT / 'outputs/task4' / stem / 'tracking_v2_r2pose' / f'{args.write}.jsonl'
+                out = OUT_ROOT / stem / 'tracking_v2_r2pose' / f'{args.write}.jsonl'
                 out.write_text(''.join(json.dumps(r) + '\n' for r in rows))
             r = measure(clip, rows) | {'religacoes': relinks}
             results.append(r)

@@ -13,7 +13,7 @@ import csv
 import numpy as np
 import os
 
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
@@ -36,8 +36,18 @@ OUTCOME_MISS = "miss"
 OUTCOME_UNSURE = "unsure"   # aro ou bola escondidos, ou o vídeo corta antes
 OUTCOME_PENDING = ""
 VALID_OUTCOMES = {OUTCOME_MAKE, OUTCOME_MISS, OUTCOME_UNSURE, OUTCOME_PENDING}
+SHOT_TYPE_JUMP_SHOT = "jump_shot"
+SHOT_TYPE_LAYUP = "layup"
+SHOT_TYPE_DUNK = "dunk"
 SHOT_TYPE_FREE_THROW = "free_throw"
-VALID_SHOT_TYPES = {"", SHOT_TYPE_FREE_THROW}
+# Nome mostrado na anotação. Rebote não é tipo de arremesso: é o rótulo LABEL_REBOUND.
+SHOT_TYPE_NAMES = {
+    SHOT_TYPE_JUMP_SHOT: "arremesso",
+    SHOT_TYPE_LAYUP: "bandeja",
+    SHOT_TYPE_DUNK: "enterrada",
+    SHOT_TYPE_FREE_THROW: "lance livre",
+}
+VALID_SHOT_TYPES = {"", *SHOT_TYPE_NAMES}
 NO_RIM_FRAME = -1           # não marcado, ou a bola não chegou ao aro (air ball, toco)
 
 # Origem do candidato (combinadas com "+" quando coincidem)
@@ -62,7 +72,7 @@ class Clip:
     notes: str = ""
     outcome: str = OUTCOME_PENDING
     rim_frame: int = NO_RIM_FRAME   # frame em que a bola chega ao aro (entra, ou bate e sai)
-    shot_type: str = ""             # "" ou free_throw
+    shot_type: str = ""             # "" (sem tipo) ou uma chave de SHOT_TYPE_NAMES
     outcome_annotator: str = ""
     outcome_at: str = ""
 
@@ -207,6 +217,15 @@ def rebound_review_queue(
     return sorted(queue.values(), key=lambda c: (c.game_id, c.center_frame, c.track_id))
 
 
+def shot_type_review_queue(clips: Sequence[Clip], games: Optional[Sequence[str]] = None) -> List[Clip]:
+    """Arremessos que já têm resultado, mas ainda não têm tipo (anotados antes dos tipos)."""
+    return [
+        c for c in clips
+        if c.label == LABEL_SHOT and c.outcome != OUTCOME_PENDING and not c.shot_type
+        and (games is None or c.game_id in games)
+    ]
+
+
 def same_shot_twins(clips: Sequence[Clip], tolerance_frames: int = 15) -> Dict[str, List[str]]:
     """clip_id -> outros clipes shot do mesmo jogo com release a ±tolerance (troca de ID).
 
@@ -223,6 +242,49 @@ def same_shot_twins(clips: Sequence[Clip], tolerance_frames: int = 15) -> Dict[s
 
 
 OUTCOME_FIELDS = ("outcome", "rim_frame", "shot_type", "outcome_annotator", "outcome_at")
+LABEL_MERGE_FIELDS = ("label", "center_frame", "annotator", "labeled_at", "notes")
+
+
+@dataclass
+class LabelMergeReport:
+    """O que merge_labels fez com cada clipe da outra cópia."""
+    added: List[str] = field(default_factory=list)        # clipe que não existia aqui (ex.: jogo novo)
+    labeled: List[str] = field(default_factory=list)      # pendente aqui: rótulo copiado
+    refined: List[str] = field(default_factory=list)      # no_shot aqui, rebound lá: vira rebound
+    conflicts: List[str] = field(default_factory=list)    # rótulos diferentes: fica o daqui
+
+
+def merge_labels(target: List[Clip], source: Sequence[Clip], tolerance_frames: int = 15) -> LabelMergeReport:
+    """Copia para target os clipes e rótulos de outra cópia do clips.csv, sem sobrescrever rótulos.
+
+    Clipes que só existem na outra cópia entram inteiros, com o resultado. Os
+    demais casam pela janela (clip_key), que não muda quando o release é ajustado.
+    """
+    report = LabelMergeReport()
+    by_key = {clip_key(c): c for c in target}
+    for theirs in source:
+        ours = by_key.get(clip_key(theirs))
+        if ours is None:
+            near = find_nearby(target, theirs.game_id, theirs.track_id, theirs.center_frame, tolerance_frames)
+            if near is None:
+                copy = replace(theirs)
+                target.append(copy)
+                by_key[clip_key(copy)] = copy
+                report.added.append(copy.clip_id)
+            continue
+        if theirs.label in (LABEL_PENDING, ours.label):
+            continue
+        if ours.label == LABEL_PENDING:
+            names = report.labeled
+        elif (ours.label, theirs.label) == (LABEL_NO_SHOT, LABEL_REBOUND):
+            names = report.refined
+        else:
+            report.conflicts.append(f"{ours.clip_id}: aqui {ours.label}, lá {theirs.label}")
+            continue
+        for name in LABEL_MERGE_FIELDS:
+            setattr(ours, name, getattr(theirs, name))
+        names.append(ours.clip_id)
+    return report
 
 
 @dataclass
@@ -230,6 +292,7 @@ class OutcomeMergeReport:
     """O que merge_outcomes fez com cada arremesso com resultado da outra cópia."""
     copied: List[str] = field(default_factory=list)       # pendente aqui: copiado
     moved: List[str] = field(default_factory=list)        # "origem -> destino": release diferente
+    typed: List[str] = field(default_factory=list)        # mesmo resultado, sem tipo aqui: tipo copiado
     same: List[str] = field(default_factory=list)         # já igual aqui
     conflicts: List[str] = field(default_factory=list)    # diferente aqui: fica o daqui
     unmatched: List[str] = field(default_factory=list)    # nenhum clipe shot correspondente aqui
@@ -262,9 +325,13 @@ def merge_outcomes(
                 report.copied.append(ours.clip_id)
             else:
                 report.moved.append(f"{theirs.clip_id} -> {ours.clip_id}")
-        elif (ours.outcome, ours.shot_type) == (theirs.outcome, theirs.shot_type) \
-                and abs(ours.rim_frame - theirs.rim_frame) <= 3:
-            report.same.append(ours.clip_id)
+        elif ours.outcome == theirs.outcome and abs(ours.rim_frame - theirs.rim_frame) <= 3 \
+                and (not ours.shot_type or not theirs.shot_type or ours.shot_type == theirs.shot_type):
+            if not ours.shot_type and theirs.shot_type:
+                ours.shot_type = theirs.shot_type
+                report.typed.append(ours.clip_id)
+            else:
+                report.same.append(ours.clip_id)
         else:
             report.conflicts.append(
                 f"{ours.clip_id}: aqui {ours.outcome}/{ours.rim_frame}/{ours.shot_type or '-'}, "
