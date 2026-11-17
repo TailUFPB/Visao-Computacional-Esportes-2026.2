@@ -1,0 +1,5 @@
+# Não sobe arquivos de ambiente locais nem artefatos de build
+.env*
+!.env.example
+.next
+node_modules
