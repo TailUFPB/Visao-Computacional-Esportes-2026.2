@@ -21,14 +21,11 @@ import os
 import sys
 from pathlib import Path
 
-import httpx
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.export import slugify  # noqa: E402
-
-TIMEOUT_S = 60.0
+from src.export.publish import PublishError, post_results, with_metadata  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
@@ -47,21 +44,14 @@ def parse_args() -> argparse.Namespace:
 
 
 def apply_metadata(results: dict, args: argparse.Namespace) -> dict:
-    game = dict(results["game"])
-    for field, value in (("title", args.title), ("league", args.league), ("played_at", args.date),
-                         ("video_url", args.video_url)):
-        if value:
-            game[field] = value
-    game["slug"] = slugify(args.slug or game["title"])
-
     names = {}
     for item in args.team:
         key, sep, name = item.partition("=")
         if not sep or not name:
             raise SystemExit(f"--team precisa ser ID=NOME, recebi: {item!r}")
         names[key.strip()] = name.strip()
-    teams = [{**t, "name": names.get(t["key"], t["name"])} for t in results.get("teams", [])]
-    return {**results, "game": game, "teams": teams}
+    return with_metadata(results, title=args.title, slug=args.slug, league=args.league, played_at=args.date,
+                         video_url=args.video_url, team_names=names)
 
 
 def main() -> int:
@@ -77,17 +67,11 @@ def main() -> int:
     if args.dry_run:
         return 0
 
-    token = os.environ.get("SPOTAI_INGEST_TOKEN")
-    if not args.api_url or not token:
-        raise SystemExit("Defina SPOTAI_API_URL e SPOTAI_INGEST_TOKEN (variáveis de ambiente ou .env).")
     try:
-        response = httpx.post(f"{args.api_url.rstrip('/')}/v1/ingest", json=payload,
-                              headers={"Authorization": f"Bearer {token}"}, timeout=TIMEOUT_S)
-    except httpx.HTTPError as error:
-        raise SystemExit(f"Não foi possível falar com a API: {error}") from error
-    if response.status_code != 201:
-        raise SystemExit(f"A API recusou o envio ({response.status_code}): {response.text[:500]}")
-    print(f"Publicado: {args.api_url.rstrip('/')}/v1/games/{game['slug']}")
+        url = post_results(payload, args.api_url, os.environ.get("SPOTAI_INGEST_TOKEN"))
+    except PublishError as error:
+        raise SystemExit(str(error)) from error
+    print(f"Publicado: {url}")
     return 0
 
 
