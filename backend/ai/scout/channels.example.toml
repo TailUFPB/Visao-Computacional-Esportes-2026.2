@@ -1,0 +1,64 @@
+# Canais que o Scout monitora. Copie para channels.toml (que não vai para o git) e ajuste.
+#
+# channel_id é o id do canal, que começa com "UC" (não é o @apelido). Para achar: abra o canal no
+# YouTube, "Compartilhar canal" > "Copiar ID do canal".
+#
+# kind = "partner"      canal que autorizou o projeto; os jogos entram na fila de processamento.
+# kind = "third_party"  canal sem acordo; os jogos viram só sugestão, nada é baixado.
+
+[[channels]]
+channel_id = "UCxxxxxxxxxxxxxxxxxxxxxx"
+name = "Liga Paraibana de Basquete"
+kind = "partner"
+league = "LPB 3x3"
+# Pasta onde o parceiro entrega os arquivos originais (por exemplo, uma pasta sincronizada do Drive).
+# O nome do arquivo precisa conter o id do vídeo no YouTube, por exemplo "IFPB_x_BSL [dQw4w9WgXcQ].mp4".
+file_source = "videos/lpb/brutas"
+# Baixar direto do YouTube só com autorização do dono do canal. As políticas da API do YouTube
+# restringem cópias de vídeo, então o caminho recomendado é receber o arquivo original.
+allow_download = false
+# Calibrações já feitas neste ginásio e nesta posição de câmera. O Scout só reaproveita uma delas
+# se o enquadramento do vídeo novo conferir; senão o jogo fica aguardando calibração manual.
+calibrations = ["assets/calibration/Jogo8_IFPB_vs_BSL.json"]
+
+[[channels]]
+channel_id = "UCyyyyyyyyyyyyyyyyyyyyyy"
+name = "Federação Paulista de Basketball"
+kind = "third_party"
+league = "Paulista 3x3"
+
+[settings]
+# Buscas por palavra-chave para achar canais novos. Cada busca custa 100 unidades da cota diária
+# de 10.000; listar os uploads de um canal custa 2.
+search_queries = ["basquete 3x3 jogo completo"]
+max_uploads_per_channel = 25
+max_search_results = 25
+# Vídeo mais curto que isto é rejeitado sem gastar chamada ao modelo de linguagem.
+min_duration_s = 300
+# Confiança mínima da triagem para um jogo de parceiro entrar na fila sem conferência: low, medium ou high.
+triage_min_confidence = "high"
+max_triage_per_run = 50
+# Quem faz a triagem: "featherless" (cobrança por uso, bem barata) ou "anthropic".
+triage_provider = "featherless"
+# Modelo da triagem. Sem esta linha vale o padrão do provedor (microsoft/phi-4 na Featherless,
+# cerca de US$ 0,00006 por vídeo).
+# triage_model = "microsoft/phi-4"
+# Teto de gasto da triagem por execução, em dólares. Ao atingir, o resto fica para a próxima.
+triage_budget_usd_per_run = 0.05
+# Com saldo abaixo disto a triagem não roda.
+min_credits_usd = 1.0
+# Quantos jogos processar por execução do `run` (cada um ocupa a GPU por dezenas de minutos).
+max_jobs_per_run = 3
+# Argumentos extras para o main_3x3.py.
+pipeline_args = []
+
+# Limiares para publicar sem revisão. Jogo que falha em qualquer um vai para a fila de revisão.
+[quality]
+max_reprojection_error_m = 0.3
+min_kept_fraction = 0.6
+min_players = 4
+max_players = 10
+min_duration_s = 300
+max_duration_s = 1800
+max_shots_per_minute = 8.0
+max_speed_kmh = 32.0

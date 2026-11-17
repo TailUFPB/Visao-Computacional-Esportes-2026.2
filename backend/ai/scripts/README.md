@@ -10,6 +10,7 @@ Os que abrem janela (OpenCV/Tk) precisam de tela; não rodam em servidor.
 | `calibrate_3x3_court.py` | **calibração da quadra** de um vídeo (pontos, linhas e arcos). Gera `assets/calibration/<video>.json` |
 | `check_calibration_holdout.py` | mede a calibração em cliques de conferência que não entraram no ajuste |
 | `publish_results.py` | envia `outputs/<video>/stats/results.json` para a API do site |
+| `scout.py` | acha jogos de 3x3 no YouTube, processa e publica ([guia](../../../docs/guias/scout.md)) |
 | `test_stats.py` | teste rápido do pipeline 5x5 herdado (`--max-frames 300`) |
 
 ## Homografia (ferramentas e avaliação)

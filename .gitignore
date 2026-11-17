@@ -29,6 +29,13 @@ teste/
 # Saídas do pipeline
 outputs/
 
+# Scout: fila local, relatórios e a lista de canais de cada máquina
+backend/ai/scout/*.db
+backend/ai/scout/reports/
+backend/ai/scout/work/
+backend/ai/scout/*.lock
+backend/ai/scout/channels.toml
+
 # Calibração: o JSON é pequeno e versionado; a imagem de conferência não
 **/assets/calibration/*.png
 **/assets/calibration/conferencia/*.png
