@@ -139,7 +139,13 @@ def extend_game_split(split: GameSplit, game_ids: Sequence[str], val_games: Sequ
 
 def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
     """Congela uma versão do dataset: sha256 de cada arquivo + contagens de rótulos."""
-    files = sorted(layout.tracks_dir.glob("*.npz")) + sorted(layout.ball_dir.glob("*.npz")) + [
+    # emendas_*.json também sobem para o Drive com a pasta: sem eles no manifesto,
+    # a cópia não tem como ser conferida
+    files = (
+        sorted(layout.tracks_dir.glob("*.npz"))
+        + sorted(layout.ball_dir.glob("*.npz"))
+        + sorted(layout.root.glob("emendas_*.json"))
+    ) + [
         p for p in (layout.clips_csv, layout.splits_json, layout.rims_json, layout.outcome_features_csv)
         if p.exists()
     ]

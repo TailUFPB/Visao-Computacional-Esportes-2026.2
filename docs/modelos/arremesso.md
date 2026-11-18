@@ -796,6 +796,53 @@ uv run python scripts/eval_shot_outcome.py --final-test --out outputs/shooting/e
 - O resultado do LPB3 está em `outputs/shooting/eval_outcome_test_lpb3.json`.
   Depois da rodada, o `splits.json` voltou a ter os quatro jogos em `test`.
 
+## Tipos e enterrada (issue #33, nov/2026)
+
+Dez jogos reanotados com o critério novo (bandeja e enterrada são
+arremesso, rebote à parte, tipo em todo arremesso): LPB1_Jogo1, 4, 8, 16,
+LPB2_Jogo1, 2, LPB3_Jogo3, 6a, 7 e PAU3x3_Etapa2. São 245 arremessos:
+152 arremessos de média/longa distância, 55 bandejas, 32 lances livres e
+**6 enterradas**. Medida por evento (mesmo track, até 1 s), com validação
+deixando um jogo de fora: o modelo de cada jogo é treinado sem ele.
+
+```bash
+uv run python scripts/eval_shot_types.py --pools todos   # detecção e tipo por tipo
+uv run python scripts/eval_rim_attempts.py               # detector do aro + combinação
+uv run python scripts/eval_rim_attempts.py --save-model models/shooting/rim_attempt_gbm.joblib
+```
+
+| Detector | Precisão | Recall | F1 | Enterradas | Bandejas |
+|---|---|---|---|---|---|
+| v3 (produção), 9 jogos que ele não viu | 0,57 | 0,34 | 0,43 | 2/6 | 9/54 |
+| Pose (GBM retreinado, enter 0,95) | 0,58 | 0,47 | 0,52 | 1/6 | 14/55 |
+| **Pose (enter 0,97) + aro (0,5)** | **0,70** | **0,54** | **0,61** | **5/6** | **32/55** |
+
+- **O detector de pose não vê enterrada.** O gesto é curto, debaixo do aro,
+  e a pose em 360p falha ali.
+- **Detector do aro.** Episódio = frames com a bola (do cache de tracks,
+  conf 0,5) a até 1,5 largura de aro do aro marcado (`rims.json`). Os 2
+  jogadores com o punho mais perto do aro no segundo anterior viram
+  candidatos; o evento fica no frame do punho mais alto. Um GBM decide se
+  o par (episódio, jogador) é arremesso. Os eventos dele entram quando não
+  há evento de pose a até 1 s.
+- A combinação melhora o F1 nos 10 jogos (0,39 a 0,74 por jogo). O recall
+  de enterrada é 5/6 (IC 95% 0,44–0,97): com 6 casos o intervalo é largo.
+- **Tipo.** Um GBM multiclasse com posição em relação ao aro, altura do
+  punho, salto, deslocamento e classe do detector separa bem arremesso
+  (F1 0,84) e lance livre (0,75), razoável bandeja (0,64), mas **não
+  separa enterrada de bandeja** (enterrada: P 0,19, R 0,50, F1 0,27). As
+  features das duas coincidem; em 360p o aro tem ~15 px e o punho não
+  aparece acima dele. Juntas, "bandeja/enterrada" fica em torno de 0,75.
+- Ciclo de anotação: os 68 disparos da combinação fora de qualquer clipe
+  foram exportados e anotados: 29 eram arremessos (11 dos 20 do aro). Os
+  números acima já são com eles.
+- O limiar foi escolhido nos mesmos dados fora da amostra (como no
+  treino): o número é levemente otimista.
+- **Ainda não está no pipeline.** O detector do aro existe como
+  avaliação e `rim_attempt_gbm.joblib`; falta um step que leia a bola e o
+  aro do jogo em produção. Para separar enterrada, faltam exemplos (6) e
+  resolução (720p).
+
 ## Versionamento do dataset (fora do git)
 
 `data/`, `models/` e `videos/` estão no `.gitignore` (regra do README).

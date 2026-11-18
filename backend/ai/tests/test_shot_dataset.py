@@ -329,3 +329,15 @@ def test_game_split_keeps_test_games_apart(tmp_path):
     split.check_covers(["A", "B", "C", "D"])
     (tmp_path / "old.json").write_text('{"train": ["A"], "val": ["B"]}')
     assert GameSplit.load(tmp_path / "old.json").test == []
+
+
+def test_game_split_keeps_test_side(tmp_path):
+    path = tmp_path / "splits.json"
+    split = GameSplit(train=["A"], val=["B"], test=["C"])
+    split.save(path)
+    loaded = GameSplit.load(path)
+    assert loaded.test == ["C"]
+    loaded.check_covers(["A", "B", "C"])
+    assert extend_game_split(loaded, ["A", "B", "C", "D"]).test == ["C"]
+    with pytest.raises(ValueError):
+        GameSplit(train=["A"], val=["B"], test=["A"])

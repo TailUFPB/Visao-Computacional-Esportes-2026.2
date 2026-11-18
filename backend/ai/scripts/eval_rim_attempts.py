@@ -1,0 +1,340 @@
+"""Detector de tentativas junto ao aro (bola perto do aro) + combinação com o de pose.
+
+O detector de pose perde quase todas as bandejas e enterradas: o gesto é
+curto, o jogador está no meio do garrafão e a pose a 360p falha. Mas nesses
+arremessos a bola passa pelo aro marcado à mão (rims.json), e o cache de
+tracks já tem a bola (conf 0.5, ~12% dos frames).
+
+1. Episódio: frames com bola a até --rim-k larguras de aro do aro, juntando
+   buracos de até 1 s.
+2. Arremessador candidato: os jogadores com o punho mais perto do aro no
+   segundo antes do episódio. O evento fica no frame em que o punho dele
+   está mais alto (o release aproximado).
+3. Um GBM (validação deixando um jogo de fora) decide se o par
+   (episódio, jogador) é arremesso desse jogador. Positivo = há arremesso
+   rotulado desse track perto do episódio.
+4. Combinação: eventos de pose (GBM de arremesso, treinado sem o jogo) mais
+   os eventos do aro que não caem a até 1 s de um evento de pose.
+
+Mesma medida do eval_shooting_events.py (mesmo track, até 1 s do release)
+e recall por tipo. Saída em outputs/shooting/eval_rim_attempts.json.
+
+    uv run python scripts/eval_rim_attempts.py
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from src.core.console import silence_library_noise
+
+silence_library_noise()
+
+import numpy as np
+from sklearn.ensemble import HistGradientBoostingClassifier
+
+from src.actions.learned_shooting_classifier import LearnedShootingClassifier
+from src.actions.shooting_state_manager import ShootingStateManager
+from src.actions.shot_dataset import (
+    LABEL_SHOT,
+    LABEL_UNSURE,
+    Clip,
+    GameTracks,
+    ShotDatasetLayout,
+    detect_events,
+    load_clips,
+    match_events,
+    merge_new_clips,
+    replay_game,
+    save_clips,
+)
+from src.actions.shot_dataset.events import ShotEvent
+from src.actions.shot_dataset.training import EVENT_SWEEP, EXIT_TO_ENTER_RATIO, make_gbm
+from src.detectors.players.classes import BALL, PLAYER_BOX_OUT, PLAYER_CLASS_IDS
+
+from eval_shot_types import (
+    REANNOTATED, TYPE_FEATURES, TYPE_PT, TYPES, assign_events, prf, type_features, wilson,
+)
+
+PLAYERS = PLAYER_CLASS_IDS | {PLAYER_BOX_OUT}
+WRISTS = (9, 10)
+EP_FEATURES = ["ep_len", "ep_ball_frames", "ep_ball_min_dist", "ep_ball_dy", "rank", "wrist_rim",
+               "wrist_rim_gap", "n_near_rim"] + TYPE_FEATURES
+
+
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--dataset-dir", type=Path, default=ShotDatasetLayout().root)
+    p.add_argument("--games", nargs="+", default=REANNOTATED)
+    p.add_argument("--rim-k", type=float, default=1.5, help="Bola a até K larguras de aro do aro.")
+    p.add_argument("--top", type=int, default=2, help="Candidatos a arremessador por episódio.")
+    p.add_argument("--window", type=int, default=30)
+    p.add_argument("--min-crop-height", type=int, default=64)
+    p.add_argument("--refractory", type=int, default=45)
+    p.add_argument("--tolerance", type=float, default=1.0)
+    p.add_argument("--export-unlabeled", action="store_true",
+                   help="Grava em clips.csv os eventos da melhor combinação que não caem em clipe rotulado.")
+    p.add_argument("--save-model", type=Path, default=None,
+                   help="Treina o GBM do aro em todos os jogos avaliados, salva aqui e encerra (sem a avaliação).")
+    p.add_argument("--output-json", type=Path, default=Path("outputs/shooting/eval_rim_attempts.json"))
+    return p.parse_args()
+
+
+def by_track(tracks: GameTracks) -> Dict[int, np.ndarray]:
+    groups: Dict[int, List[int]] = defaultdict(list)
+    players = np.isin(tracks.class_ids, list(PLAYERS))
+    for i in np.flatnonzero(players & (tracks.track_ids >= 0)).tolist():
+        groups[int(tracks.track_ids[i])].append(i)
+    return {k: np.asarray(v) for k, v in groups.items()}
+
+
+def episodes(tracks: GameTracks, rim: dict, k: float, gap: int) -> List[Tuple[int, int, np.ndarray]]:
+    """[(início, fim, índices das bolas do episódio)]"""
+    ball = np.flatnonzero(tracks.class_ids == BALL)
+    bx = (tracks.boxes[ball, 0] + tracks.boxes[ball, 2]) / 2
+    by = (tracks.boxes[ball, 1] + tracks.boxes[ball, 3]) / 2
+    d = np.hypot(bx - rim["x"], by - rim["y"]) / rim["width"]
+    near = ball[d <= k]
+    near = near[np.argsort(tracks.frame_ids[near], kind="stable")]
+    out: List[List] = []
+    for i in near.tolist():
+        f = int(tracks.frame_ids[i])
+        if out and f - out[-1][1] <= gap:
+            out[-1][1] = f
+            out[-1][2].append(i)
+        else:
+            out.append([f, f, [i]])
+    return [(s, e, np.asarray(idx)) for s, e, idx in out]
+
+
+def candidates(tracks, bt, rim, ep, top):
+    """Pares (track, frame do evento, features) para um episódio."""
+    s, e, ball_idx = ep
+    rw = rim["width"]
+    scored = []
+    for tid, idx in bt.items():
+        fr = tracks.frame_ids[idx]
+        win = idx[(fr >= s - 30) & (fr <= s + 5)]
+        if len(win) == 0:
+            continue
+        wr = tracks.keypoints[win][:, list(WRISTS), :]
+        ok = wr[..., 2] > 0.3
+        if ok.any():
+            dist = np.where(ok, np.hypot(wr[..., 0] - rim["x"], wr[..., 1] - rim["y"]), np.inf).min(1)
+            wy = np.where(ok, wr[..., 1], np.inf).min(1)
+        else:   # sem pose: o topo do box
+            top_c = np.stack([(tracks.boxes[win, 0] + tracks.boxes[win, 2]) / 2, tracks.boxes[win, 1]], 1)
+            dist = np.hypot(top_c[:, 0] - rim["x"], top_c[:, 1] - rim["y"])
+            wy = tracks.boxes[win, 1]
+        scored.append((float(dist.min()) / rw, tid, int(tracks.frame_ids[win[int(np.argmin(wy))]])))
+    scored.sort()
+    if not scored:
+        return []
+    by_ = (tracks.boxes[ball_idx, 1] + tracks.boxes[ball_idx, 3]) / 2
+    bx_ = (tracks.boxes[ball_idx, 0] + tracks.boxes[ball_idx, 2]) / 2
+    ball_d = np.hypot(bx_ - rim["x"], by_ - rim["y"]) / rw
+    n_near = sum(d < 4 for d, _, _ in scored)
+    out = []
+    for rank, (d, tid, frame) in enumerate(scored[:top]):
+        gap = (scored[1][0] - d) if rank == 0 and len(scored) > 1 else (d - scored[0][0])
+        ep_f = [e - s, len(ball_idx), float(ball_d.min()), float((by_[-1] - by_[0]) / rw), rank, d, gap, n_near]
+        out.append((tid, frame, np.concatenate([ep_f, type_features(tracks, bt, tid, frame, rim)])))
+    return out
+
+
+def make_ep_model():
+    return HistGradientBoostingClassifier(max_iter=200, learning_rate=0.05, max_depth=3, min_samples_leaf=10,
+                                          l2_regularization=1.0, class_weight="balanced", random_state=0)
+
+
+def dedupe(events: List[ShotEvent], tol: int) -> List[ShotEvent]:
+    """Um evento por episódio: o de maior score a até tol frames de outro é mantido."""
+    out: List[ShotEvent] = []
+    for e in sorted(events, key=lambda x: -x.score):
+        if all(abs(e.frame_id - o.frame_id) > tol for o in out):
+            out.append(e)
+    return sorted(out, key=lambda x: x.frame_id)
+
+
+def evaluate(events_by_game, clips, fps_by_game, tol_s):
+    total = Counter()
+    per_type = defaultdict(Counter)
+    per_game = {}
+    for g, ev in events_by_game.items():
+        tol = int(round(tol_s * fps_by_game[g]))
+        gc = [c for c in clips if c.game_id == g]
+        m = match_events(ev, gc, tolerance_frames=tol)
+        total.update(tp=m.tp, fp=m.fp, fn=m.fn, fp_unl=m.fp_unlabeled)
+        per_game[g] = prf(m.tp, m.fp, m.fn)
+        shots = [c for c in gc if c.label == LABEL_SHOT]
+        hit = set(assign_events(ev, shots, tol).values())
+        for si, s in enumerate(shots):
+            if s.shot_type in TYPES:
+                per_type[s.shot_type].update(n=1, hit=int(si in hit))
+    return {
+        "total": prf(total["tp"], total["fp"], total["fn"]) | {"fp_sem_rotulo": total["fp_unl"]},
+        "per_game": per_game,
+        "recall_by_type": {t: {"detected": per_type[t]["hit"], "n": per_type[t]["n"],
+                               "recall": round(per_type[t]["hit"] / max(per_type[t]["n"], 1), 3),
+                               "ic95": list(wilson(per_type[t]["hit"], per_type[t]["n"]))} for t in TYPES},
+    }
+
+
+def show(name, r):
+    t = r["total"]
+    types = "  ".join(f"{TYPE_PT[k]} {v['detected']}/{v['n']}" for k, v in r["recall_by_type"].items())
+    print(f"  {name:<34} P={t['precision']:.3f} R={t['recall']:.3f} F1={t['f1']:.3f} "
+          f"TP={t['tp']} FP={t['fp']} (sem rótulo {t['fp_sem_rotulo']}) FN={t['fn']} | {types}", flush=True)
+
+
+def main() -> int:
+    args = parse_args()
+    layout = ShotDatasetLayout(args.dataset_dir)
+    clips = load_clips(layout.clips_csv)
+    rims = json.loads(layout.rims_json.read_text())
+    games = [g for g in args.games if g in rims]
+
+    # ---- candidatos de todos os jogos avaliados
+    rows, labels, groups, meta = [], [], [], []
+    fps, ep_stats = {}, Counter()
+    for g in games:
+        tracks = GameTracks.load(layout.tracks_path(g))
+        fps[g] = tracks.fps
+        bt = by_track(tracks)
+        shots = [c for c in clips if c.game_id == g and c.label == LABEL_SHOT]
+        unsure = [c for c in clips if c.game_id == g and c.label == LABEL_UNSURE]
+        eps = episodes(tracks, rims[g], args.rim_k, gap=int(round(tracks.fps)))
+        for ep in eps:
+            s, e, _ = ep
+            ep_shots = [c for c in shots if s - 45 <= c.center_frame <= e + 15]
+            ep_stats.update(episodios=1, com_arremesso=int(bool(ep_shots)))
+            for tid, frame, feats in candidates(tracks, bt, rims[g], ep, args.top):
+                if any(u.track_id == tid and abs(u.center_frame - frame) <= 30 for u in unsure):
+                    continue
+                pos = any(c.track_id == tid for c in ep_shots)
+                rows.append(feats)
+                labels.append(int(pos))
+                groups.append(g)
+                meta.append((g, tid, frame))
+        print(f"[*] {g}: {len(eps)} episódios", flush=True)
+    X, y, groups = np.asarray(rows, np.float32), np.asarray(labels), np.asarray(groups)
+    print(f"[*] {len(y)} pares (episódio, jogador), {int(y.sum())} positivos; {dict(ep_stats)}", flush=True)
+
+    if args.save_model:
+        import joblib
+        args.save_model.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump({"model": make_ep_model().fit(X, y), "feature_names": EP_FEATURES, "threshold": 0.5,
+                     "rim_k": args.rim_k, "top": args.top, "games": games}, args.save_model)
+        print(f"[*] modelo do aro salvo em {args.save_model} ({len(y)} pares, {int(y.sum())} positivos)")
+        return 0
+
+    # ---- GBM do aro, fora da amostra
+    oof = np.zeros(len(y))
+    for g in games:
+        test = groups == g
+        oof[test] = make_ep_model().fit(X[~test], y[~test]).predict_proba(X[test])[:, 1]
+
+    def rim_events(thr):
+        out = defaultdict(list)
+        for (g, tid, frame), sc in zip(meta, oof):
+            if sc >= thr:
+                out[g].append(ShotEvent(g, tid, frame, float(sc)))
+        return {g: dedupe(out.get(g, []), int(fps[g])) for g in games}
+
+    report = {"games": games, "rim_k": args.rim_k, "episodes": dict(ep_stats), "rim_only": {}, "pose": {},
+              "combined": {}}
+    print("\n[*] só o aro:")
+    for thr in (0.3, 0.5, 0.7, 0.8, 0.9):
+        r = evaluate(rim_events(thr), clips, fps, args.tolerance)
+        report["rim_only"][thr] = r
+        show(f"aro limiar {thr}", r)
+
+    # ---- detector de pose (fora da amostra) e combinação
+    cache = args.output_json.with_name("eval_types_windows.npz")
+    z = np.load(cache)
+    WX, Wy, Wg = z["X"], z["y"], z["groups"]
+    pose_scored = {}
+    for g in games:
+        train = Wg != g
+        model = make_gbm(0).fit(WX[train], Wy[train])
+        tracks = GameTracks.load(layout.tracks_path(g))
+        manager = ShootingStateManager(LearnedShootingClassifier(model, min_window_frames=args.window),
+                                       window_size=args.window)
+        pose_scored[g] = (tracks, replay_game(tracks, manager, min_crop_height_px=args.min_crop_height))
+        print(f"    pose {g}: reprocessado", flush=True)
+
+    def pose_events(enter):
+        return {g: detect_events(t, rp, enter, enter * EXIT_TO_ENTER_RATIO, refractory_frames=args.refractory)
+                for g, (t, rp) in pose_scored.items()}
+
+    print("\n[*] só pose:")
+    best_pose = None
+    for enter in list(EVENT_SWEEP) + [0.97, 0.98, 0.99]:
+        r = evaluate(pose_events(float(enter)), clips, fps, args.tolerance)
+        report["pose"][float(enter)] = r
+        show(f"pose enter {enter}", r)
+        if best_pose is None or r["total"]["f1"] > report["pose"][best_pose]["total"]["f1"]:
+            best_pose = float(enter)
+
+    print("\n[*] pose + aro:")
+    best = None
+    for enter in (best_pose, 0.9, 0.95, 0.97):
+        pe = pose_events(enter)
+        for thr in (0.5, 0.7, 0.8, 0.9):
+            re_ = rim_events(thr)
+            comb = {}
+            for g in games:
+                tol = int(round(args.tolerance * fps[g]))
+                extra = [e for e in re_[g] if all(abs(e.frame_id - p.frame_id) > tol for p in pe[g])]
+                comb[g] = sorted(pe[g] + extra, key=lambda e: e.frame_id)
+            r = evaluate(comb, clips, fps, args.tolerance)
+            key = f"pose {enter} + aro {thr}"
+            report["combined"][key] = r
+            show(key, r)
+            if best is None or r["total"]["f1"] > report["combined"][best]["total"]["f1"]:
+                best = key
+    if args.export_unlabeled:
+        enter, thr = float(best.split()[1]), float(best.split()[-1])
+        pe, re_ = pose_events(enter), rim_events(thr)
+        fresh = load_clips(layout.clips_csv)
+        n = 0
+        for g in games:
+            tol = int(round(args.tolerance * fps[g]))
+            rim_only = [e for e in re_[g] if all(abs(e.frame_id - p.frame_id) > tol for p in pe[g])]
+            src = {(e.track_id, e.frame_id): "eval-aro" for e in rim_only}
+            m = match_events(sorted(pe[g] + rim_only, key=lambda e: e.frame_id),
+                             [c for c in fresh if c.game_id == g], tolerance_frames=tol)
+            second = int(round(fps[g]))
+            for e in m.unlabeled_events:
+                new = Clip(g, e.track_id, e.frame_id, max(0, e.frame_id - second), e.frame_id + second,
+                           source=src.get((e.track_id, e.frame_id), "eval-pose"), rule_score=round(e.score, 4))
+                before = len(fresh)
+                fresh = merge_new_clips(fresh, [new], merge_frames=tol)
+                n += len(fresh) - before
+        save_clips(layout.clips_csv, fresh)
+        print(f"[*] {n} eventos sem rótulo exportados para clips.csv (fontes eval-pose / eval-aro)")
+    report["best_pose"] = best_pose
+    report["best_combined"] = best
+    print(f"\n[*] melhor pose: {best_pose}; melhor combinação: {best}")
+    show("melhor pose", report["pose"][best_pose])
+    show("melhor combinação", report["combined"][best])
+    for g, v in report["combined"][best]["per_game"].items():
+        pv = report["pose"][best_pose]["per_game"][g]
+        print(f"    {g:<14} pose F1={pv['f1']:.2f} (R={pv['recall']:.2f})  ->  combinado F1={v['f1']:.2f} "
+              f"(R={v['recall']:.2f} P={v['precision']:.2f})")
+
+    args.output_json.write_text(json.dumps(report, indent=2, ensure_ascii=False, default=float) + "\n")
+    print(f"[*] relatório: {args.output_json}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
