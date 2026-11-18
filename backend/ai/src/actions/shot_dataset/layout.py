@@ -14,7 +14,7 @@ import subprocess
 import numpy as np
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Sequence, Union
@@ -57,25 +57,36 @@ class ShotDatasetLayout:
 
 @dataclass(frozen=True)
 class GameSplit:
-    """Treino e validação separados por jogo — nenhum jogo aparece nos dois."""
+    """Treino, validação e teste separados por jogo — nenhum jogo aparece em dois lados.
+
+    O teste é opcional: jogos reservados para a medida final, que nem o
+    treino nem a escolha do limiar podem ver.
+    """
     train: List[str]
     val: List[str]
+    test: List[str] = field(default_factory=list)
 
     def __post_init__(self):
-        overlap = set(self.train) & set(self.val)
-        if overlap:
-            raise ValueError(f"Jogos em treino e validação ao mesmo tempo: {sorted(overlap)}")
+        sides = (("treino", self.train), ("validação", self.val), ("teste", self.test))
+        for i, (name_a, a) in enumerate(sides):
+            for name_b, b in sides[i + 1:]:
+                overlap = set(a) & set(b)
+                if overlap:
+                    raise ValueError(f"Jogos em {name_a} e {name_b} ao mesmo tempo: {sorted(overlap)}")
 
     def save(self, path: Union[str, Path]) -> None:
-        Path(path).write_text(json.dumps({"train": self.train, "val": self.val}, indent=2) + "\n")
+        data = {"train": self.train, "val": self.val}
+        if self.test:
+            data["test"] = self.test
+        Path(path).write_text(json.dumps(data, indent=2) + "\n")
 
     @classmethod
     def load(cls, path: Union[str, Path]) -> "GameSplit":
         data = json.loads(Path(path).read_text())
-        return cls(train=sorted(data["train"]), val=sorted(data["val"]))
+        return cls(train=sorted(data["train"]), val=sorted(data["val"]), test=sorted(data.get("test", [])))
 
     def check_covers(self, game_ids: Sequence[str]) -> None:
-        missing = sorted(set(game_ids) - set(self.train) - set(self.val))
+        missing = sorted(set(game_ids) - set(self.train) - set(self.val) - set(self.test))
         if missing:
             raise ValueError(
                 f"Jogos sem split: {missing}. Atribua-os em splits.json "
@@ -97,7 +108,7 @@ def extend_game_split(split: GameSplit, game_ids: Sequence[str], val_games: Sequ
 
     `val_games` vão para a validação; os demais jogos novos, para o treino.
     """
-    assigned = set(split.train) | set(split.val)
+    assigned = set(split.train) | set(split.val) | set(split.test)
     moved = sorted(set(val_games) & assigned)
     if moved:
         raise ValueError(f"Jogos já têm split (use --force para refazer): {moved}")
@@ -108,14 +119,21 @@ def extend_game_split(split: GameSplit, game_ids: Sequence[str], val_games: Sequ
     return GameSplit(
         train=sorted(split.train + [g for g in new if g not in val_games]),
         val=sorted(split.val + list(val_games)),
+        test=split.test,
     )
 
 
 def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
     """Congela uma versão do dataset: sha256 de cada arquivo + contagens de rótulos."""
-    files = sorted(layout.tracks_dir.glob("*.npz")) + [
-        p for p in (layout.clips_csv, layout.splits_json, layout.rims_json) if p.exists()
-    ]
+    # ball/ (cache de bola do acerto/erro), outcome_features.csv e emendas_*.json também sobem
+    # para o Drive com a pasta: sem eles no manifesto, a cópia não tem como ser conferida
+    files = (
+        sorted(layout.tracks_dir.glob("*.npz"))
+        + sorted((layout.root / "ball").glob("*.npz"))
+        + sorted(layout.root.glob("emendas_*.json"))
+        + [p for p in (layout.clips_csv, layout.splits_json, layout.rims_json,
+                       layout.root / "outcome_features.csv") if p.exists()]
+    )
     clips = load_clips(layout.clips_csv)
     by_game: Dict[str, Counter] = {}
     for clip in clips:

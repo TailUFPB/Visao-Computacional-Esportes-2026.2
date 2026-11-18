@@ -310,3 +310,15 @@ def test_cache_from_windows_has_posix_video_path(tmp_path):
     tracks.video_path = "videos\\Jogo14_A_vs_B.mp4"
     tracks.save(tmp_path / "g.npz")
     assert GameTracks.load(tmp_path / "g.npz").video_path == "videos/Jogo14_A_vs_B.mp4"
+
+
+def test_game_split_keeps_test_side(tmp_path):
+    path = tmp_path / "splits.json"
+    split = GameSplit(train=["A"], val=["B"], test=["C"])
+    split.save(path)
+    loaded = GameSplit.load(path)
+    assert loaded.test == ["C"]
+    loaded.check_covers(["A", "B", "C"])
+    assert extend_game_split(loaded, ["A", "B", "C", "D"]).test == ["C"]
+    with pytest.raises(ValueError):
+        GameSplit(train=["A"], val=["B"], test=["A"])
