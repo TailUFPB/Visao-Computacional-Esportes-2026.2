@@ -25,6 +25,7 @@ import render_broadcast  # noqa: E402
 sys.path.insert(0, str(HERE.parents[2] / 'scripts'))
 import preparar_pc  # noqa: E402
 import diagnostico_pc  # noqa: E402
+import demo_ao_vivo  # noqa: E402
 import cache_reid  # noqa: E402
 
 ROOT = HERE.parents[2]
@@ -454,6 +455,32 @@ class DiagnosticoVideoTests(unittest.TestCase):
     def test_saida_do_git_em_utf8(self):
         import inspect
         self.assertIn("encoding='utf-8'", inspect.getsource(diagnostico_pc.sh))
+
+
+class ProgramaNoVenvTests(unittest.TestCase):
+    """yt-dlp instalado com o pip do venv fica em .venv\\Scripts, fora do PATH: o diagnóstico e a captura acham assim mesmo."""
+
+    def _confere(self, modulo):
+        with tempfile.TemporaryDirectory() as d:
+            exe = Path(d) / ('yt-dlp.exe' if os.name == 'nt' else 'yt-dlp')
+            exe.write_text('')
+            self.assertEqual(modulo.programa('yt-dlp', pasta=Path(d), procurar=lambda n: None), str(exe))
+            self.assertEqual(modulo.programa('yt-dlp', pasta=Path(d) / 'nada', procurar=lambda n: '/usr/bin/yt-dlp'),
+                             '/usr/bin/yt-dlp')
+            self.assertIsNone(modulo.programa('yt-dlp', pasta=Path(d) / 'nada', procurar=lambda n: None))
+
+    def test_diagnostico(self):
+        self._confere(diagnostico_pc)
+
+    def test_captura(self):
+        self._confere(demo_ao_vivo)
+
+    def test_exe_do_windows(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'yt-dlp.exe').write_text('')
+            for modulo in (diagnostico_pc, demo_ao_vivo):
+                self.assertEqual(modulo.programa('yt-dlp', pasta=Path(d), procurar=lambda n: None),
+                                 str(Path(d) / 'yt-dlp.exe'))
 
 
 if __name__ == '__main__':

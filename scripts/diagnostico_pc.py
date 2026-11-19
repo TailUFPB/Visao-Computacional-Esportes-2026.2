@@ -42,6 +42,16 @@ def alguma_fonte(texto, plataforma, existe=lambda p: Path(p).exists()):
     return any(existe(regular) for regular, _ in fontes_do_render(texto).get(plataforma, []))
 
 
+def programa(nome, pasta=None, procurar=shutil.which):
+    """Caminho do executável: primeiro ao lado do Python em uso (o venv, onde o pip do projeto põe o
+    yt-dlp, e que fica fora do PATH se o venv não estiver ativado), depois o PATH."""
+    pasta = Path(sys.executable).parent if pasta is None else pasta
+    for candidato in (pasta / f'{nome}.exe', pasta / nome):
+        if candidato.is_file():
+            return str(candidato)
+    return procurar(nome)
+
+
 def video_real(caminho):
     """Descarta o '._nome.mp4' que o macOS grava ao copiar para zip, pendrive ou Drive: não é vídeo."""
     return not caminho.name.startswith('._')
@@ -132,7 +142,7 @@ def ferramentas():
     say('\nFERRAMENTAS')
     for nome, papel in [('git', 'atualizar o código'), ('ffmpeg', 'captura e render'),
                         ('yt-dlp', 'captura da transmissão'), ('uv', 'instalar dependências')]:
-        caminho = shutil.which(nome)
+        caminho = programa(nome)
         if caminho:
             ok(nome, caminho)
         elif nome == 'uv':

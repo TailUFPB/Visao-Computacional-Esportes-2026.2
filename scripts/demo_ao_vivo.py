@@ -24,6 +24,7 @@ Uso:
 """
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 import time
@@ -38,6 +39,16 @@ sys.path.insert(0, str(ROOT / 'experiments/homography_improvement'))
 
 PASSO_AJUSTE = 15
 VAZIO_APOS = 60  # frames processados antes de julgar se há jogo
+
+
+def programa(nome, pasta=None, procurar=shutil.which):
+    """Caminho do executável: primeiro ao lado do Python em uso (o venv, onde o pip do projeto põe o
+    yt-dlp, e que fica fora do PATH se o venv não estiver ativado), depois o PATH."""
+    pasta = Path(sys.executable).parent if pasta is None else pasta
+    for candidato in (pasta / f'{nome}.exe', pasta / nome):
+        if candidato.is_file():
+            return str(candidato)
+    return procurar(nome)
 VAZIO_MEDIA = 1.0  # pessoas por frame abaixo das quais não é jogo
 CORES = {0: (80, 80, 240), 1: (90, 220, 90), 2: (240, 200, 80), -1: (160, 160, 160)}
 
@@ -75,7 +86,7 @@ def capturar(args):
     saida = Path(args.saida)
     saida.parent.mkdir(parents=True, exist_ok=True)
 
-    r = subprocess.run(['yt-dlp', '-g', '-f', args.formato, args.url],
+    r = subprocess.run([programa('yt-dlp') or 'yt-dlp', '-g', '-f', args.formato, args.url],
                        capture_output=True, text=True)
     if r.returncode != 0:
         erro(f'yt-dlp não resolveu a transmissão (código {r.returncode}).',
@@ -93,7 +104,7 @@ def capturar(args):
     # ffmpeg, e algumas o encerram. Colar o próximo comando enquanto ele roda mata a captura.
     # `frag_keyframe+empty_moov`: mp4 fragmentado, que fica legível mesmo interrompido. Um mp4
     # comum só escreve o índice (moov) no fim, então um corte no meio deixa o arquivo inútil.
-    f = subprocess.run(['ffmpeg', '-nostdin', '-y', '-i', linhas[0], '-t', str(args.segundos),
+    f = subprocess.run([programa('ffmpeg') or 'ffmpeg', '-nostdin', '-y', '-i', linhas[0], '-t', str(args.segundos),
                         '-c', 'copy', '-movflags', 'frag_keyframe+empty_moov', str(saida)],
                        capture_output=True, text=True)
     if f.returncode != 0:
