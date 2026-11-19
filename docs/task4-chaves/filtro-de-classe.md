@@ -1,7 +1,7 @@
 # Por que o cache de detecções usa só a classe `player`
 
 Resultado negativo, medido em 2026-11-02/03. Registrado porque o código parece ter um defeito
-óbvio e não tem: quem for "consertar" vai piorar o rastreamento.
+óbvio e não tem: "consertar" não melhorou o rastreamento na medição (e custa mais caixas).
 
 ## O que parece ser o defeito
 
@@ -13,21 +13,25 @@ importante da jogada.
 
 ## O que acontece quando se aceita todas as classes de jogador
 
-Refiz o cache dos 12 trechos cegos aceitando as seis classes de jogador e rodei a cadeia
-inteira (pose, times, features, re-id, tracking congelado da rodada 2 + rodada 4).
+Refiz o cache de detecções dos 12 trechos cegos aceitando as seis classes de jogador e rodei a
+cadeia (pose, times, features, re-id, tracking congelado da rodada 2 + rodada 4). A comparação
+abaixo é só de **teste1 e teste2, 8 dos 12 trechos**: o teste3 não foi medido nessa variante.
 
 | teste1+teste2 (127 referências) | acertos | trocas | ? | perdidas |
 |---|---|---|---|---|
 | só `player` (como está) | **102** | 12 | 8 | 1 |
 | todas as classes de jogador | **99** | 11 | 9 | 2 |
 
-Três identidades corretas a menos. As referências são as mesmas: com todas as classes aceitas,
-as 182 referências cegas mantêm o mesmo `detection_index`, porque as caixas novas entram
-depois das de `player` na ordem do detector.
+Três identidades corretas a menos, em 127. É uma diferença pequena, que pode estar dentro da
+variação; o que a medida sustenta é que aceitar as outras classes **não melhora**, e não que
+piora com certeza. As referências são as mesmas: com todas as classes aceitas, as 182
+referências cegas mantêm o mesmo `detection_index` (medido). O provável motivo é que as caixas
+novas entram depois das de `player` na ordem do detector, mas isso não foi conferido.
 
 ## Por quê
 
-O RF-DETR não faz NMS entre classes. A mesma pessoa sai com dois rótulos.
+A mesma pessoa sai com dois rótulos: o RF-DETR devolve caixas quase idênticas com classes
+diferentes (nos 4 trechos em que isso foi medido, 757 das 806 sobreposições com IoU ≥ 0,9).
 
 Das 2.750 detecções que o filtro corrigido acrescenta (sobre ~80 mil):
 
@@ -48,13 +52,15 @@ fora de quadra —, o pipeline absorve 92% das caixas novas por conta própria:
 | todas as classes | 45.539 (**+209**) |
 
 Classe das 209 que sobrevivem a tudo: `player-in-possession` 76, `player-shot-block` 64,
-`player-jump-shot` 47, `player-layup-dunk` 30. São jogador no ar ou em aglomeração — onde a
-homografia projeta o pé no lugar errado (pé acima do chão) e o recorte de aparência está
-distorcido. Cada uma é um candidato novo na atribuição e uma trilha curta que pode roubar id.
+`player-jump-shot` 47, `player-layup-dunk` 30. Cada uma é um candidato novo na atribuição e
+pode virar uma trilha curta que rouba id. **Hipótese, não medida:** parte delas é jogador no
+ar ou em aglomeração, onde a homografia projeta o pé no lugar errado (pé acima do chão) e o
+recorte de aparência sai distorcido. Ninguém conferiu a posição projetada dessas 209 caixas.
 
 Ou seja: o filtro `player`-only já vinha fazendo, por acidente, o papel de um NMS entre classes.
-O jogador com a bola quase sempre também sai como `player`; o que as classes de ação acrescentam
-é 0,46% de observações, todas nos frames mais difíceis.
+Na maior parte das vezes o jogador com a bola também sai como `player` (1.901 das 2.750 caixas a
+mais duplicam uma caixa `player`); o que as classes de ação acrescentam ao rastreador é 0,46%
+de observações.
 
 ## Onde ainda pode valer
 
