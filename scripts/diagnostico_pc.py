@@ -52,6 +52,19 @@ def programa(nome, pasta=None, procurar=shutil.which):
     return procurar(nome)
 
 
+def cronometrar(fn, imagens, descartar):
+    """Segundos por imagem em regime: uma passada inteira antes de medir. Na GPU AMD, cada número
+    novo de jogadores no frame custa até 1 s na primeira vez (o MIOpen monta os kernels daquele
+    tamanho); medir só os primeiros frames mede esse custo, não a velocidade num jogo. Com 15 frames
+    espaçados, quase todos tinham tamanho novo: deu pose 0,291 s na GPU, que em regime faz 0,022."""
+    for im in imagens:
+        fn(im)
+    t0 = time.perf_counter()
+    for im in imagens[descartar:]:
+        fn(im)
+    return (time.perf_counter() - t0) / len(imagens[descartar:])
+
+
 def video_real(caminho):
     """Descarta o '._nome.mp4' que o macOS grava ao copiar para zip, pendrive ou Drive: não é vídeo."""
     return not caminho.name.startswith('._')
@@ -240,7 +253,7 @@ def medir(root, dispositivos, cpu_threads):
     if video is None:
         raise RuntimeError(f'nenhum vídeo legível com {AQUECIMENTO + FRAMES_MEDIDOS} frames entre '
                            f'{len(candidatos)} candidatos em videos/aovivo e videos/paulista/trechos')
-    say(f'\nVELOCIDADE  {video.name}, {FRAMES_MEDIDOS} frames, {AQUECIMENTO} de aquecimento descartados')
+    say(f'\nVELOCIDADE  {video.name}, {FRAMES_MEDIDOS} frames, medidos depois de uma passada de aquecimento por todos')
 
     import cv2
     import numpy as np
@@ -264,12 +277,7 @@ def medir(root, dispositivos, cpu_threads):
         return modelo, ids
 
     def tempo(fn):
-        for im in imagens[:AQUECIMENTO]:
-            fn(im)
-        t0 = time.perf_counter()
-        for im in imagens[AQUECIMENTO:]:
-            fn(im)
-        return (time.perf_counter() - t0) / FRAMES_MEDIDOS
+        return cronometrar(fn, imagens, AQUECIMENTO)
 
     def rodar_detector(modelo, im, ids):
         d = modelo.predict(Image.fromarray(cv2.cvtColor(im, cv2.COLOR_BGR2RGB)), threshold=.2)

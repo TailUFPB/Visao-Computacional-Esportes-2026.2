@@ -53,6 +53,16 @@ VAZIO_MEDIA = 1.0  # pessoas por frame abaixo das quais não é jogo
 CORES = {0: (80, 80, 240), 1: (90, 220, 90), 2: (240, 200, 80), -1: (160, 160, 160)}
 
 
+def aquecer_pose(estimador, ate=16):
+    """Passa a pose por lotes de 1 a `ate` recortes antes do jogo. Na GPU AMD (ROCm), o primeiro
+    lote de cada tamanho custa ~1 s; ao vivo, isso vira travadas no começo da transmissão, uma a
+    cada número novo de jogadores em quadro. Os recortes têm formas diferentes, como num frame real,
+    para o ultralytics levar todos a 256x256 e montar exatamente os kernels que o jogo vai usar."""
+    for n in range(1, ate + 1):
+        crops = [np.zeros((120 + 7 * i, 60 + 3 * i, 3), np.uint8) for i in range(n)]
+        estimador.estimate_on_crops(crops, [(0, 0)] * n)
+
+
 def frames(video, limite=None, passo=1):
     """Frames do vídeo, opcionalmente 1 de cada `passo`. O índice é o do vídeo original."""
     cap = cv2.VideoCapture(str(video))
@@ -145,6 +155,9 @@ def rodar(args):
     from devices import torch_device
     estimador = PoseEstimator(weights_path=str(weights.pose_path()), image_size=256,
                               keypoint_conf_threshold=.4, device=torch_device('pose'))
+    if estimador.device != 'cpu':  # na CPU não há esse custo
+        print('aquecendo a pose para lotes de 1 a 16 jogadores...', flush=True)
+        aquecer_pose(estimador)
 
     limite = args.medir or None
     t0 = time.perf_counter()

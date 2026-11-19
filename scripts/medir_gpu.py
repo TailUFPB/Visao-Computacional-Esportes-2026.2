@@ -61,7 +61,9 @@ def resumo(tempos, tamanhos):
 
 
 def veredito(r):
-    """Lê os resumos da 1ª passada e diz se a hipótese do lote variável se sustenta."""
+    """Lê os resumos da 1ª passada e separa as duas perguntas: (1) cada tamanho novo de lote custa
+    caro na primeira vez? (2) lote fixo ou pré-aquecimento mudam a mediana? A (1) pode ser sim e a (2)
+    não: o custo some depois que o tamanho aparece uma vez, e num jogo longo isso é pouco."""
     linhas = []
     for etapa in ('reid', 'pose'):
         var, fixo, aq = r.get(f'{etapa} variável'), r.get(f'{etapa} lote fixo'), r.get(f'{etapa} pré-aquecido')
@@ -69,12 +71,16 @@ def veredito(r):
             continue
         melhor = min(x['mediana'] for x in (var, fixo, aq) if x)
         salto = (var['primeira_vez'] / var['repetida']) if var.get('primeira_vez') and var.get('repetida') else None
-        if melhor < .5 * var['mediana'] and salto and salto > 3:
-            linhas.append(f'{etapa}: CONFIRMA — primeira vez de cada tamanho {salto:.0f}× mais lenta; '
-                          f'lote fixo/pré-aquecido cai de {var["mediana"]:.3f} para {melhor:.3f} s/frame')
+        if salto and salto > 3:
+            custo = (f'custo de 1ª vez CONFIRMADO: cada tamanho novo de lote custa {var["primeira_vez"]:.2f} s '
+                     f'({salto:.0f}× o repetido)')
         else:
-            linhas.append(f'{etapa}: NÃO confirma — variável {var["mediana"]:.3f}, melhor variante {melhor:.3f} s/frame'
-                          + (f', primeira vez/repetida {salto:.1f}×' if salto else ''))
+            custo = 'sem custo de 1ª vez' + (f' ({salto:.1f}×)' if salto else '')
+        if melhor < .5 * var['mediana']:
+            efeito = f'lote fixo/pré-aquecido caem de {var["mediana"]:.3f} para {melhor:.3f} s/frame'
+        else:
+            efeito = f'lote fixo/pré-aquecido não mudam a mediana ({var["mediana"]:.3f} s/frame)'
+        linhas.append(f'{etapa}: {custo}; {efeito}')
     return linhas
 
 

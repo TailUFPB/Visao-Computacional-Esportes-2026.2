@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -504,11 +505,15 @@ class MedirGpuTests(unittest.TestCase):
         base = {'mediana': var_med, 'primeira_vez': prim, 'repetida': rep}
         return {'reid variável': base, 'reid lote fixo': {'mediana': fixo_med}, 'reid pré-aquecido': {'mediana': fixo_med}}
 
-    def test_veredito_confirma_so_com_os_dois_sinais(self):
-        self.assertIn('CONFIRMA', medir_gpu.veredito(self._r(.16, 1.0, .02, .03))[0])
-        self.assertIn('NÃO', medir_gpu.veredito(self._r(.16, .17, .16, .15))[0])   # nada muda
-        self.assertIn('NÃO', medir_gpu.veredito(self._r(.16, 1.0, .02, .15))[0])   # salto sem ganho
-        self.assertIn('NÃO', medir_gpu.veredito(self._r(.16, .2, .15, .03))[0])    # ganho sem salto
+    def test_veredito_separa_custo_de_primeira_vez_e_ganho_de_regime(self):
+        # o caso real da RX 9070 XT: 1ª vez 22× mais lenta, mas lote fixo não muda a mediana
+        linhas = medir_gpu.veredito(self._r(.021, .463, .021, .021))
+        self.assertIn('custo de 1ª vez CONFIRMADO', linhas[0])
+        self.assertIn('não mudam', linhas[0])
+        linhas = medir_gpu.veredito(self._r(.16, 1.0, .02, .03))
+        self.assertIn('CONFIRMADO', linhas[0])
+        self.assertIn('caem de 0.160 para 0.030', linhas[0])
+        self.assertIn('sem custo de 1ª vez', medir_gpu.veredito(self._r(.16, .17, .16, .15))[0])
 
     def test_regime_escolhe_a_melhor_variante_da_gpu_contra_a_cpu(self):
         gpu = {'pose variável': {'mediana': .29}, 'pose lote fixo': {'mediana': .02}, 'reid variável': {'mediana': .16}}
@@ -524,6 +529,33 @@ class MedirGpuTests(unittest.TestCase):
         a = [[None, [[[10.0, 10.0]] * 17], [[[0.0, 0.0]] * 17]]]
         b = [[[[[5.0, 5.0]] * 17], [[[10.0, 13.0]] * 17], [[[0.0, 0.0]] * 17, [[1.0, 1.0]] * 17]]]
         self.assertEqual(medir_gpu.diferenca(a, b, 'pose'), 3.0)
+
+
+class AquecimentoTests(unittest.TestCase):
+    """Na GPU AMD cada tamanho novo de lote custa ~1 s na pose: a demo passa por todos antes do jogo,
+    e o diagnóstico mede depois de uma passada inteira, senão mede só esse custo."""
+
+    def test_demo_aquece_todos_os_tamanhos_com_recortes_de_formas_diferentes(self):
+        chamadas = []
+
+        class Falso:
+            def estimate_on_crops(self, crops, origens, caixas=None):
+                chamadas.append([c.shape for c in crops])
+                return [None] * len(crops)
+        demo_ao_vivo.aquecer_pose(Falso(), ate=6)
+        self.assertEqual([len(c) for c in chamadas], [1, 2, 3, 4, 5, 6])
+        for formas in chamadas[1:]:  # formas diferentes: o ultralytics leva todas a 256x256, como num frame real
+            self.assertEqual(len(set(formas)), len(formas))
+
+    def test_diagnostico_mede_em_regime(self):
+        vistos = set()
+
+        def fn(n):
+            if n not in vistos:
+                vistos.add(n)
+                time.sleep(.05)  # custo de 1ª vez de um tamanho
+        imagens = [1, 2, 3, 1, 2, 3, 1, 2]
+        self.assertLess(diagnostico_pc.cronometrar(fn, imagens, 3), .01)
 
 
 if __name__ == '__main__':
