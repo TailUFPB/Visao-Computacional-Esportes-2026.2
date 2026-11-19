@@ -26,6 +26,7 @@ sys.path.insert(0, str(HERE.parents[2] / 'scripts'))
 import preparar_pc  # noqa: E402
 import diagnostico_pc  # noqa: E402
 import demo_ao_vivo  # noqa: E402
+import medir_gpu  # noqa: E402
 import cache_reid  # noqa: E402
 
 ROOT = HERE.parents[2]
@@ -481,6 +482,48 @@ class ProgramaNoVenvTests(unittest.TestCase):
             for modulo in (diagnostico_pc, demo_ao_vivo):
                 self.assertEqual(modulo.programa('yt-dlp', pasta=Path(d), procurar=lambda n: None),
                                  str(Path(d) / 'yt-dlp.exe'))
+
+
+class MedirGpuTests(unittest.TestCase):
+    """O teste de velocidade da GPU separa o custo da primeira vez de cada tamanho de lote e só confirma a hipótese com os dois sinais."""
+
+    def test_lote_fixo(self):
+        self.assertEqual(medir_gpu.lote_fixo(0), [])
+        self.assertEqual(medir_gpu.lote_fixo(7), [16])
+        self.assertEqual(medir_gpu.lote_fixo(16), [16])
+        self.assertEqual(medir_gpu.lote_fixo(17), [16, 16])
+
+    def test_resumo_separa_primeira_vez(self):
+        r = medir_gpu.resumo([1.0, 1.0, .1, .1, .1], [5, 7, 5, 7, 5])
+        self.assertEqual(r['tamanhos'], 2)
+        self.assertAlmostEqual(r['primeira_vez'], 1.0)
+        self.assertAlmostEqual(r['repetida'], .1)
+        self.assertAlmostEqual(r['mediana'], .1)
+
+    def _r(self, var_med, prim, rep, fixo_med):
+        base = {'mediana': var_med, 'primeira_vez': prim, 'repetida': rep}
+        return {'reid variável': base, 'reid lote fixo': {'mediana': fixo_med}, 'reid pré-aquecido': {'mediana': fixo_med}}
+
+    def test_veredito_confirma_so_com_os_dois_sinais(self):
+        self.assertIn('CONFIRMA', medir_gpu.veredito(self._r(.16, 1.0, .02, .03))[0])
+        self.assertIn('NÃO', medir_gpu.veredito(self._r(.16, .17, .16, .15))[0])   # nada muda
+        self.assertIn('NÃO', medir_gpu.veredito(self._r(.16, 1.0, .02, .15))[0])   # salto sem ganho
+        self.assertIn('NÃO', medir_gpu.veredito(self._r(.16, .2, .15, .03))[0])    # ganho sem salto
+
+    def test_regime_escolhe_a_melhor_variante_da_gpu_contra_a_cpu(self):
+        gpu = {'pose variável': {'mediana': .29}, 'pose lote fixo': {'mediana': .02}, 'reid variável': {'mediana': .16}}
+        cpu = {'pose variável': {'mediana': .05}, 'reid variável': {'mediana': .07}}
+        linhas = medir_gpu.regime(gpu, cpu)
+        self.assertTrue(linhas[0].startswith('reid') and linhas[0].endswith('CPU'))
+        self.assertIn('lote fixo', linhas[1])
+        self.assertTrue(linhas[1].endswith('GPU'))
+
+    def test_diferenca_entre_variantes(self):
+        self.assertEqual(medir_gpu.diferenca([[[1.0, 2.0]], None], [[[1.0, 2.5]], [[9.0]]], 'reid'), .5)
+        # frame com 3 recortes: o 1º sem pessoa, o 2º igual a menos de 3 px, o 3º com outra contagem de pessoas
+        a = [[None, [[[10.0, 10.0]] * 17], [[[0.0, 0.0]] * 17]]]
+        b = [[[[[5.0, 5.0]] * 17], [[[10.0, 13.0]] * 17], [[[0.0, 0.0]] * 17, [[1.0, 1.0]] * 17]]]
+        self.assertEqual(medir_gpu.diferenca(a, b, 'pose'), 3.0)
 
 
 if __name__ == '__main__':
