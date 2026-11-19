@@ -11,11 +11,11 @@ Uso, na raiz do repositório:
 Grava o relatório em diagnostico_pc.txt.
 """
 import argparse
+import ast
 import importlib.metadata as md
 import importlib.util
 import os
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +27,19 @@ RESTO_S_FRAME = 0.152
 FRAMES_MEDIDOS = 15
 AQUECIMENTO = 3
 linhas, bloqueios, avisos = [], [], []
+
+
+def fontes_do_render(texto):
+    """O dicionário FONTS de render_broadcast.py, lido sem importar o módulo (só biblioteca padrão)."""
+    for no in ast.parse(texto).body:
+        if isinstance(no, ast.Assign) and any(getattr(t, 'id', None) == 'FONTS' for t in no.targets):
+            return ast.literal_eval(no.value)
+    return {}
+
+
+def alguma_fonte(texto, plataforma, existe=lambda p: Path(p).exists()):
+    """Se ao menos uma fonte do render existe nesta plataforma (sem ela o vídeo sai com a padrão)."""
+    return any(existe(regular) for regular, _ in fontes_do_render(texto).get(plataforma, []))
 
 
 def say(texto=''):
@@ -119,16 +132,21 @@ def repositorio(root):
 
     say('\nCODIGO QUE ATRAPALHA NESTA MAQUINA')
     render = root / 'experiments/homography_improvement/task4/render_broadcast.py'
-    fonte = re.search(r"^FONT = '(.+)'", render.read_text(encoding='utf-8'), re.M)
-    if fonte and not Path(fonte.group(1)).exists():
-        falha('render_broadcast.py', f'fonte {fonte.group(1)} não existe aqui; o vídeo final quebra')
-    else:
+    if os.environ.get('CV_FONT'):
+        ok('fonte do render', f'CV_FONT={os.environ["CV_FONT"]}') if Path(os.environ['CV_FONT']).exists() \
+            else falha('fonte do render', f'CV_FONT={os.environ["CV_FONT"]} não existe')
+    elif alguma_fonte(render.read_text(encoding='utf-8'), sys.platform):
         ok('fonte do render')
-    for rel in ['experiments/homography_improvement/paulista_pipeline.py', 'scripts/demo_ao_vivo.py']:
-        if "device='cpu'" in (root / rel).read_text(encoding='utf-8'):
+    else:
+        aviso('fonte do render', 'nenhuma fonte do sistema para este Windows/Linux; o vídeo sai com a padrão. '
+                                  'Defina CV_FONT com um .ttf')
+    for rel in ['experiments/homography_improvement/paulista_pipeline.py', 'scripts/demo_ao_vivo.py',
+                'experiments/homography_improvement/cache_inference.py']:
+        codigo = (root / rel).read_text(encoding='utf-8')
+        if "device='cpu'" in codigo or 'device="cpu"' in codigo:
             aviso(rel, 'pose fixa em CPU; não usa a GPU')
     reid = (root / 'experiments/homography_improvement/cache_reid.py').read_text(encoding='utf-8')
-    if '.to(' not in reid:
+    if 'torch_device' not in reid:
         aviso('cache_reid.py', 'Re-ID só roda em CPU; não usa a GPU')
 
 

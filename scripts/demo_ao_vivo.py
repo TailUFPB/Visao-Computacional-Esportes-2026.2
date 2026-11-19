@@ -131,8 +131,9 @@ def rodar(args):
     nomes = detector.class_names
     pares = nomes.items() if isinstance(nomes, dict) else enumerate(nomes)
     ids_jogador = {int(k) for k, v in pares if str(v).lower() == 'player'}
+    from devices import torch_device
     estimador = PoseEstimator(weights_path=str(weights.pose_path()), image_size=256,
-                              keypoint_conf_threshold=.4, device='cpu')
+                              keypoint_conf_threshold=.4, device=torch_device('pose'))
 
     limite = args.medir or None
     t0 = time.perf_counter()

@@ -74,8 +74,9 @@ def pose(scene):
     import torch
     torch.set_num_threads(2)
     from src.pose.pose_estimator import PoseEstimator
+    from devices import torch_device
     estimator = PoseEstimator(weights_path=str(weights.pose_path()),
-                              image_size=256, keypoint_conf_threshold=0.4, device="cpu")
+                              image_size=256, keypoint_conf_threshold=0.4, device=torch_device("pose"))
     rows = [json.loads(line) for line in (OUT / scene / "cache/detections.jsonl").read_text().splitlines()]
     dest = OUT / scene / "cache/pose.jsonl"
     if dest.exists():

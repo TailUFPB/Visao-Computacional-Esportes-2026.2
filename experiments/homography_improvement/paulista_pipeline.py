@@ -53,10 +53,9 @@ def detect():
     detector=RFDETRDetector(weights_path=str(weights.detector_path()),confidence=.2,optimize_inference=False)
     # Só `player`, de propósito. Parece defeito — quem está com a bola ou arremessando também
     # sai como player-in-possession/jump-shot/layup-dunk/shot-block — mas aceitar essas classes
-    # foi medido e piora: 102 -> 99 acertos em teste1+teste2. O RF-DETR não faz NMS entre
-    # classes, então a mesma pessoa vem com dois rótulos, e das 2750 caixas a mais só 209
-    # chegam ao rastreador (o resto cai em conf<0.25, fora de quadra ou no deduplicate do
-    # `features`); essas 209 são jogador no ar ou em aglomeração, onde o pé projetado erra.
+    # foi medido e não melhora: 102 -> 99 acertos em teste1+teste2 (8 trechos). O RF-DETR
+    # devolve a mesma pessoa com dois rótulos, e das 2750 caixas a mais só 209 chegam ao
+    # rastreador (o resto cai em conf<0.25, fora de quadra ou no deduplicate do `features`).
     # Ver docs/task4-chaves/filtro-de-classe.md.
     names=detector.class_names
     entries=names.items() if isinstance(names,dict) else enumerate(names)
@@ -76,7 +75,8 @@ def pose():
     import torch
     torch.set_num_threads(2)
     from src.pose.pose_estimator import PoseEstimator
-    estimator=PoseEstimator(weights_path=str(weights.pose_path()),image_size=256,keypoint_conf_threshold=.4,device='cpu')
+    from devices import torch_device
+    estimator=PoseEstimator(weights_path=str(weights.pose_path()),image_size=256,keypoint_conf_threshold=.4,device=torch_device('pose'))
     rows=[json.loads(l) for l in (OUT/'cache/detections.jsonl').read_text().splitlines()]
     dest=OUT/'cache/pose.jsonl'
     start=len(dest.read_text().splitlines()) if dest.exists() else 0

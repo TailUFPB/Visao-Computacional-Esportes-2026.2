@@ -20,6 +20,12 @@ from recovery_tracking import RecoveryTracker, team  # noqa: E402
 
 sys.path.insert(0, str(HERE.parents[2]))
 from paulista_pipeline import resume_point  # noqa: E402
+from devices import torch_device  # noqa: E402
+import render_broadcast  # noqa: E402
+sys.path.insert(0, str(HERE.parents[2] / 'scripts'))
+import preparar_pc  # noqa: E402
+import diagnostico_pc  # noqa: E402
+import cache_reid  # noqa: E402
 
 ROOT = HERE.parents[2]
 
@@ -224,6 +230,189 @@ class DetectionCacheResumeTests(unittest.TestCase):
     def test_refuses_frames_out_of_order(self):
         with self.assertRaises(SystemExit):
             resume_point([{'frame': 0}, {'frame': 2}, {'frame': 1}])
+
+
+class DeviceTests(unittest.TestCase):
+    """Em que dispositivo a pose e o Re-ID rodam: variável de ambiente, depois GPU, depois CPU."""
+
+    NOMES = ('CV_DEVICE', 'CV_POSE_DEVICE', 'CV_REID_DEVICE')
+
+    def setUp(self):
+        self.antes = {k: os.environ.pop(k, None) for k in self.NOMES}
+
+    def tearDown(self):
+        for k, v in self.antes.items():
+            os.environ.pop(k, None)
+            if v is not None:
+                os.environ[k] = v
+
+    def test_sem_variavel_usa_a_gpu_quando_ha(self):
+        # sob ROCm a placa AMD também aparece como 'cuda'
+        self.assertEqual(torch_device('pose', cuda_available=True), 'cuda')
+
+    def test_sem_variavel_e_sem_gpu_fica_em_cpu(self):
+        self.assertEqual(torch_device('reid', cuda_available=False), 'cpu')
+
+    def test_nunca_escolhe_mps_sozinho(self):
+        # no M4 a pose em MPS mediu 1,64 s/frame contra 0,13 em CPU
+        import torch
+        from unittest import mock
+        with mock.patch.object(torch.cuda, 'is_available', return_value=False), \
+                mock.patch.object(torch.backends.mps, 'is_available', return_value=True):
+            self.assertEqual(torch_device('pose'), 'cpu')
+
+    def test_variavel_da_etapa_vence_a_global(self):
+        os.environ['CV_DEVICE'] = 'cpu'
+        os.environ['CV_POSE_DEVICE'] = 'mps'
+        self.assertEqual(torch_device('pose', cuda_available=True), 'mps')
+        self.assertEqual(torch_device('reid', cuda_available=True), 'cpu')
+
+    def test_variavel_global_vale_para_todas_as_etapas(self):
+        os.environ['CV_DEVICE'] = 'CUDA:1'
+        self.assertEqual(torch_device('pose', cuda_available=False), 'cuda:1')
+        self.assertEqual(torch_device('reid', cuda_available=False), 'cuda:1')
+
+    def test_nome_invalido_falha_alto(self):
+        os.environ['CV_DEVICE'] = 'gpu'
+        with self.assertRaises(SystemExit):
+            torch_device('pose', cuda_available=True)
+
+
+class RenderFontTests(unittest.TestCase):
+    """A fonte do vídeo final não pode depender de existir a do macOS."""
+
+    def setUp(self):
+        self.antes = os.environ.pop('CV_FONT', None)
+
+    def tearDown(self):
+        os.environ.pop('CV_FONT', None)
+        if self.antes is not None:
+            os.environ['CV_FONT'] = self.antes
+
+    def test_escolhe_o_primeiro_candidato_que_existe(self):
+        with tempfile.TemporaryDirectory() as d:
+            regular, negrito = Path(d) / 'r.ttf', Path(d) / 'b.ttf'
+            regular.touch(); negrito.touch()
+            candidatos = [(str(Path(d) / 'falta.ttf'), None), (str(regular), str(negrito))]
+            self.assertEqual(render_broadcast.font_file(False, candidatos), str(regular))
+            self.assertEqual(render_broadcast.font_file(True, candidatos), str(negrito))
+
+    def test_fonte_variavel_usa_o_mesmo_arquivo_no_negrito(self):
+        with tempfile.TemporaryDirectory() as d:
+            unica = Path(d) / 'sf.ttf'
+            unica.touch()
+            self.assertEqual(render_broadcast.font_file(True, [(str(unica), None)]), str(unica))
+
+    def test_sem_arquivo_de_negrito_usa_o_regular(self):
+        with tempfile.TemporaryDirectory() as d:
+            regular = Path(d) / 'segoeui.ttf'
+            regular.touch()
+            self.assertEqual(render_broadcast.font_file(True, [(str(regular), str(Path(d) / 'segoeuib.ttf'))]),
+                             str(regular))
+
+    def test_cv_font_inexistente_falha_com_mensagem(self):
+        os.environ['CV_FONT'] = '/nao/existe/fonte.ttf'
+        with self.assertRaises(SystemExit):
+            render_broadcast.font_file(False)
+
+    def test_cv_font_vence_os_candidatos(self):
+        with tempfile.NamedTemporaryFile(suffix='.ttf') as f:
+            os.environ['CV_FONT'] = f.name
+            self.assertEqual(render_broadcast.font_file(True, [('/outra.ttf', None)]), f.name)
+
+    def test_sem_nenhuma_fonte_nao_quebra(self):
+        from PIL import Image, ImageDraw
+        f = render_broadcast.font(14, True, candidates=[('/nao/existe.ttf', '/nao/existe-b.ttf')])
+        im = Image.new('RGB', (200, 30))
+        ImageDraw.Draw(im).text((2, 2), 'PAULISTA 3x3 · FINAL', font=f, fill=(255, 255, 255))
+        self.assertGreater(np.asarray(im).max(), 0)
+
+    @unittest.skipUnless(sys.platform == 'darwin', 'fonte do macOS')
+    def test_no_mac_continua_na_fonte_do_sistema(self):
+        self.assertEqual(render_broadcast.font_file(False), '/System/Library/Fonts/SFNS.ttf')
+
+
+class ReidManifestTests(unittest.TestCase):
+    """O manifesto diz em que dispositivo as linhas do cache foram calculadas."""
+
+    def test_primeira_rodada_grava_o_dispositivo(self):
+        self.assertEqual(cache_reid.manifest_devices(None, 'cuda', processed=900), ['cuda'])
+
+    def test_rodada_que_nao_calcula_nada_mantem_o_anterior(self):
+        self.assertEqual(cache_reid.manifest_devices({'devices': ['mps']}, 'cpu', processed=0), ['mps'])
+
+    def test_retomada_em_outro_dispositivo_vira_mistura(self):
+        anterior = {'device': 'cpu'}  # manifesto antigo, sem a lista
+        self.assertEqual(cache_reid.manifest_devices(anterior, 'cuda', processed=10), ['cpu', 'cuda'])
+        self.assertEqual(cache_reid.device_label(['cpu', 'cuda']), 'misto: cpu+cuda')
+        self.assertEqual(cache_reid.device_label(['cpu']), 'cpu')
+
+
+class DiagnosticoFonteTests(unittest.TestCase):
+    """O diagnóstico confere a fonte do render pelo FONTS de verdade, não por uma constante velha."""
+
+    RENDER = (HERE / 'render_broadcast.py').read_text(encoding='utf-8')
+
+    def test_le_as_fontes_do_render(self):
+        fontes = diagnostico_pc.fontes_do_render(self.RENDER)
+        self.assertIn('win32', fontes)
+        self.assertIn('darwin', fontes)
+
+    def test_acusa_quando_nenhuma_fonte_do_sistema_existe(self):
+        self.assertFalse(diagnostico_pc.alguma_fonte(self.RENDER, 'win32', existe=lambda p: False))
+        self.assertTrue(diagnostico_pc.alguma_fonte(self.RENDER, 'win32',
+                                                    existe=lambda p: p.endswith('arial.ttf')))
+
+
+class PrepararPcTests(unittest.TestCase):
+    """O script do PC não pode trocar o PyTorch da placa pelo da NVIDIA ou pelo de CPU."""
+
+    PYPROJECT = (HERE.parents[2] / 'pyproject.toml').read_text(encoding='utf-8')
+
+    def test_tira_o_pytorch_das_dependencias(self):
+        deps = preparar_pc.dependencias_sem_torch(self.PYPROJECT)
+        nomes = {preparar_pc.nome(d) for d in deps}
+        self.assertFalse(nomes & {'torch', 'torchvision', 'torchaudio'})
+        self.assertIn('rfdetr', nomes)
+        self.assertIn('ultralytics', nomes)
+
+    def test_nome_ignora_versao_e_maiusculas(self):
+        self.assertEqual(preparar_pc.nome('Pillow==11.3.0'), 'pillow')
+        self.assertEqual(preparar_pc.nome('open_clip_torch==3.3.0'), 'open-clip-torch')
+        self.assertEqual(preparar_pc.nome('torch>=2'), 'torch')
+
+    def test_prende_a_versao_do_torch_instalado(self):
+        self.assertEqual(preparar_pc.restricoes({'torch': '2.9.1+rocm7.2.1', 'torchvision': None}),
+                         'torch==2.9.1+rocm7.2.1\n')
+
+    def test_decide_o_que_fazer_com_o_torch(self):
+        d = preparar_pc.decidir_torch
+        self.assertEqual(d('2.9.1+rocm7.2.1', True, False), 'manter')
+        self.assertEqual(d(None, False, True), 'instalar')
+        # torch de CPU ou da NVIDIA num PC com AMD: não pode ser mantido em silêncio
+        self.assertEqual(d('2.8.0+cu128', False, True), 'reinstalar')
+        self.assertEqual(d('2.8.0', False, False), 'parar')
+        self.assertEqual(d(None, False, False), 'parar')
+
+    def test_detecta_venv_sem_pip(self):
+        # venv criado pelo uv não traz pip
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run([sys.executable, '-m', 'venv', '--without-pip', d], check=True)
+            self.assertFalse(preparar_pc.tem_pip(preparar_pc.python_do_venv(Path(d))))
+
+    def test_plano_mostra_comando_que_da_para_colar(self):
+        texto = preparar_pc.mostrar(['pip', 'install', 'numpy>=2.0.0'])
+        self.assertNotIn(' numpy>=2.0.0', texto)  # sem aspas o >= vira redirecionamento
+        self.assertIn('numpy>=2.0.0', texto)
+
+    def test_simular_nao_instala_e_recusa_torch_sem_indice(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = subprocess.run([sys.executable, str(HERE.parents[2] / 'scripts/preparar_pc.py'),
+                                '--simular', '--repo', d, '--venv', str(Path(d) / 'venv')],
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('--torch-index', r.stdout)
+            self.assertFalse((Path(d) / 'venv').exists(), 'simular não pode criar nada')
 
 
 if __name__ == '__main__':

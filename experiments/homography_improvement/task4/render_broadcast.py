@@ -11,6 +11,7 @@ Uso:
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -30,7 +31,14 @@ import offline_refine  # noqa: E402
 from broadcast_replay import render_row  # noqa: E402
 from geometry import court_curves  # noqa: E402
 
-FONT = '/System/Library/Fonts/SFNS.ttf'
+# Fontes por sistema, na ordem de preferência: (regular, negrito). Sem arquivo de negrito é
+# fonte variável, e o negrito vem por variação (a SF do macOS). CV_FONT passa na frente de todas.
+FONTS = {
+    'darwin': [('/System/Library/Fonts/SFNS.ttf', None)],
+    'win32': [('C:/Windows/Fonts/segoeui.ttf', 'C:/Windows/Fonts/segoeuib.ttf'),
+              ('C:/Windows/Fonts/arial.ttf', 'C:/Windows/Fonts/arialbd.ttf')],
+    'linux': [('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')],
+}
 TITLES = {'Paulista_E2': ('PAULISTA 3x3 · E2', 'DRIBLE CERTO IFC  ×  UNIMED COHAB'),
           'Paulista_Final': ('PAULISTA 3x3 · FINAL', 'BRANCO  ×  AZUL')}
 # Cor (RGB) de preenchimento e do texto por time; o time escuro da Final é azul.
@@ -45,12 +53,32 @@ RADIUS_M = .45
 TRAIL = 22
 
 
-def font(size, bold=False):
-    f = ImageFont.truetype(FONT, size)
+def font_file(bold=False, candidates=None):
+    """Arquivo de fonte do texto do vídeo: CV_FONT, depois a primeira fonte do sistema que existe."""
+    if os.environ.get('CV_FONT'):
+        if not Path(os.environ['CV_FONT']).exists():
+            raise SystemExit(f"CV_FONT={os.environ['CV_FONT']!r} não existe")
+        return os.environ['CV_FONT']
+    for regular, negrito in FONTS.get(sys.platform, []) if candidates is None else candidates:
+        # sem o arquivo de negrito, melhor a regular da mesma família do que trocar de fonte
+        for path in ([negrito] if bold and negrito else []) + [regular]:
+            if Path(path).exists():
+                return path
+    return None
+
+
+def font(size, bold=False, candidates=None):
+    path = font_file(bold, candidates)
+    if path is None:
+        # Melhor um vídeo com a fonte padrão (sem negrito) do que nenhum vídeo.
+        print('aviso: nenhuma fonte do sistema encontrada; usando a padrão do Pillow. Defina CV_FONT.',
+              file=sys.stderr)
+        return ImageFont.load_default(size)
+    f = ImageFont.truetype(path, size)
     try:
         f.set_variation_by_name('Bold' if bold else 'Regular')
     except (OSError, ValueError):
-        pass
+        pass  # fonte sem variações: o negrito, se houver, já veio pelo arquivo
     return f
 
 
