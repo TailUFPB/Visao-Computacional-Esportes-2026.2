@@ -415,5 +415,46 @@ class PrepararPcTests(unittest.TestCase):
             self.assertFalse((Path(d) / 'venv').exists(), 'simular não pode criar nada')
 
 
+class DiagnosticoVideoTests(unittest.TestCase):
+    """O diagnóstico mede num vídeo de verdade, nunca no '._' que o macOS cria ao copiar, e não inventa tempo zero."""
+
+    def _video(self, caminho, frames):
+        w = cv2.VideoWriter(str(caminho), cv2.VideoWriter_fourcc(*'mp4v'), 30, (64, 48))
+        for i in range(frames):
+            w.write(np.full((48, 64, 3), i % 255, np.uint8))
+        w.release()
+
+    def test_ignora_arquivo_oculto_do_macos(self):
+        self.assertFalse(diagnostico_pc.video_real(Path('._Paulista_E2_130s.mp4')))
+        self.assertTrue(diagnostico_pc.video_real(Path('Paulista_E2_130s.mp4')))
+
+    def test_escolhe_o_primeiro_video_legivel(self):
+        with tempfile.TemporaryDirectory() as d:
+            oculto, real = Path(d) / '._a.mp4', Path(d) / 'a.mp4'
+            oculto.write_bytes(b'\x00\x05\x16\x07' + b'\x00' * 4000)  # cabeçalho AppleDouble
+            self._video(real, 60)
+            escolhido, imagens = diagnostico_pc.escolher_video([oculto, real], 5, passo=10)
+            self.assertEqual(escolhido, real)
+            self.assertEqual(len(imagens), 5)
+
+    def test_video_curto_demais_nao_serve(self):
+        with tempfile.TemporaryDirectory() as d:
+            curto = Path(d) / 'curto.mp4'
+            self._video(curto, 20)
+            self.assertEqual(diagnostico_pc.escolher_video([curto], 5, passo=10), (None, []))
+
+    def test_sem_video_legivel_a_medicao_falha_em_vez_de_dar_zero(self):
+        with tempfile.TemporaryDirectory() as d:
+            oculto = Path(d) / 'videos/paulista/trechos/._a.mp4'
+            oculto.parent.mkdir(parents=True)
+            oculto.write_bytes(b'\x00' * 100)
+            with self.assertRaisesRegex(RuntimeError, 'nenhum vídeo legível'):
+                diagnostico_pc.medir(Path(d), ['cpu'], [2])
+
+    def test_saida_do_git_em_utf8(self):
+        import inspect
+        self.assertIn("encoding='utf-8'", inspect.getsource(diagnostico_pc.sh))
+
+
 if __name__ == '__main__':
     unittest.main()

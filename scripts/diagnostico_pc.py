@@ -42,6 +42,39 @@ def alguma_fonte(texto, plataforma, existe=lambda p: Path(p).exists()):
     return any(existe(regular) for regular, _ in fontes_do_render(texto).get(plataforma, []))
 
 
+def video_real(caminho):
+    """Descarta o '._nome.mp4' que o macOS grava ao copiar para zip, pendrive ou Drive: não é vídeo."""
+    return not caminho.name.startswith('._')
+
+
+def ler_frames(caminho, quantos, passo=10):
+    """Lê `quantos` frames espaçados de `passo` em `passo` (dez seguidos são quase a mesma imagem)."""
+    import cv2
+    cap = cv2.VideoCapture(str(caminho))
+    imagens = []
+    while len(imagens) < quantos:
+        ok_ = False
+        for _ in range(passo):
+            ok_, im = cap.read()
+            if not ok_:
+                break
+        if not ok_:
+            break
+        imagens.append(im)
+    cap.release()
+    return imagens
+
+
+def escolher_video(candidatos, quantos, passo=10):
+    """O primeiro vídeo que rende `quantos` frames; (None, []) se nenhum render."""
+    for caminho in candidatos:
+        if video_real(caminho):
+            imagens = ler_frames(caminho, quantos, passo)
+            if len(imagens) == quantos:
+                return caminho, imagens
+    return None, []
+
+
 def say(texto=''):
     linhas.append(texto)
     print(texto, flush=True)
@@ -63,7 +96,7 @@ def falha(nome, valor=''):
 
 def sh(*cmd):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=30, errors='replace')
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=30, encoding='utf-8', errors='replace')
         return r.stdout.strip() or r.stderr.strip()
     except (OSError, subprocess.SubprocessError):
         return ''
@@ -123,7 +156,8 @@ def repositorio(root):
     for nome, candidatos in pesos.items():
         achado = next((c for c in candidatos if (root / c).exists()), None)
         ok(f'peso {nome}', achado) if achado else falha(f'peso {nome}', f'falta {candidatos[-1]}')
-    videos = list((root / 'videos/paulista/trechos').glob('*.mp4')) + list((root / 'videos/aovivo').glob('*.mp4'))
+    videos = [v for pasta in ('videos/paulista/trechos', 'videos/aovivo') for v in (root / pasta).glob('*.mp4')
+              if video_real(v)]
     ok('vídeos', str(len(videos))) if videos else falha('vídeos', 'nenhum em videos/paulista/trechos nem videos/aovivo')
     n = len([p for p in (root / 'outputs/task4').glob('*') if p.is_dir()])
     ok('caches da Task 4', f'{n} trechos') if n else aviso('caches da Task 4', 'ausentes; baixe o pacote do Drive')
@@ -190,6 +224,14 @@ def gpu_torch():
 
 
 def medir(root, dispositivos, cpu_threads):
+    candidatos = sorted((root / 'videos/aovivo').glob('bsktcup*.mp4')) + \
+        sorted((root / 'videos/paulista/trechos').glob('*.mp4')) + sorted((root / 'videos/aovivo').glob('*.mp4'))
+    video, imagens = escolher_video(candidatos, AQUECIMENTO + FRAMES_MEDIDOS)
+    if video is None:
+        raise RuntimeError(f'nenhum vídeo legível com {AQUECIMENTO + FRAMES_MEDIDOS} frames entre '
+                           f'{len(candidatos)} candidatos em videos/aovivo e videos/paulista/trechos')
+    say(f'\nVELOCIDADE  {video.name}, {FRAMES_MEDIDOS} frames, {AQUECIMENTO} de aquecimento descartados')
+
     import cv2
     import numpy as np
     import torch
@@ -198,18 +240,6 @@ def medir(root, dispositivos, cpu_threads):
     sys.path[:0] = [str(root), str(root / 'experiments/homography_improvement')]
     from src.pose.pose_estimator import PoseEstimator
     from vendor.osnet import osnet_x1_0
-
-    candidatos = sorted((root / 'videos/aovivo').glob('bsktcup*.mp4')) + \
-        sorted((root / 'videos/paulista/trechos').glob('*.mp4')) + sorted((root / 'videos/aovivo').glob('*.mp4'))
-    cap = cv2.VideoCapture(str(candidatos[0]))
-    imagens = []
-    for _ in range(AQUECIMENTO + FRAMES_MEDIDOS):
-        for _ in range(10):  # espaça os frames: dez seguidos são quase a mesma imagem
-            ok_, im = cap.read()
-        if ok_:
-            imagens.append(im)
-    cap.release()
-    say(f'\nVELOCIDADE  {candidatos[0].name}, {FRAMES_MEDIDOS} frames, {AQUECIMENTO} de aquecimento descartados')
 
     detector_peso = next(p for p in [root / 'models/pesos-modelos/rotacao-passada/players-detection/rfdetr-m-basketball.pth',
                                      root / 'models/detector/rfdetr-m-basketball.pth'] if p.exists())
@@ -241,6 +271,8 @@ def medir(root, dispositivos, cpu_threads):
     del base
     media = np.mean([len(v) for v in caixas.values()])
     say(f'  {media:.1f} jogadores/árbitros por frame')
+    if media == 0:  # sem caixa, pose e Re-ID não rodam e o tempo deles sai zero: número falso
+        raise RuntimeError(f'o detector não achou jogador em {video.name}; pose e Re-ID não seriam medidos')
 
     pesos_reid = torch.load(root / 'models/reid/osnet_x1_0_msmt17.pth', map_location='cpu', weights_only=True)
     pesos_reid = pesos_reid.get('state_dict', pesos_reid)
