@@ -4,7 +4,8 @@ data/shooting/                 (fora do git — ver docs/modelos/arremesso.md)
 ├── tracks/<game_id>.npz       cache de detecção + track + pose por jogo
 ├── clips.csv                  candidatos e rótulos manuais
 ├── splits.json                jogos de treino, validação e teste
-├── rims.json                  posição do aro por jogo (câmera parada)
+├── rims.json                  posição do aro por jogo (por trecho, se a câmera troca)
+├── camera_cuts.json           trocas de câmera por jogo (camera_cuts.py; refeito sozinho)
 ├── sweeps.json                varredura do jogo inteiro: até onde cada jogo foi assistido
 ├── duplicates_reviewed.json   pares de arremessos próximos já conferidos (não são duplicata)
 ├── window_cache/              janelas do replay por jogo (window_cache.py; refeito sozinho, pode apagar)
@@ -46,6 +47,10 @@ class ShotDatasetLayout:
     @property
     def rims_json(self) -> Path:
         return self.root / "rims.json"
+
+    @property
+    def camera_cuts_json(self) -> Path:
+        return self.root / "camera_cuts.json"
 
     @property
     def sweeps_json(self) -> Path:
@@ -142,8 +147,8 @@ def extend_game_split(split: GameSplit, game_ids: Sequence[str], val_games: Sequ
 def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
     """Congela uma versão do dataset: sha256 de cada arquivo + contagens de rótulos."""
     files = sorted(layout.tracks_dir.glob("*.npz")) + [
-        p for p in (layout.clips_csv, layout.splits_json, layout.rims_json, layout.sweeps_json,
-                  layout.duplicates_json) if p.exists()
+        p for p in (layout.clips_csv, layout.splits_json, layout.rims_json, layout.camera_cuts_json,
+                  layout.sweeps_json, layout.duplicates_json) if p.exists()
     ]
     clips = load_clips(layout.clips_csv)
     by_game: Dict[str, Counter] = {}

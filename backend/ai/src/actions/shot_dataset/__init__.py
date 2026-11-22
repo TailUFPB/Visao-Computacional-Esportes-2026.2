@@ -40,7 +40,7 @@ from .clips import (
 from .events import EventMetrics, ShotEvent, detect_events, match_events
 from .layout import GameSplit, ShotDatasetLayout, dataset_fingerprint, extend_game_split, make_game_split, write_manifest
 from .replay import ReplayResult, replay_game
-from .rims import RimPosition, guess_rim, load_rims, save_rims
+from .rims import RimPosition, RimTimeline, guess_rim, load_rims, save_rims
 from .tracks import CachedPoseEstimator, GameTracks, TrackRecorderStep
 
 __all__ = [
@@ -54,6 +54,6 @@ __all__ = [
     "EventMetrics", "ShotEvent", "detect_events", "match_events",
     "GameSplit", "ShotDatasetLayout", "dataset_fingerprint", "extend_game_split", "make_game_split", "write_manifest",
     "ReplayResult", "replay_game",
-    "RimPosition", "guess_rim", "load_rims", "save_rims",
+    "RimPosition", "RimTimeline", "guess_rim", "load_rims", "save_rims",
     "CachedPoseEstimator", "GameTracks", "TrackRecorderStep",
 ]
