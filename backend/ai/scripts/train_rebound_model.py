@@ -7,7 +7,8 @@ do fold que não o viu) e o modelo final ajustado em todos os jogos de treino.
 
 Positivos: janelas a ±jitter frames da posse marcada (e 2x na anotação).
 Rebotes rotulados antes da marcação da posse ficam de fora. Negativos:
-clipes no_shot e shot. O contexto usa os eventos do modelo de arremesso
+clipes no_shot e shot. Jogos de treino sem nenhum rebote marcado ficam de
+fora (os rebotes não anotados virariam negativos falsos). O contexto usa os eventos do modelo de arremesso
 (--shot-model), guardados por jogo em outputs/rebound/shot_events/.
 
 Uso:
@@ -40,13 +41,14 @@ from src.actions.shot_dataset.rebound import (
     REBOUND_TARGET,
     ReboundClassifier,
     build_context_factory,
-    rebound_manager,
+    games_with_rebounds,
 )
+from src.actions.shot_dataset.window_cache import score_rebounds
 from src.actions.shot_dataset.training import build_window_dataset, train_shooting_gbm, tune_event_threshold
 from src.core.console import console, info, step
 from src.core.progress import game_progress, progress_bar
 
-from train_shooting_model import _metrics_table
+from train_shooting_model import _metrics_table, prebuild_windows
 
 
 def parse_args() -> argparse.Namespace:
@@ -64,6 +66,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--tolerance", type=float, default=1.0, help="Segundos (casamento por evento).")
     parser.add_argument("--refractory", type=int, default=45, help="Frames sem novo disparo do mesmo track.")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--workers", type=int, default=2,
+                        help="Processos montando o cache de janelas dos jogos em paralelo (1 = sem paralelo).")
     return parser.parse_args()
 
 
@@ -84,24 +88,34 @@ def main() -> int:
         console.print(f"[bold red]✘[/] o modelo de arremesso viu jogos de validação: {sorted(leaked)}")
         return 1
     clips = load_clips(layout.clips_csv)
+    train_games = games_with_rebounds(clips, split.train)
+    skipped = [g for g in split.train if g not in train_games]
 
     console.rule("[bold]Treino do detector de rebote")
-    info("treino", f"{len(split.train)} jogos: {', '.join(split.train)}")
+    info("treino", f"{len(train_games)} jogos com rebote: {', '.join(train_games)}")
+    if skipped:
+        info("sem rebote", f"{len(skipped)} jogos fora: {', '.join(skipped)}", "yellow")
     info("validação", f"{len(split.val)} jogos: {', '.join(split.val)}")
-    marked = sum(c.label == LABEL_REBOUND and c.moment_marked for c in clips if c.game_id in split.train)
-    unmarked = sum(c.label == LABEL_REBOUND and not c.moment_marked for c in clips if c.game_id in split.train)
+    if len(train_games) < 2:
+        console.print("[bold red]✘[/] menos de 2 jogos de treino com rebote marcado: anote mais rebotes.")
+        return 1
+    marked = sum(c.label == LABEL_REBOUND and c.moment_marked for c in clips if c.game_id in train_games)
+    unmarked = sum(c.label == LABEL_REBOUND and not c.moment_marked for c in clips if c.game_id in train_games)
     info("rebotes", f"{marked} com posse marcada, {unmarked} sem (fora do treino)", "yellow" if unmarked else "white")
 
+    for window in dict.fromkeys((shot_bundle.window_size, args.window)):
+        prebuild_windows(layout, train_games, window, args.min_crop_height, args.workers)
+
     with step("Eventos do modelo de arremesso (contexto)", spinner=False), progress_bar("jogos") as progress:
-        task = progress.add_task("", total=len(split.train))
+        task = progress.add_task("", total=len(train_games))
         context = build_context_factory(
-            layout, split.train, args.shot_model, args.window, args.shot_events_dir,
+            layout, train_games, args.shot_model, args.window, args.shot_events_dir,
             on_game=lambda done, total: progress.update(task, completed=done, total=total),
         )
 
     with step("Montando janelas dos clipes", spinner=False), game_progress("janelas") as on_progress:
         dataset = build_window_dataset(
-            layout, clips, split.train, window_size=args.window, jitter_frames=args.jitter,
+            layout, clips, train_games, window_size=args.window, jitter_frames=args.jitter,
             negative_stride=args.negative_stride, min_crop_height_px=args.min_crop_height,
             on_progress=on_progress, positive_label=LABEL_REBOUND, require_moment=True, context=context,
         )
@@ -119,9 +133,8 @@ def main() -> int:
             on_fold=lambda done, total: progress.update(task, completed=done, total=total),
         )
 
-    def make_manager(tracks, fold_model):
-        classifier = ReboundClassifier(fold_model, context.context(tracks), min_window_frames=args.window)
-        return rebound_manager(classifier, args.window)
+    def make_scorer(tracks, windows, fold_model):
+        return score_rebounds(windows, ReboundClassifier(fold_model, context.context(tracks), args.window))
 
     event_cv = {}
     if report.cv:
@@ -130,7 +143,7 @@ def main() -> int:
                 game_progress("limiar") as on_progress:
             report.enter_score, report.exit_score, event_cv = tune_event_threshold(
                 layout, clips, report.fold_models, args.window, args.min_crop_height, args.tolerance,
-                on_progress=on_progress, refractory_frames=args.refractory, make_manager=make_manager,
+                on_progress=on_progress, refractory_frames=args.refractory, make_scorer=make_scorer,
                 positive_label=LABEL_REBOUND, require_moment=True,
             )
         console.print(_metrics_table("Por evento no limiar escolhido", event_cv))
@@ -143,7 +156,7 @@ def main() -> int:
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "dataset_fingerprint": dataset_fingerprint(layout),
         "shot_model": str(args.shot_model),
-        "train_games": split.train,
+        "train_games": train_games,
         "val_games": split.val,
         "n_windows": report.n_windows,
         "n_positive": report.n_positive,

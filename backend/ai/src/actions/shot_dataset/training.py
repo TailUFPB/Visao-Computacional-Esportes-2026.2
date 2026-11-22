@@ -9,15 +9,13 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.model_selection import GroupKFold
 
-from ..learned_shooting_classifier import LearnedShootingClassifier
-from ..rule_based_shooting_classifier import RuleBasedShootingClassifier
-from ..shooting_state_manager import ShootingStateManager
 from ..window_features import WindowFeatureBuilder
 from .clips import LABEL_NO_SHOT, LABEL_REBOUND, LABEL_SHOT, Clip
+from .defenders import SOURCE_DEFENDER, defender_clips
 from .events import EventMetrics, detect_events, match_events
 from .layout import ShotDatasetLayout
-from .replay import replay_game
 from .tracks import GameTracks
+from .window_cache import GameWindows, WindowScores, load_or_build_game_windows, score_shots
 
 # (jogo, frames feitos, total) — chamado a cada frame do replay, para barra de progresso
 GameProgress = Callable[[str, int, int], None]
@@ -40,8 +38,8 @@ class WindowContext(Protocol):
     def for_game(self, tracks: GameTracks) -> ContextFn: ...
 
 
-# Monta o state manager de um jogo para o modelo de um fold (escolha do limiar por evento)
-ManagerFactory = Callable[[GameTracks, Any], ShootingStateManager]
+# Scores de um jogo para o modelo de um fold (escolha do limiar por evento)
+GameScorer = Callable[[GameTracks, GameWindows, Any], WindowScores]
 
 
 @dataclass
@@ -52,6 +50,8 @@ class WindowDataset:
     clip_ids: List[str]
     feature_names: List[str]
     dropped_clips: List[str] = field(default_factory=list)  # sem janela completa perto do centro
+    n_defender_clips: int = 0      # negativos de defensor gerados (defender_negatives)
+    n_defender_windows: int = 0
 
     @property
     def rule_scores(self) -> np.ndarray:
@@ -71,6 +71,7 @@ def build_window_dataset(
     positive_label: str = LABEL_SHOT,
     require_moment: bool = False,
     context: Optional[WindowContext] = None,
+    defender_negatives: bool = False,
 ) -> WindowDataset:
     """Janelas rotuladas a partir dos clipes.
 
@@ -85,14 +86,18 @@ def build_window_dataset(
     - require_moment: positivos sem o instante marcado à mão (rebotes
       antigos) ficam fora, nem positivos nem negativos.
     - context: acrescenta features por (jogador, frame) depois das da pose.
+    - defender_negatives: soma os negativos de defensor (defenders.py): os
+      jogadores colados em quem arremessou, no release. Só no treino; nada
+      vai para o clips.csv.
 
-    As janelas saem do replay do step de produção (mesma janela, mesmo
-    descarte de tracks), então treino e inferência veem a mesma coisa. Só
-    entram janelas completas — as únicas que o LearnedShootingClassifier
-    classifica.
+    As janelas saem do cache do replay do step de produção (window_cache:
+    mesma janela, mesmo descarte de tracks), então treino e inferência veem
+    a mesma coisa. Só entram janelas completas — as únicas que o
+    LearnedShootingClassifier classifica.
     """
     builder = builder or WindowFeatureBuilder()
     rows, labels, groups, clip_ids, dropped = [], [], [], [], []
+    n_defender_clips = n_defender_windows = 0
 
     for game_id in game_ids:
         game_clips = [
@@ -102,29 +107,32 @@ def build_window_dataset(
         ]
         if not game_clips:
             continue
+        tracks = GameTracks.load(layout.tracks_path(game_id))
+        if defender_negatives:
+            # todos os clipes do jogo: um "incerto" ou pendente do vizinho também barra o negativo
+            extra = defender_clips(tracks, [c for c in clips if c.game_id == game_id], window_size)
+            n_defender_clips += len(extra)
+            game_clips += extra
         releases = [(c.track_id, c.center_frame) for c in game_clips if c.label == positive_label]
         ends = {
             c.clip_id: _window_ends(c, releases, window_size, jitter_frames, negative_stride, positive_label)
             for c in game_clips
         }
-        tracks = GameTracks.load(layout.tracks_path(game_id))
-        requests = {(c.track_id, end) for c in game_clips for end in ends[c.clip_id]}
-        replay = replay_game(
-            tracks,
-            ShootingStateManager(RuleBasedShootingClassifier(), window_size=window_size),
-            min_crop_height_px=min_crop_height_px,
-            window_requests=requests,
-            on_frame=_bind_game(on_progress, game_id),
-        )
+        windows = load_or_build_game_windows(layout, game_id, window_size, min_crop_height_px,
+                                             on_frame=_bind_game(on_progress, game_id))
+        calls, full = windows.call_index(), windows.full
         context_fn = context.for_game(tracks) if context is not None else None
         for clip in game_clips:
-            keyed = [(end, replay.windows.get((clip.track_id, end))) for end in ends[clip.clip_id]]
-            keyed = [(end, w) for end, w in keyed if w is not None and len(w[0]) == window_size]
+            keyed = [(end, calls.get((clip.track_id, end))) for end in ends[clip.clip_id]]
+            keyed = [(end, k) for end, k in keyed if k is not None and full[k]]
             if not keyed:
-                dropped.append(clip.clip_id)
+                if clip.source != SOURCE_DEFENDER:
+                    dropped.append(clip.clip_id)
                 continue
-            for end, (features, prior) in keyed:
-                row = builder.build(features, prior)
+            if clip.source == SOURCE_DEFENDER:
+                n_defender_windows += len(keyed)
+            for end, k in keyed:
+                row = builder.build(*windows.window(k))
                 if context_fn is not None:
                     row = np.concatenate([row, context_fn(clip.track_id, end)])
                 rows.append(row)
@@ -140,6 +148,8 @@ def build_window_dataset(
         clip_ids=clip_ids,
         feature_names=names,
         dropped_clips=dropped,
+        n_defender_clips=n_defender_clips,
+        n_defender_windows=n_defender_windows,
     )
 
 
@@ -242,36 +252,35 @@ def tune_event_threshold(
     tolerance_s: float = 1.0,
     on_progress: Optional[GameProgress] = None,
     refractory_frames: int = 0,
-    make_manager: Optional[ManagerFactory] = None,
+    make_scorer: Optional[GameScorer] = None,
     positive_label: str = LABEL_SHOT,
     require_moment: bool = False,
 ) -> Tuple[float, float, Dict[str, float]]:
     """Escolhe o limiar de entrada pelo F1 POR EVENTO, no jogo inteiro, fora da amostra.
 
-    Cada jogo de treino é reprocessado com o modelo do fold que não o viu,
+    Cada jogo de treino é pontuado com o modelo do fold que não o viu,
     exatamente como a avaliação faz com os jogos de validação. O limiar por
     janela (best_f1_threshold) só vê as janelas dos clipes candidatos e
-    subestima os disparos no resto do jogo.
+    subestima os disparos no resto do jogo. As janelas vêm do cache do
+    jogo (window_cache): o replay roda uma vez e cada fold é uma previsão
+    em lote.
 
-    make_manager troca o classificador (ex.: o de rebote, que precisa do
+    make_scorer troca o classificador (ex.: o de rebote, que precisa do
     contexto do jogo); positive_label e require_moment vão para o match_events.
 
     Returns:
         (enter, exit, métricas por evento no limiar escolhido)
     """
-    def default_manager(_tracks: GameTracks, model: Any) -> ShootingStateManager:
-        classifier = LearnedShootingClassifier(model, min_window_frames=window_size)
-        return ShootingStateManager(classifier, window_size=window_size)
+    def default_scorer(_tracks: GameTracks, windows: GameWindows, model: Any) -> WindowScores:
+        return score_shots(windows, model)
 
-    make_manager = make_manager or default_manager
+    make_scorer = make_scorer or default_scorer
     scored = []
     for game_id, model in fold_models.items():
         tracks = GameTracks.load(layout.tracks_path(game_id))
-        manager = make_manager(tracks, model)
-        scored.append((tracks, replay_game(
-            tracks, manager, min_crop_height_px=min_crop_height_px,
-            on_frame=_bind_game(on_progress, game_id),
-        )))
+        windows = load_or_build_game_windows(layout, game_id, window_size, min_crop_height_px,
+                                             on_frame=_bind_game(on_progress, game_id))
+        scored.append((tracks, make_scorer(tracks, windows, model)))
 
     results = []
     for enter in EVENT_SWEEP:
