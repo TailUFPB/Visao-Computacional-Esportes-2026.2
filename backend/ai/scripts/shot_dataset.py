@@ -332,7 +332,8 @@ def cmd_status(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
     print(f"\n{'resultado (só shot)':<24}{'aro':<7}" + "".join(f"{(o or 'pendente'):>10}" for o in outcomes))
     for game_id in sorted({c.game_id for c in clips if c.label == LABEL_SHOT}):
         counts = Counter(c.outcome for c in clips if c.game_id == game_id and c.label == LABEL_SHOT)
-        print(f"{game_id:<24}{('ok' if game_id in rims else '-'):<7}"
+        rim_status = _rim_status(rims.get(game_id))
+        print(f"{game_id:<24}{rim_status:<7}"
               + "".join(f"{counts[o]:>10}" for o in outcomes))
     shot_types = (*SHOT_TYPE_NAMES, "")
     print(f"\n{'tipo (só shot)':<31}" + "".join(f"{(t or 'sem tipo'):>11}" for t in shot_types))
@@ -362,6 +363,21 @@ def cmd_freeze(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
     return 0
 
 
+def _rim_status(timeline) -> str:
+    """ok, ou ok (n) quando o jogo tem n trechos de câmera com aro próprio."""
+    if timeline is None:
+        return "-"
+    n = len(timeline.changes)
+    return "ok" if n == 1 else f"ok ({n})"
+
+
+def _rims_differ(ours, theirs, tolerance_px: float = 5.0) -> bool:
+    """Aros diferentes em algum trecho (compara no início de cada trecho dos dois lados)."""
+    starts = {s for s, _ in ours.changes} | {s for s, _ in theirs.changes}
+    return any(abs(ours.at(f).x - theirs.at(f).x) > tolerance_px or abs(ours.at(f).y - theirs.at(f).y) > tolerance_px
+               for f in starts)
+
+
 def cmd_merge_outcomes(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
     other = ShotDatasetLayout(args.source)
     if not other.clips_csv.exists():
@@ -376,7 +392,7 @@ def cmd_merge_outcomes(args: argparse.Namespace, layout: ShotDatasetLayout) -> i
     rims, their_rims = load_rims(layout.rims_json), load_rims(other.rims_json)
     new_rims = sorted(set(their_rims) - set(rims))
     rim_conflicts = [g for g in sorted(set(their_rims) & set(rims))
-                     if abs(rims[g].x - their_rims[g].x) > 5 or abs(rims[g].y - their_rims[g].y) > 5]
+                     if _rims_differ(rims[g], their_rims[g])]
 
     refined = "rebotes refinados (no_shot -> rebound, ou posse marcada lá)"
     quiet = ("clipes novos", "rótulos copiados", refined, "resultados copiados",
@@ -395,7 +411,8 @@ def cmd_merge_outcomes(args: argparse.Namespace, layout: ShotDatasetLayout) -> i
     print(f"[*] caches novos: {new_tracks or '-'}")
     print(f"[*] aros novos: {new_rims or '-'}")
     for g in rim_conflicts:
-        print(f"      aro de {g} diferente lá ({their_rims[g].x:.0f}, {their_rims[g].y:.0f}); fica o daqui")
+        theirs = their_rims[g].at(0)
+        print(f"      aro de {g} diferente lá ({theirs.x:.0f}, {theirs.y:.0f}); fica o daqui")
 
     if args.dry_run:
         print("[*] --dry-run: nada foi gravado.")

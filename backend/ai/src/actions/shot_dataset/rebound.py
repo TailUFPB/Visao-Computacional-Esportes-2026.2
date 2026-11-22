@@ -42,7 +42,7 @@ from .clips import LABEL_REBOUND, LABEL_SHOT, OUTCOME_MAKE, SOURCE_POST_SHOT, Cl
 from .events import ShotEvent, detect_events
 from .replay import replay_game
 from .layout import ShotDatasetLayout
-from .rims import RimPosition, load_rims
+from .rims import RimPosition, RimTimeline, load_rims
 from .tracks import GameTracks
 from .window_cache import load_or_build_game_windows, score_shots
 
@@ -79,7 +79,7 @@ class ReboundMiningConfig:
 
 
 def mine_rebound_candidates(
-    tracks: GameTracks, clips: Sequence[Clip], rim: Optional[RimPosition],
+    tracks: GameTracks, clips: Sequence[Clip], rim: Optional[RimTimeline],
     config: ReboundMiningConfig = ReboundMiningConfig(),
 ) -> List[Clip]:
     """Um clipe por jogador próximo do aro logo depois de cada arremesso rotulado do jogo.
@@ -101,7 +101,8 @@ def mine_rebound_candidates(
         lo = shot.center_frame + int(round(config.min_after_s * fps))
         hi = shot.center_frame + int(round(config.max_after_s * fps))
         mask = is_player & (tracks.frame_ids >= lo) & (tracks.frame_ids <= hi) & (tracks.track_ids != shot.track_id)
-        for track_id in _closest_tracks(tracks, np.flatnonzero(mask), rim, config.max_players):
+        rim_now = rim.at(shot.center_frame) if rim is not None else None
+        for track_id in _closest_tracks(tracks, np.flatnonzero(mask), rim_now, config.max_players):
             center = (lo + hi) // 2
             if find_nearby(taken + found, tracks.game_id, track_id, center, (hi - lo) // 2):
                 continue
@@ -198,7 +199,7 @@ class ReboundContext:
     feature_names = list(CONTEXT_FEATURES)
 
     def __init__(
-        self, tracks: GameTracks, shot_events: Sequence[ShotEvent], rim: Optional[RimPosition],
+        self, tracks: GameTracks, shot_events: Sequence[ShotEvent], rim: Optional[RimTimeline],
         window_size: int, gate_s: float = 5.0,
     ):
         self.window_size = window_size
@@ -242,9 +243,10 @@ class ReboundContext:
         if len(sel):
             boxes, classes = self._boxes[sel], self._classes[sel]
             if self._rim is not None:
-                dist = _rim_distance(boxes, self._rim)
+                rim = self._rim.at(frame)
+                dist = _rim_distance(boxes, rim)
                 out[0], out[1] = dist.min(), dist[-1]
-                out[2] = (self._rim.y - boxes[-1, 1]) / _box_height(boxes[-1:])[0]
+                out[2] = (rim.y - boxes[-1, 1]) / _box_height(boxes[-1:])[0]
             out[3] = float(np.mean(classes == PLAYER_IN_POSSESSION))
             out[4] = float(classes[-1] == PLAYER_IN_POSSESSION)
         shot = self.last_shot(track_id, frame)
@@ -262,7 +264,7 @@ class ReboundContextFactory:
 
     feature_names = list(CONTEXT_FEATURES)
 
-    def __init__(self, shot_events: Dict[str, List[ShotEvent]], rims: Dict[str, RimPosition], window_size: int):
+    def __init__(self, shot_events: Dict[str, List[ShotEvent]], rims: Dict[str, RimTimeline], window_size: int):
         self.shot_events, self.rims, self.window_size = shot_events, rims, window_size
         self._cache: Dict[str, ReboundContext] = {}
 

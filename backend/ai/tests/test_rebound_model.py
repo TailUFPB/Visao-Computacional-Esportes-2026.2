@@ -24,6 +24,7 @@ from src.actions.shot_dataset import (  # noqa: E402
     SOURCE_POST_SHOT,
     Clip,
     RimPosition,
+    RimTimeline,
     ShotDatasetLayout,
     ShotEvent,
     load_clips,
@@ -69,7 +70,7 @@ def _game(n: int = 300):
     ])
 
 
-RIM = RimPosition(x=900.0, y=150.0, width=40.0, source="manual")
+RIM = RimTimeline.single(RimPosition(x=900.0, y=150.0, width=40.0, source="manual"))
 
 
 # ----- Teclas da anotação -----
