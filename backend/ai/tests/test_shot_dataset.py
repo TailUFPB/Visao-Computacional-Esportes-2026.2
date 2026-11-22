@@ -289,6 +289,28 @@ def test_extend_game_split_keeps_assigned_games():
         extend_game_split(old, ["A", "B", "C", "D"], val_games=["X"])  # sem cache
 
 
+def test_test_games_are_held_out_and_survive_round_trip(tmp_path):
+    split = GameSplit(train=["A"], val=["B"], test=["T"])
+    split.check_covers(["A", "B", "T"])
+    assert split.games("test") == ["T"]
+    path = tmp_path / "splits.json"
+    split.save(path)
+    assert GameSplit.load(path) == split
+    extended = extend_game_split(split, ["A", "B", "T", "N"])
+    assert extended.test == ["T"] and extended.train == ["A", "N"]   # teste não vai para o treino
+    with pytest.raises(ValueError):
+        GameSplit(train=["A"], val=["B"], test=["A"])
+
+
+def test_split_without_test_key_loads_and_saves_as_before(tmp_path):
+    path = tmp_path / "splits.json"
+    path.write_text('{"train": ["A"], "val": ["B"]}')
+    split = GameSplit.load(path)
+    assert split.test == []
+    split.save(path)
+    assert "test" not in path.read_text()
+
+
 def test_canonical_class_map_translates_rfdetr_ids():
     from src.detectors.players.classes import (
         BALL, PLAYER, PLAYER_IN_POSSESSION, PLAYER_JUMP_SHOT, PLAYER_LAYUP_DUNK, REFEREE, RIM,
