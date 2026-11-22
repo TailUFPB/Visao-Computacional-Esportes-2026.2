@@ -65,6 +65,9 @@ A borda fica vermelha no release e verde no frame do aro já marcado.
 
 Na primeira vez em cada jogo, a ferramenta pede um clique no centro do aro
 (Enter aceita o palpite desenhado) e grava em data/shooting/rims.json.
+Se a transmissão troca de câmera no meio do vídeo (camera_cuts.py), o aro
+é pedido de novo em cada trecho novo. [k] corrige o aro só do trecho de
+câmera do frame que está na tela.
 
     uv run python scripts/annotate_shot_outcomes.py --annotator maria --outcome --game LPB1_Jogo1 LPB1_Jogo2
     uv run python scripts/annotate_shot_outcomes.py --annotator maria --outcome --relabel --game LPB1_Jogo4  # revisa
@@ -77,6 +80,7 @@ import argparse
 import json
 import sys
 import time
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple, Union
@@ -107,6 +111,7 @@ from src.actions.shot_dataset import (
     Clip,
     GameTracks,
     RimPosition,
+    RimTimeline,
     ShotDatasetLayout,
     guess_rim,
     load_clips,
@@ -118,7 +123,9 @@ from src.actions.shot_dataset import (
     shot_type_review_queue,
     update_clips,
 )
+from src.actions.shot_dataset.camera_cuts import find_camera_cuts, load_cuts, save_cuts, take_bounds
 from src.actions.shot_dataset.rebound import rebound_after_shot
+from src.actions.shot_dataset.rims import SOURCE_INHERITED
 from src.core.coco_skeleton import COCO_SKELETON_EDGES
 
 from annotate_shot_clips import _next_speed, _screen_fit, resolve_video
@@ -333,7 +340,7 @@ OUTCOME_FIELDS = ("outcome", "rim_frame", "shot_type", "outcome_annotator", "out
 
 
 def confirm_rim(window: str, frame: np.ndarray, guess: RimPosition, game_id: str,
-                click: Dict[str, Tuple[int, int]]) -> Optional[RimPosition]:
+                click: Dict[str, Tuple[int, int]], take: str = "") -> Optional[RimPosition]:
     """Pede um clique no centro do aro; Enter confirma, + e - ajustam a largura. None se sair."""
     rim = RimPosition(guess.x, guess.y, guess.width, guess.source)
     scale = DISPLAY_WIDTH / frame.shape[1]
@@ -353,7 +360,7 @@ def confirm_rim(window: str, frame: np.ndarray, guess: RimPosition, game_id: str
         if canvas.shape[0] < panel.shape[0]:
             canvas = np.vstack([canvas, np.zeros((panel.shape[0] - canvas.shape[0],) + canvas.shape[1:], np.uint8)])
         out = np.hstack([canvas, panel])
-        _text_bar(out, f"{game_id}: clique no centro do aro ({rim.source})  [+][-] largura  "
+        _text_bar(out, f"{game_id}{take}: clique no centro do aro ({rim.source})  [+][-] largura  "
                        "[Enter] confirma  [q] sai", top=True)
         cv2.imshow(window, out)
         key = cv2.waitKey(30) & 0xFF
@@ -414,6 +421,48 @@ def _rim_panel(rim: RimPosition) -> Callable[[np.ndarray, int], np.ndarray]:
     return lambda frame, size: cv2.resize(ClipRenderer._rim_zoom(frame, rim), (size, size))
 
 
+def game_cuts(layout: ShotDatasetLayout, cuts: Dict[str, List[int]], game_id: str, video: Path) -> List[int]:
+    """Trocas de câmera do jogo; na primeira vez lê o vídeo inteiro e guarda em camera_cuts.json."""
+    if game_id not in cuts:
+        print(f"[*] {game_id}: procurando trocas de câmera no vídeo (só na primeira vez, ~40 s)...")
+        cuts[game_id] = find_camera_cuts(video)
+        save_cuts(layout.camera_cuts_json, cuts)
+        print(f"    {len(cuts[game_id])} trocas: frames {cuts[game_id] or '-'}")
+    return cuts[game_id]
+
+
+def take_confirmed(timeline: Optional[RimTimeline], take_start: int, has_cuts: bool) -> bool:
+    """O aro deste trecho de câmera já foi conferido pelo anotador.
+
+    Um aro só no jogo inteiro (formato antigo) não diz em que trecho foi
+    marcado: com trocas de câmera, todos os trechos pedem confirmação.
+    """
+    if timeline is None:
+        return False
+    if has_cuts and len(timeline.changes) == 1:
+        return False
+    return any(s == take_start and r.source == "manual" for s, r in timeline.changes)
+
+
+def _rim_base(timeline: Optional[RimTimeline], rim: RimPosition, has_cuts: bool) -> RimTimeline:
+    """Linha do tempo antes de gravar o aro de um trecho.
+
+    O aro antigo (um ponto só) não diz em que trecho foi marcado: com troca
+    de câmera, ele continua valendo nos outros trechos, mas como herdado, para
+    que cada trecho ainda peça confirmação.
+    """
+    if timeline is None:
+        return RimTimeline.single(rim)
+    if has_cuts and len(timeline.changes) == 1:
+        return RimTimeline.single(replace(timeline.changes[0][1], source=SOURCE_INHERITED))
+    return timeline
+
+
+def _clock(frame: int, fps: float) -> str:
+    seconds = int(frame / fps)
+    return f"{seconds // 60:02d}:{seconds % 60:02d}"
+
+
 def run_outcome(args: argparse.Namespace, layout: ShotDatasetLayout, clips: List[Clip]) -> int:
     """Anotação do resultado (acerto/erro) e do tipo dos clipes label=shot."""
     queue = _outcome_queue(args, clips)
@@ -427,6 +476,7 @@ def run_outcome(args: argparse.Namespace, layout: ShotDatasetLayout, clips: List
 
     twins = same_shot_twins(clips)
     rims = load_rims(layout.rims_json)
+    cuts = load_cuts(layout.camera_cuts_json)
     games: Dict[str, Tuple[GameTracks, GameIndex, Path]] = {}
     ui = OutcomeUI(width=args.width)
     window = OutcomeWindow(ui)
@@ -447,13 +497,18 @@ def run_outcome(args: argparse.Namespace, layout: ShotDatasetLayout, clips: List
         ui.toast("Desfeito", RELEASE)
         return undo_pos
 
-    def set_rim(game_id: str, frame: np.ndarray, guess: RimPosition) -> bool:
-        rim = confirm_rim(OUTCOME_WINDOW, frame, guess, game_id, window.rim_click)
+    def set_rim(game_id: str, frame: np.ndarray, frame_id: int, guess: RimPosition) -> bool:
+        """Aro do trecho de câmera que contém frame_id (o vídeo inteiro, sem trocas de câmera)."""
+        tracks = games[game_id][0]
+        start, end = take_bounds(cuts[game_id], frame_id)
+        take = "" if not cuts[game_id] else (
+            f" [camera {_clock(start, tracks.fps)}-{_clock(end, tracks.fps) if end is not None else 'fim'}]")
+        rim = confirm_rim(OUTCOME_WINDOW, frame, guess, game_id, window.rim_click, take)
         if rim is None:
             return False
-        rims[game_id] = rim
+        rims[game_id] = _rim_base(rims.get(game_id), rim, bool(cuts[game_id])).with_take(start, end, rim)
         save_rims(layout.rims_json, rims)
-        print(f"    aro de {game_id}: ({rim.x:.0f}, {rim.y:.0f}), largura {rim.width:.0f} px")
+        print(f"    aro de {game_id}{take}: ({rim.x:.0f}, {rim.y:.0f}), largura {rim.width:.0f} px")
         return True
 
     pos = 0
@@ -472,6 +527,7 @@ def run_outcome(args: argparse.Namespace, layout: ShotDatasetLayout, clips: List
         if clip.game_id not in games:
             tracks = GameTracks.load(layout.tracks_path(clip.game_id))
             games[clip.game_id] = (tracks, GameIndex(tracks), resolve_video(tracks, args.video_dir))
+            game_cuts(layout, cuts, clip.game_id, games[clip.game_id][2])
         tracks, index, video = games[clip.game_id]
         start = max(0, clip.center_frame - int(round(0.3 * tracks.fps)))
         frames = read_frames(video, start, clip.center_frame + int(round(args.outcome_seconds * tracks.fps)))
@@ -480,11 +536,15 @@ def run_outcome(args: argparse.Namespace, layout: ShotDatasetLayout, clips: List
             pos += 1
             continue
         release_i = min(clip.center_frame - start, len(frames) - 1)
-        if clip.game_id not in rims and not set_rim(clip.game_id, frames[release_i][1], guess_rim(tracks)):
-            break
+        take_start, _ = take_bounds(cuts[clip.game_id], clip.center_frame)
+        timeline = rims.get(clip.game_id)
+        if not take_confirmed(timeline, take_start, bool(cuts[clip.game_id])):
+            guess = timeline.at(clip.center_frame) if timeline else guess_rim(tracks)
+            if not set_rim(clip.game_id, frames[release_i][1], clip.center_frame, guess):
+                break
         frame_ids = [f for f, _ in frames]
         target = ClipTarget(index, clip, frame_ids, frames[0][1].shape[:2])
-        ui.rim_zoom = _rim_panel(rims[clip.game_id])
+        ui.rim_zoom = _rim_panel(rims[clip.game_id].at(clip.center_frame))
         choice, hint = _initial_choice(clips, clip, tracks.fps, args.type_review)
         view = OutcomeView(pos, len(queue), clip, release_i if hint else 0, frame_ids, not hint, speed,
                            choice, args.type_review, twins.get(clip.clip_id, []), last_text(), hint)
@@ -499,7 +559,8 @@ def run_outcome(args: argparse.Namespace, layout: ShotDatasetLayout, clips: List
             ui.toast(_describe(clip).split(" → ")[1], RIM_GREEN)
             pos += 1
         elif action == "rim":
-            if not set_rim(clip.game_id, frames[view.index][1], rims[clip.game_id]):
+            frame_id, frame = frames[view.index]
+            if not set_rim(clip.game_id, frame, frame_id, rims[clip.game_id].at(frame_id)):
                 break
         elif action == "undo":
             pos = undo() if history else pos
