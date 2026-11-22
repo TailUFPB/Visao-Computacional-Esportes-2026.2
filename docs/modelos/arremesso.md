@@ -270,8 +270,13 @@ visível.
   posição do aro é um ponto por jogo em `data/shooting/rims.json`. Na
   primeira vez em cada jogo, a ferramenta pede um clique no centro do aro
   (`+`/`-` ajustam a largura, Enter confirma). O palpite inicial é a
-  mediana das poucas detecções `rim` do cache. Se a câmera mudar no meio
-  do jogo, use `k`.
+  mediana das poucas detecções `rim` do cache.
+- **Troca de câmera:** algumas transmissões trocam de câmera ou de zoom no
+  meio do jogo (no LPB3_Jogo5b, os primeiros 18 s são mais fechados). Na
+  primeira vez em cada jogo, a ferramenta acha os cortes no vídeo
+  (`camera_cuts.py`, uns 40 s, guardados em `data/shooting/camera_cuts.json`)
+  e pede o aro de cada trecho de câmera. No `rims.json`, o jogo vira uma
+  lista de posições com `from_frame`. `k` corrige só o trecho do frame na tela.
 - **Duplicatas:** se outro clipe `shot` do mesmo jogo tem o release a ±15
   frames (troca de ID no mesmo arremesso), o cabeçalho mostra
   `DUPLICATA?`. Anote os dois igual; a avaliação conta um só.
