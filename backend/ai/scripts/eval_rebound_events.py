@@ -46,7 +46,6 @@ from src.actions.shot_dataset import (
     load_clips,
     match_events,
     merge_new_clips,
-    replay_game,
     save_clips,
 )
 from src.actions.shot_dataset.rebound import (
@@ -56,11 +55,14 @@ from src.actions.shot_dataset.rebound import (
     ReboundClassifier,
     ReboundHeuristicClassifier,
     build_context_factory,
-    rebound_manager,
+    games_with_rebounds,
 )
+from src.actions.shot_dataset.window_cache import load_or_build_game_windows, score_rebounds
 from src.actions.window_features import WindowFeatureBuilder
 from src.core.console import step
 from src.core.progress import game_progress
+
+from train_shooting_model import prebuild_windows
 
 SWEEP_ENTER = np.round(np.arange(0.2, 0.95, 0.05), 2)
 BASELINE_ENTER, BASELINE_EXIT = 0.5, 0.3
@@ -72,7 +74,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--model", type=Path, default=Path(DEFAULT_REBOUND_MODEL_PATH))
     parser.add_argument("--shot-model", type=Path, default=Path(DEFAULT_SHOOTING_MODEL_PATH))
     parser.add_argument("--shot-events-dir", type=Path, default=Path("outputs/rebound/shot_events"))
-    parser.add_argument("--split", choices=("val", "train"), default="val")
+    parser.add_argument("--split", choices=("val", "train", "test"), default="val")
     parser.add_argument("--games", nargs="+", default=None, help="Avalia só estes jogos do split.")
     parser.add_argument("--tolerance", type=float, default=1.0, help="Segundos.")
     parser.add_argument("--min-crop-height", type=int, default=64)
@@ -80,6 +82,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--export-unlabeled", action="store_true",
                         help="Acrescenta as previsões sem rótulo em clips.csv (source=eval-rebote-<método>).")
     parser.add_argument("--output-json", type=Path, default=Path("outputs/rebound/eval_events.json"))
+    parser.add_argument("--workers", type=int, default=2,
+                        help="Processos montando o cache de janelas dos jogos em paralelo (1 = sem paralelo).")
     return parser.parse_args()
 
 
@@ -132,13 +136,23 @@ def main() -> int:
     args = parse_args()
     layout = ShotDatasetLayout(args.dataset_dir)
     split = GameSplit.load(layout.splits_json)
-    games = split.val if args.split == "val" else split.train
+    games = split.games(args.split)
     if args.games:
         outside = set(args.games) - set(games)
         if outside:
             print(f"ERROR: jogos fora do split {args.split}: {sorted(outside)}", file=sys.stderr)
             return 1
         games = sorted(args.games)
+    clips = load_clips(layout.clips_csv)
+    if not args.games:
+        annotated = games_with_rebounds(clips, games)
+        skipped = [g for g in games if g not in annotated]
+        if skipped:
+            print(f"[!] jogos sem rebote marcado, fora da avaliação: {skipped}")
+        games = annotated
+    if not games:
+        print(f"ERROR: nenhum jogo do split {args.split} tem rebote marcado.", file=sys.stderr)
+        return 1
     for path, what in ((args.model, "train_rebound_model.py"), (args.shot_model, "train_shooting_model.py")):
         if not path.exists():
             print(f"ERROR: {path} não encontrado (rode {what}).", file=sys.stderr)
@@ -148,7 +162,6 @@ def main() -> int:
     except ValueError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
-    clips = load_clips(layout.clips_csv)
 
     pending = sum(c.label == LABEL_PENDING for c in clips if c.game_id in games)
     if pending:
@@ -158,6 +171,9 @@ def main() -> int:
         print(f"[!] {unmarked} rebotes sem posse marcada nos jogos avaliados (fora do gabarito).")
 
     window = bundle.window_size
+    shot_window = ShootingModelBundle.load(args.shot_model).window_size
+    for w in dict.fromkeys((shot_window, window)):
+        prebuild_windows(layout, games, w, args.min_crop_height, args.workers)
     context = build_context_factory(layout, games, args.shot_model, window, args.shot_events_dir)
     methods = {
         "baseline": (lambda t: ReboundHeuristicClassifier(context.context(t), window, t.fps),
@@ -170,14 +186,14 @@ def main() -> int:
 
     for name, (make_classifier, enter, exit_, refr) in methods.items():
         scored = []
-        with step(f"Reprocessando os jogos com: {name}", spinner=False), game_progress(name) as on_progress:
+        with step(f"Pontuando os jogos com: {name}", spinner=False), game_progress(name) as on_progress:
             for game_id in games:
                 tracks = GameTracks.load(layout.tracks_path(game_id))
-                manager = rebound_manager(make_classifier(tracks), window)
-                scored.append((tracks, replay_game(
-                    tracks, manager, min_crop_height_px=args.min_crop_height,
+                windows = load_or_build_game_windows(
+                    layout, game_id, window, args.min_crop_height,
                     on_frame=lambda done, total, g=game_id: on_progress(g, done, total),
-                )))
+                )
+                scored.append((tracks, score_rebounds(windows, make_classifier(tracks))))
 
         metrics = evaluate(scored, clips, enter, exit_, args.tolerance, refr)
         print_metrics(name, metrics, enter, exit_)

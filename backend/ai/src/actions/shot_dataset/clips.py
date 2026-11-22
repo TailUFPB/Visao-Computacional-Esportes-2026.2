@@ -24,7 +24,7 @@ from .tracks import GameTracks
 LABEL_SHOT = "shot"
 LABEL_NO_SHOT = "no_shot"
 LABEL_UNSURE = "unsure"     # troca de ID no meio do clipe, jogador cortado, etc.
-LABEL_REBOUND = "rebound"   # não arremesso: disputa/pega a bola depois de um arremesso
+LABEL_REBOUND = "rebound"   # não arremesso: disputa/pega a bola depois de um arremesso que errou (cesta: no_shot)
 LABEL_PENDING = ""
 VALID_LABELS = {LABEL_SHOT, LABEL_NO_SHOT, LABEL_UNSURE, LABEL_REBOUND, LABEL_PENDING}
 # Negativos do modelo de arremesso (o rebote é separado só para medir e, no futuro, contar)

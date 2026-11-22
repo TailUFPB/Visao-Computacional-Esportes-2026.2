@@ -15,6 +15,12 @@ from src.actions.shot_dataset import (  # noqa: E402
     LABEL_REBOUND,
     LABEL_SHOT,
     LABEL_UNSURE,
+    OUTCOME_MAKE,
+    OUTCOME_MISS,
+    SHOT_TYPE_DUNK,
+    SHOT_TYPE_FREE_THROW,
+    SHOT_TYPE_JUMP_SHOT,
+    SHOT_TYPE_LAYUP,
     SOURCE_POST_SHOT,
     Clip,
     RimPosition,
@@ -33,8 +39,12 @@ from src.actions.shot_dataset.rebound import (  # noqa: E402
     ReboundContextFactory,
     ReboundHeuristicClassifier,
     ReboundMiningConfig,
+    REBOUND_AFTER_MAKE,
+    REBOUND_WITHOUT_SHOT,
+    games_with_rebounds,
     mine_rebound_candidates,
     rebound_manager,
+    suspicious_rebounds,
 )
 from src.actions.shot_dataset.training import build_window_dataset  # noqa: E402
 from src.actions.window_features import WindowFeatureBuilder  # noqa: E402
@@ -65,16 +75,25 @@ RIM = RimPosition(x=900.0, y=150.0, width=40.0, source="manual")
 # ----- Teclas da anotação -----
 
 @pytest.mark.parametrize("key, marking, expected", [
-    ("e", "", (LABEL_REBOUND, None)),             # 1º e: arma a marcação da posse
-    ("e", LABEL_REBOUND, ("", LABEL_REBOUND)),    # 2º e: grava
-    ("enter", LABEL_REBOUND, ("", LABEL_REBOUND)),
-    ("a", "", (LABEL_SHOT, None)),
-    ("a", LABEL_REBOUND, (LABEL_SHOT, None)),     # troca o instante marcado
-    ("e", LABEL_SHOT, (LABEL_REBOUND, None)),
-    ("n", LABEL_REBOUND, ("", LABEL_NO_SHOT)),    # n/u gravam direto, mesmo marcando
-    ("u", "", ("", LABEL_UNSURE)),
-    ("enter", "", ("", None)),
-    ("x", LABEL_SHOT, (LABEL_SHOT, None)),
+    ("e", "", (LABEL_REBOUND, None, "")),             # 1º e: arma a marcação da posse
+    ("e", LABEL_REBOUND, ("", LABEL_REBOUND, "")),    # 2º e: grava
+    ("enter", LABEL_REBOUND, ("", LABEL_REBOUND, "")),
+    ("a", "", (LABEL_SHOT, None, "")),
+    ("a", LABEL_SHOT, ("", LABEL_SHOT, "")),          # 2º a: grava sem tipo
+    ("a", LABEL_REBOUND, (LABEL_SHOT, None, "")),     # troca o instante marcado
+    ("e", LABEL_SHOT, (LABEL_REBOUND, None, "")),
+    ("n", LABEL_REBOUND, ("", LABEL_NO_SHOT, "")),    # n/u gravam direto, mesmo marcando
+    ("u", "", ("", LABEL_UNSURE, "")),
+    ("enter", "", ("", None, "")),
+    ("x", LABEL_SHOT, (LABEL_SHOT, None, "")),
+    # marcando o release, o tipo grava o arremesso já classificado
+    ("1", LABEL_SHOT, ("", LABEL_SHOT, SHOT_TYPE_JUMP_SHOT)),
+    ("2", LABEL_SHOT, ("", LABEL_SHOT, SHOT_TYPE_LAYUP)),
+    ("3", LABEL_SHOT, ("", LABEL_SHOT, SHOT_TYPE_DUNK)),
+    ("l", LABEL_SHOT, ("", LABEL_SHOT, SHOT_TYPE_FREE_THROW)),
+    # sem release marcado (ou marcando a posse) o tipo é ignorado
+    ("2", "", ("", None, "")),
+    ("3", LABEL_REBOUND, (LABEL_REBOUND, None, "")),
 ])
 def test_label_key_moment_marking(key, marking, expected):
     assert label_key(key, marking) == expected
@@ -122,6 +141,33 @@ def test_mine_rebound_candidates_skips_players_with_clip():
     assert [c.track_id for c in mine_rebound_candidates(tracks, clips, rim=None)] == [3]
 
 
+def test_made_shot_does_not_generate_rebound_candidates():
+    tracks = _game()
+    made = clip(2, 60, LABEL_SHOT)
+    made.outcome = OUTCOME_MAKE
+    assert mine_rebound_candidates(tracks, [made], rim=None) == []
+
+    missed = clip(2, 60, LABEL_SHOT)
+    missed.outcome = OUTCOME_MISS
+    assert sorted(c.track_id for c in mine_rebound_candidates(tracks, [missed], rim=None)) == [1, 3]
+
+
+def test_suspicious_rebounds_after_make_or_without_shot():
+    made, missed = clip(2, 100, LABEL_SHOT), clip(2, 400, LABEL_SHOT)
+    made.outcome, missed.outcome = OUTCOME_MAKE, OUTCOME_MISS
+    after_make = clip(1, 140, LABEL_REBOUND, marked=True)      # 1,3 s depois da cesta
+    good = clip(3, 440, LABEL_REBOUND, marked=True)            # depois do erro: certo
+    alone = clip(1, 900, LABEL_REBOUND, marked=True)           # nenhum arremesso nos 5 s antes
+    own = clip(2, 430, LABEL_REBOUND, marked=True)             # rebote do próprio arremesso: certo
+
+    issues = suspicious_rebounds([made, missed, after_make, good, alone, own], "G", fps=30.0)
+
+    assert [(i.clip, i.reason, i.shot) for i in issues] == [
+        (after_make, REBOUND_AFTER_MAKE, made),
+        (alone, REBOUND_WITHOUT_SHOT, None),
+    ]
+
+
 # ----- Contexto -----
 
 def test_context_features_and_gate():
@@ -167,6 +213,17 @@ def test_match_events_rebound_requires_moment():
     events = [ShotEvent("G", 1, 105, 0.9), ShotEvent("G", 2, 100, 0.9), ShotEvent("G", 3, 100, 0.9)]
     m = match_events(events, clips, tolerance_frames=10, positive_label=LABEL_REBOUND, require_moment=True)
     assert (m.tp, m.fn, m.ignored, m.fp_confirmed) == (1, 0, 1, 1)   # arremesso é FP do rebote
+
+
+def test_games_with_rebounds_keeps_only_marked_games_in_split_order():
+    clips = [
+        clip(1, 100, LABEL_REBOUND, marked=True, game_id="C"),
+        clip(1, 100, LABEL_REBOUND, marked=False, game_id="B"),   # sem posse marcada: não conta
+        clip(1, 100, LABEL_SHOT, game_id="D"),                    # só arremesso: fora
+        clip(2, 200, LABEL_REBOUND, marked=True, game_id="A"),
+        clip(3, 300, LABEL_REBOUND, marked=True, game_id="Z"),    # fora do split
+    ]
+    assert games_with_rebounds(clips, ["C", "B", "A", "D"]) == ["C", "A"]
 
 
 def test_rebound_classifier_runs_in_production_replay():
