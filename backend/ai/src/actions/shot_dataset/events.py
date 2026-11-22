@@ -81,6 +81,8 @@ class EventMetrics:
     unlabeled_events: List[ShotEvent] = field(default_factory=list)
     missed_shots: List[Clip] = field(default_factory=list)           # os FN (para diagnóstico)
     confirmed_events: List[ShotEvent] = field(default_factory=list)  # os FP confirmados
+    matched: List[Tuple[ShotEvent, Clip]] = field(default_factory=list)  # os TP e o lance de cada um
+    ignored_events: List[ShotEvent] = field(default_factory=list)       # os que caíram num "unsure"
 
     @property
     def fp(self) -> int:
@@ -146,6 +148,7 @@ def match_events(
                 continue
             used_shots.add(si)
             used_preds.add(pi)
+            metrics.matched.append((preds[pi], shots[si]))
         metrics.tp += len(used_shots)
         metrics.fn += len(shots) - len(used_shots)
         metrics.missed_shots.extend(s for si, s in enumerate(shots) if si not in used_shots)
@@ -161,6 +164,7 @@ def match_events(
             require_moment and near.label == positive_label and not near.moment_marked
         ):
             metrics.ignored += 1
+            metrics.ignored_events.append(event)
         else:
             # outro rótulo, ou previsão duplicada sobre um lance já casado
             metrics.fp_confirmed += 1

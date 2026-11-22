@@ -38,8 +38,9 @@ from src.actions.learned_shooting_classifier import (
     DEFAULT_SHOOTING_MODEL_PATH,
     RULE_ENTER_SCORE,
     RULE_EXIT_SCORE,
+    RULE_WINDOW_SIZE,
+    LearnedShootingClassifier,
     ShootingModelBundle,
-    create_shooting_state_manager,
 )
 from src.actions.shot_dataset import (
     LABEL_PENDING,
@@ -52,12 +53,14 @@ from src.actions.shot_dataset import (
     load_clips,
     match_events,
     merge_new_clips,
-    replay_game,
     save_clips,
 )
+from src.actions.shot_dataset.window_cache import load_or_build_game_windows, load_or_score_rule, score_shots
 
 from src.core.console import step
 from src.core.progress import game_progress
+
+from train_shooting_model import prebuild_windows
 
 SWEEP_ENTER = np.round(np.arange(0.2, 0.95, 0.05), 2)
 
@@ -66,7 +69,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset-dir", type=Path, default=ShotDatasetLayout().root)
     parser.add_argument("--model", type=Path, default=Path(DEFAULT_SHOOTING_MODEL_PATH))
-    parser.add_argument("--split", choices=("val", "train"), default="val")
+    parser.add_argument("--split", choices=("val", "train", "test"), default="val")
     parser.add_argument("--games", nargs="+", default=None,
                         help="Avalia só estes jogos do split (ex.: os que já estão anotados).")
     parser.add_argument("--tolerance", type=float, default=1.0, help="Segundos.")
@@ -77,6 +80,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--export-unlabeled", action="store_true",
                         help="Acrescenta as previsões sem rótulo em clips.csv (source=eval-<método>).")
     parser.add_argument("--output-json", type=Path, default=Path("outputs/shooting/eval_events.json"))
+    parser.add_argument("--workers", type=int, default=2,
+                        help="Processos montando o cache de janelas dos jogos em paralelo (1 = sem paralelo).")
     return parser.parse_args()
 
 
@@ -106,7 +111,7 @@ def main() -> int:
     args = parse_args()
     layout = ShotDatasetLayout(args.dataset_dir)
     split = GameSplit.load(layout.splits_json)
-    games = split.val if args.split == "val" else split.train
+    games = split.games(args.split)
     if args.games:
         outside = set(args.games) - set(games)
         if outside:
@@ -129,23 +134,29 @@ def main() -> int:
         print(f"[!] {pending} clipes pendentes nos jogos avaliados — anote antes de confiar no resultado.")
 
     refractory = bundle.refractory_frames if args.refractory is None else args.refractory
+    LearnedShootingClassifier.from_bundle(bundle)       # recusa features que não batem com as atuais
     methods = {
-        "regra": (lambda: create_shooting_state_manager(model_path=None), RULE_ENTER_SCORE, RULE_EXIT_SCORE, 0),
-        "modelo": (lambda: create_shooting_state_manager(args.model), bundle.enter_score, bundle.exit_score,
-                   refractory),
+        "regra": (RULE_WINDOW_SIZE, lambda windows: load_or_score_rule(layout, windows, args.min_crop_height),
+                  RULE_ENTER_SCORE, RULE_EXIT_SCORE, 0),
+        "modelo": (bundle.window_size, lambda windows: score_shots(windows, bundle.model),
+                   bundle.enter_score, bundle.exit_score, refractory),
     }
     report: Dict = {"split": args.split, "games": games, "tolerance_s": args.tolerance, "methods": {}}
     print(f"[*] jogos ({args.split}): {games}\n")
 
-    for name, (make_manager, enter, exit_, refr) in methods.items():
+    for window in dict.fromkeys(w for w, *_ in methods.values()):
+        prebuild_windows(layout, games, window, args.min_crop_height, args.workers)
+
+    for name, (window, score, enter, exit_, refr) in methods.items():
         scored = []
-        with step(f"Reprocessando os jogos com: {name}", spinner=False), game_progress(name) as on_progress:
+        with step(f"Pontuando os jogos com: {name}", spinner=False), game_progress(name) as on_progress:
             for game_id in games:
                 tracks = GameTracks.load(layout.tracks_path(game_id))
-                scored.append((tracks, replay_game(
-                    tracks, make_manager(), min_crop_height_px=args.min_crop_height,
+                windows = load_or_build_game_windows(
+                    layout, game_id, window, args.min_crop_height,
                     on_frame=lambda done, total, g=game_id: on_progress(g, done, total),
-                )))
+                )
+                scored.append((tracks, score(windows)))
 
         metrics = evaluate(scored, clips, enter, exit_, args.tolerance, refr)
         print_metrics(name, metrics, enter, exit_)
