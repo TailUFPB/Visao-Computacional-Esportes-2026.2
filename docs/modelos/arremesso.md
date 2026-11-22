@@ -58,6 +58,17 @@ altura mínima do crop, descarte de tracks e histerese são literalmente o
 código de produção. Um teste garante que o replay reproduz, score a score,
 o pipeline ao vivo.
 
+O replay em si também é caro (pose, janela e features em Python, jogador a
+jogador), e nada disso depende do modelo. Por isso ele roda **uma vez por
+jogo e por janela** e fica em `data/shooting/window_cache/`
+(`src/actions/shot_dataset/window_cache.py`). Depois disso, pontuar um
+modelo é uma previsão em lote: a escolha do limiar no treino, a avaliação e
+o contexto do rebote passam de minutos para segundos por jogo. O resultado
+é idêntico ao do replay (há testes comparando score a score). O cache se
+refaz sozinho quando o `.npz` do jogo, a janela ou as features mudam, e
+`--workers N` monta o de vários jogos em paralelo (padrão 2; use 1 se a
+memória estiver curta).
+
 ## Passo a passo
 
 Pré-requisitos: `uv sync`, pesos do detector em
@@ -161,7 +172,10 @@ modelo (lidos de `outputs/shooting/error_analysis.json`).
   Troca de ID no meio do clipe, ou jogador escondido no instante do
   arremesso, é `u`.
 - **Arremesso pede o release:** o primeiro `a` pausa o vídeo. Ajuste com
-  `,` e `.` até o frame em que a bola sai da mão e aperte `a` de novo.
+  `,` e `.` até o frame em que a bola sai da mão e confirme com o tipo:
+  `1` arremesso, `2` bandeja, `3` enterrada ou `l` lance livre (vai para
+  `shot_type`, e o `--outcome` já abre com ele marcado). Um segundo `a`
+  grava o arremesso sem tipo.
   Esse frame vira o centro do clipe: o treino ancora as janelas positivas
   nele e a avaliação mede o acerto no tempo a partir dele. Os candidatos
   `prior` e `random` não têm o centro no release, por isso a marcação
@@ -173,10 +187,35 @@ modelo (lidos de `outputs/shooting/error_analysis.json`).
   outros jogadores aparecem com box laranja e número). Ele ganha um clipe
   próprio, com a mesma janela e `source=manual`, que entra logo depois do
   atual. O clipe atual continua valendo para o jogador dele (em geral `n`).
-- **Arremessos perdidos:** ao ver no `--debug-video` um arremesso sem
-  candidato, acrescente uma linha em `clips.csv` com `source=manual`,
-  `label=shot`, o `track_id` do vídeo de debug e o frame do release.
+- **Arremessos perdidos:** use a varredura do jogo inteiro (abaixo).
 - Acompanhe o progresso com `uv run python scripts/shot_dataset.py status`.
+
+### 3a. Varredura do jogo inteiro (arremessos que nenhum candidato pegou)
+
+```bash
+uv run python scripts/annotate_game_shots.py --annotator seu_nome --game LPB1_Jogo2 --video-dir videos/lpb_corte/limpas/LPB1
+```
+
+Os candidatos só cobrem o que a regra, o detector e as amostras aleatórias
+acharam. No v9, o LPB1_Jogo2 (7 min) tinha 14 arremessos rotulados e
+nenhum nos primeiros 2 min, com o placar em 5 a 0. A varredura passa o vídeo
+inteiro com os boxes de todos os jogadores:
+
+- `a` pausa e pede o release: ajuste com `,` `.`, **clique no arremessador**
+  e confirme com `1` arremesso, `2` bandeja, `3` enterrada ou `l` lance livre
+  (`a` de novo grava sem tipo).
+- `e` faz o mesmo para o rebote: frame da posse, clique em quem pegou a bola,
+  `e` de novo.
+- Se um candidato do mesmo jogador já cobre o frame, ele é rotulado (ou
+  corrigido, se era `no_shot`); se não, nasce um clipe `source=manual` de 2 s.
+  A regra fica em `src/actions/shot_dataset/sweep.py`.
+- Lances já rotulados aparecem na linha do tempo (verde = arremesso, azul =
+  rebote) e com box colorido no jogador. Marcar um lance que já está em outro
+  track a ±0,5 s mostra o aviso `duplicata?` (troca de ID).
+- `j` `k` pulam 5 s, `z` desfaz, `q` sai. O ponto em que você parou fica em
+  `data/shooting/sweeps.json` (vai junto no `freeze`), e a próxima sessão do
+  jogo recomeça dali (`--start-s 0` volta ao início).
+- Depois da varredura, o acerto/erro vai no `--outcome` como antes.
 
 ### 3b. Anotar o resultado (acerto/erro)
 
