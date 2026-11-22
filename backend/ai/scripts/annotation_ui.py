@@ -28,7 +28,15 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from src.actions.shot_dataset import LABEL_NO_SHOT, LABEL_REBOUND, LABEL_SHOT, LABEL_UNSURE, Clip, GameTracks
+from src.actions.shot_dataset import (
+    LABEL_NO_SHOT,
+    LABEL_REBOUND,
+    LABEL_SHOT,
+    LABEL_UNSURE,
+    SHOT_TYPE_NAMES,
+    Clip,
+    GameTracks,
+)
 from src.core.coco_skeleton import COCO_SKELETON_EDGES
 
 RGB = Tuple[int, int, int]
@@ -59,7 +67,7 @@ class LabelStyle:
 LABEL_STYLES: Dict[str, LabelStyle] = {
     LABEL_SHOT: LabelStyle("A", "Arremesso", "tenta arremessar (marca o release)", (46, 204, 113)),
     LABEL_NO_SHOT: LabelStyle("N", "Não arremesso", "passe, toco, finta, corrida", (231, 76, 60)),
-    LABEL_REBOUND: LabelStyle("E", "Rebote", "pega a bola após arremesso (marca a posse)", (52, 152, 219)),
+    LABEL_REBOUND: LabelStyle("E", "Rebote", "pega a bola após arremesso que errou (marca a posse)", (52, 152, 219)),
     LABEL_UNSURE: LabelStyle("U", "Incerto", "troca de ID ou jogador escondido", (155, 89, 182)),
 }
 
@@ -68,6 +76,9 @@ MOMENTS: Dict[str, Tuple[str, str]] = {
     LABEL_SHOT: ("release", "a bola sai da mão"),
     LABEL_REBOUND: ("posse", "o jogador pega a bola"),
 }
+
+# Marcando o release, estas teclas gravam o arremesso já com o tipo (annotate_shot_clips.KEY_SHOT_TYPES).
+TYPE_KEYS_TEXT = "1 arremesso · 2 bandeja · 3 enterrada · L lance livre"
 
 SPEEDS = (0.25, 0.5, 0.75, 1.0, 1.5, 2.0)
 FATIGUE_S = 50 * 60
@@ -294,6 +305,7 @@ class ViewState:
     session: Session
     show_score: bool = False
     picking: bool = False      # esperando o clique no outro jogador
+    banner: Optional[Tuple[str, str, RGB]] = None  # (título, subtítulo, cor): troca a pergunta do topo
 
 
 @dataclass(frozen=True)
@@ -387,7 +399,7 @@ class AnnotatorUI:
         sess = s.session
         key = (g, s.pos, s.total, s.clip.clip_id, s.clip.label, s.clip.center_frame, s.marking, s.picking,
                s.playing,
-               s.speed, s.last, s.show_score, self.focus, self.others, self.skeleton,
+               s.speed, s.last, s.show_score, s.banner, self.focus, self.others, self.skeleton,
                int(sess.elapsed // 60), sum(sess.counts.values()))
         if key != self._chrome_key:
             self._chrome = self._draw_chrome(g, target, s)
@@ -505,8 +517,14 @@ class AnnotatorUI:
             moment, when = MOMENTS[s.marking]
             key = LABEL_STYLES[s.marking].key
             p.text((vw // 2 + 60, 24), f"MARQUE O {moment.upper()}", 22, RELEASE, True, "mm")
-            p.text((vw // 2 + 60, 52), f"← → até o frame em que {when}, depois {key}   ·   Esc cancela",
+            confirm = TYPE_KEYS_TEXT + f"  (ou {key} sem tipo)" if s.marking == LABEL_SHOT else key
+            p.text((vw // 2 + 60, 52), f"← → até o frame em que {when}, depois {confirm}   ·   Esc cancela",
                    15, TEXT, False, "mm")
+        elif s.banner is not None:
+            title, sub, color = s.banner
+            _rect(canvas, 0, 0, 8, self.topbar - 4, color)
+            p.text((vw // 2 + 60, 26), title, 22, color, True, "mm")
+            p.text((vw // 2 + 60, 54), sub, 14, TEXT, False, "mm")
         else:
             p.text((vw // 2 + 60, 26), "Este jogador (amarelo) tenta um arremesso?", 22, TEXT, True, "mm")
             sub = "Rebote, passe, toco e finta não são arremesso   ·   H mostra a ajuda"
@@ -548,7 +566,8 @@ class AnnotatorUI:
         p.text((x, y), "RÓTULO", 13, MUTED, True)
         if s.clip.label:
             cur = LABEL_STYLES.get(s.clip.label)
-            p.text((x + size, y), f"atual: {cur.name if cur else s.clip.label}", 13, TEXT, True, "ra")
+            kind = f" ({SHOT_TYPE_NAMES[s.clip.shot_type]})" if s.clip.shot_type in SHOT_TYPE_NAMES else ""
+            p.text((x + size, y), f"atual: {cur.name if cur else s.clip.label}{kind}", 13, TEXT, True, "ra")
         y += 24
         for label, st in LABEL_STYLES.items():
             current = s.clip.label == label
@@ -572,6 +591,9 @@ class AnnotatorUI:
         y += 24
         if s.picking:
             keys = [("clique", "escolher jogador"), ("← →", "mudar frame"), ("Esc", "cancelar")]
+        elif s.marking == LABEL_SHOT:
+            keys = [("1", "arremesso"), ("2", "bandeja"), ("3", "enterrada"), ("L", "lance livre"),
+                    ("A Enter", "sem tipo"), ("← →", "ajustar frame"), ("Esc", "cancelar"), ("clique", "ir ao frame")]
         elif s.marking:
             others = " ".join(st.key for lb, st in LABEL_STYLES.items() if lb != s.marking)
             keys = [("← →", "ajustar frame"), (f"{LABEL_STYLES[s.marking].key} Enter", "confirmar"),
@@ -644,7 +666,7 @@ class AnnotatorUI:
     def _help(self, canvas: np.ndarray) -> None:
         p = self.paint
         _blend_rect(canvas, 0, 0, canvas.shape[1], canvas.shape[0], BG, 0.88)
-        w, h = 900, 470
+        w, h = 900, 500
         x, y = (canvas.shape[1] - w) // 2, (canvas.shape[0] - h) // 2
         _rect(canvas, x, y, x + w, y + h, PANEL)
         _rect(canvas, x, y, x + w, y + h, BORDER, 1)
@@ -660,8 +682,10 @@ class AnnotatorUI:
             col += 32
         col += 10
         tips = [
-            "Arremesso pede o release: o primeiro A pausa; ajuste com ← → até a bola sair da mão e aperte A de novo.",
-            "Rebote (pegar a bola depois de um arremesso) é E, não N; também pede o frame da posse (E 2x).",
+            "Arremesso pede o release: o primeiro A pausa; ajuste com ← → até a bola sair da mão e confirme o tipo:",
+            "     1 arremesso · 2 bandeja · 3 enterrada · L lance livre (ou A de novo para gravar sem tipo).",
+            "Rebote (bola pega depois de arremesso que ERROU, air ball incluso) é E; pede o frame da posse (E 2x).",
+            "Depois de uma CESTA não há rebote: pegar a bola embaixo da cesta para sair jogando é N.",
             "Se o alvo some na linha do tempo (faixa vermelha) no instante do lance, é U.",
             "Use − para câmera lenta nos lances rápidos e F para tirar o escurecimento da quadra.",
             "Jogador errado em destaque? T e clique no certo: ele ganha um clipe próprio, logo depois deste.",
