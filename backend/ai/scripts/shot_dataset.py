@@ -2,7 +2,10 @@
 
 Subcomandos:
     mine    pré-anotação: roda a regra sobre os caches e acrescenta candidatos em clips.csv
-    mine-rebounds  candidatos a rebote: jogadores perto do aro depois dos arremessos rotulados
+    mine-rebounds  candidatos a rebote: jogadores perto do aro depois dos arremessos rotulados (menos as cestas)
+    audit-rebounds rebotes rotulados depois de cesta ou sem arremesso antes (para revisar)
+    audit-duplicates  arremessos rotulados duas vezes (mesmo lance), com os comandos para ver e remover
+    remove-clips   tira clipes duplicados do clips.csv (com backup); --all-exact para linhas repetidas
     split   define os jogos de treino e de validação (splits.json)
     status  contagens de rótulos por jogo/origem e o que falta anotar
     freeze  congela uma versão (MANIFEST.json com sha256) para subir ao Drive
@@ -13,6 +16,9 @@ Uso:
     uv run python scripts/shot_dataset.py split --val-games LPB1_Jogo11 LPB3_Jogo4
     uv run python scripts/shot_dataset.py split --add --val-games LPB2_Jogo5   # jogos novos
     uv run python scripts/shot_dataset.py status
+    uv run python scripts/shot_dataset.py audit-rebounds --games LPB1_Jogo2
+    uv run python scripts/shot_dataset.py audit-duplicates
+    uv run python scripts/shot_dataset.py remove-clips --all-exact --dry-run
     uv run python scripts/shot_dataset.py freeze --version v1
     uv run python scripts/shot_dataset.py merge-outcomes --from data/shooting_pedro --dry-run
 
@@ -29,6 +35,7 @@ import argparse
 import shutil
 import sys
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 # scripts/ esta fora do PYTHONPATH default — adiciona a raiz do projeto.
@@ -57,7 +64,20 @@ from src.actions.shot_dataset import (
     update_clips,
     write_manifest,
 )
-from src.actions.shot_dataset.rebound import ReboundMiningConfig, mine_rebound_candidates
+from src.actions.shot_dataset.duplicates import (
+    DEFAULT_WINDOW_S,
+    KIND_EXACT,
+    KIND_NEIGHBOR,
+    add_reviewed,
+    dedupe_exact,
+    find_duplicate_shots,
+    is_reviewed,
+    load_reviewed,
+    remove_by_id,
+    repeated_ids,
+)
+from src.actions.shot_dataset.rebound import ReboundMiningConfig, mine_rebound_candidates, suspicious_rebounds
+from src.actions.shot_dataset.videos import find_video
 
 
 def cmd_mine(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
@@ -107,6 +127,155 @@ def cmd_mine_rebounds(args: argparse.Namespace, layout: ShotDatasetLayout) -> in
         update_clips(layout.clips_csv, candidates)
         print(f"[*] {game_id}: {len(candidates)} candidatos a rebote novos")
     return 0
+
+
+def cmd_audit_rebounds(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
+    """Rebotes que fogem da regra (só depois de arremesso que errou), com o comando para revisar."""
+    clips = load_clips(layout.clips_csv)
+    games = args.games or layout.game_ids()
+    found = []
+    for game_id in games:
+        fps = GameTracks.load(layout.tracks_path(game_id)).fps
+        for issue in suspicious_rebounds(clips, game_id, fps):
+            found.append(issue)
+            shot = issue.shot
+            seen = ""
+            if shot is not None:
+                gap_s = (issue.clip.center_frame - shot.center_frame) / fps
+                seen = f"  (arremesso {shot.clip_id}, {gap_s:.1f} s antes)"
+            print(f"    {issue.clip.clip_id:<28} {issue.reason}{seen}")
+    if not found:
+        print("[*] Nenhum rebote fora da regra.")
+        return 0
+    print(f"\n[*] {len(found)} rebotes para revisar. Confira também o resultado do arremesso anterior"
+          " (pode haver um segundo arremesso, errado, sem marcar). Para abrir (troque SEU_NOME):")
+    only = f" --game {games[0]}" if len(games) == 1 else ""
+    print(f"    uv run python scripts/annotate_shot_clips.py --annotator SEU_NOME --rebound-audit{only}")
+    return 0
+
+
+def cmd_audit_duplicates(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
+    """Arremessos próximos no tempo, com o tipo de duplicata e os comandos para ver e remover."""
+    clips = load_clips(layout.clips_csv)
+    if args.accept:
+        return _accept_pairs(args, layout, clips)
+    reviewed = set() if args.show_reviewed else load_reviewed(layout.duplicates_json)
+    games = args.games or sorted({c.game_id for c in clips if c.label == LABEL_SHOT})
+    total, exact, with_pairs, hidden = 0, 0, 0, 0
+    for game_id in games:
+        tracks = GameTracks.load(layout.tracks_path(game_id))
+        found = find_duplicate_shots(clips, tracks, int(round(args.seconds * tracks.fps)))
+        hidden += sum(is_reviewed(d, reviewed) for d in found)
+        found = [d for d in found if not is_reviewed(d, reviewed)]
+        if not found:
+            continue
+        total += len(found)
+        with_pairs += 1
+        has_video = find_video(tracks) is not None
+        print(f"\n=== {game_id}{'' if has_video else '  (sem vídeo na máquina)'}")
+        for d in found:
+            exact += d.kind == KIND_EXACT
+            print(f"    {d.kind:<17} fica {d.keep.clip_id.split(':', 1)[1]:<12} "
+                  f"{_verdict(d):<9} {d.other.clip_id.split(':', 1)[1]:<12} "
+                  f"Δ {d.gap_frames:>2} frames  IoU {d.iou:.2f}")
+        _print_duplicate_commands(found, has_video)
+    if not total:
+        print("[*] Nenhum arremesso duplicado.")
+        return 0
+    print(f"\n[*] {total} pares em {with_pairs} jogos.")
+    if exact:
+        print(f"    {exact} são linhas repetidas: uv run python scripts/shot_dataset.py remove-clips --all-exact")
+    return 0
+
+
+def _accept_pairs(args: argparse.Namespace, layout: ShotDatasetLayout, clips) -> int:
+    """Grava pares conferidos (--accept A B [C D ...]): o audit deixa de mostrá-los."""
+    if not args.annotator:
+        print("ERROR: --accept pede --annotator.", file=sys.stderr)
+        return 1
+    ids = args.accept
+    if len(ids) % 2:
+        print("ERROR: --accept recebe pares de clip_id (A B, ou A B C D ...).", file=sys.stderr)
+        return 1
+    shots = {c.clip_id for c in clips if c.label == LABEL_SHOT}
+    unknown = sorted(set(ids) - shots)
+    if unknown:
+        print(f"ERROR: não são arremessos rotulados: {unknown}", file=sys.stderr)
+        return 1
+    pairs = list(zip(ids[0::2], ids[1::2]))
+    if any(a == b for a, b in pairs):
+        print("ERROR: os dois lados do par são o mesmo clipe (linha repetida: use remove-clips --all-exact).",
+              file=sys.stderr)
+        return 1
+    added = add_reviewed(layout.duplicates_json, pairs, args.annotator)
+    for a, b in added:
+        print(f"    conferido: {a}  {b}")
+    print(f"[*] {len(added)} pares novos em {layout.duplicates_json} ({len(pairs) - len(added)} já estavam).")
+    return 0
+
+
+def _verdict(d) -> str:
+    if d.removable:
+        return "sai"
+    return "defensor?" if d.kind == KIND_NEIGHBOR else "revisar"
+
+
+def _print_duplicate_commands(found, has_video: bool) -> None:
+    # Só o que pede o olho: as caixas na mesma pessoa saem sem ver (n nelas contradiria o arremesso)
+    review = [c.clip_id for d in found if not d.removable for c in (d.keep, d.other)]
+    drop = [d.other.clip_id for d in found if d.removable and d.kind != KIND_EXACT]
+    if review and has_video:
+        ids = " ".join(dict.fromkeys(review))
+        print(f"  ver (n no defensor):  uv run python scripts/annotate_shot_clips.py --annotator carlos "
+              f"--relabel --clip {ids}")
+    if drop:
+        print(f"  remover duplicados:   uv run python scripts/shot_dataset.py remove-clips --dry-run "
+              f"--clip {' '.join(dict.fromkeys(drop))}")
+
+
+def cmd_remove_clips(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
+    """Tira clipes do clips.csv (duplicados), com backup antes de gravar."""
+    if not args.clip and not args.all_exact:
+        print("ERROR: passe --clip ou --all-exact.", file=sys.stderr)
+        return 1
+    clips = load_clips(layout.clips_csv)
+    kept, removed = list(clips), []
+    if args.all_exact:
+        kept, removed = dedupe_exact(kept)
+    if args.clip:
+        wanted = set(args.clip)
+        unknown = wanted - {c.clip_id for c in kept}
+        if unknown:
+            print(f"ERROR: clipes não encontrados: {sorted(unknown)}", file=sys.stderr)
+            return 1
+        ambiguous = wanted & repeated_ids(kept)
+        if ambiguous:
+            print(f"ERROR: clip_id repetido no CSV: {sorted(ambiguous)}. Rode antes com --all-exact.",
+                  file=sys.stderr)
+            return 1
+        kept, by_id = remove_by_id(kept, wanted)
+        removed += by_id
+    for clip in removed:
+        print(f"    sai {clip.clip_id:<28} {clip.label:<8} {clip.source:<12} {clip.outcome or '-'}")
+    if not removed:
+        print("[*] Nada para remover.")
+        return 0
+    if args.dry_run:
+        print(f"[*] {len(removed)} clipes sairiam (--dry-run: nada gravado).")
+        return 0
+    backup = _backup_path(layout.clips_csv)
+    shutil.copy2(layout.clips_csv, backup)
+    save_clips(layout.clips_csv, kept)
+    print(f"[*] {len(removed)} clipes removidos. Backup em {backup}")
+    return 0
+
+
+def _backup_path(csv_path: Path) -> Path:
+    stamp = datetime.now().strftime("%Y-%m-%d")
+    path = csv_path.with_name(f"clips.backup-{stamp}.csv")
+    if path.exists():
+        path = csv_path.with_name(f"clips.backup-{datetime.now().strftime('%Y-%m-%d_%H%M%S')}.csv")
+    return path
 
 
 def cmd_split(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
@@ -268,6 +437,24 @@ def main() -> int:
     rebounds.add_argument("--max-players", type=int, default=ReboundMiningConfig.max_players,
                           help="Jogadores mais perto do aro por arremesso.")
 
+    audit = sub.add_parser("audit-rebounds", help="rebotes depois de cesta ou sem arremesso antes")
+    audit.add_argument("--games", nargs="*", help="Default: todos os caches.")
+
+    dups = sub.add_parser("audit-duplicates", help="arremessos rotulados duas vezes (mesmo lance)")
+    dups.add_argument("--games", nargs="*", help="Default: todos os jogos com arremesso rotulado.")
+    dups.add_argument("--seconds", type=float, default=DEFAULT_WINDOW_S,
+                      help="Distância máxima entre os releases para virar par.")
+    dups.add_argument("--accept", nargs="+", default=None, metavar="CLIP_ID",
+                      help="Marca pares como conferidos (dois lances de verdade): A B [C D ...].")
+    dups.add_argument("--annotator", default=None, help="Seu nome (com --accept).")
+    dups.add_argument("--show-reviewed", action="store_true", help="Mostra também os pares já conferidos.")
+
+    remove = sub.add_parser("remove-clips", help="tira clipes duplicados do clips.csv (com backup)")
+    remove.add_argument("--clip", nargs="+", default=None, help="clip_id a remover.")
+    remove.add_argument("--all-exact", action="store_true",
+                        help="Remove as linhas repetidas (mesmo clip_id), mantendo a mais completa.")
+    remove.add_argument("--dry-run", action="store_true", help="Só mostra o que faria.")
+
     sub.add_parser("status", help="contagens de rótulos")
 
     freeze = sub.add_parser("freeze", help="congela uma versão do dataset")
@@ -280,7 +467,9 @@ def main() -> int:
 
     args = parser.parse_args()
     layout = ShotDatasetLayout(args.dataset_dir)
-    handlers = {"mine": cmd_mine, "mine-rebounds": cmd_mine_rebounds, "split": cmd_split, "status": cmd_status, "freeze": cmd_freeze,
+    handlers = {"mine": cmd_mine, "mine-rebounds": cmd_mine_rebounds, "audit-rebounds": cmd_audit_rebounds,
+                "audit-duplicates": cmd_audit_duplicates, "remove-clips": cmd_remove_clips,
+                "split": cmd_split, "status": cmd_status, "freeze": cmd_freeze,
                 "merge-outcomes": cmd_merge_outcomes}
     return handlers[args.command](args, layout)
 

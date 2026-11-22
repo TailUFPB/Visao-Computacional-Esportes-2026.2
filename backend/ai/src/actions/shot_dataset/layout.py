@@ -3,8 +3,11 @@
 data/shooting/                 (fora do git — ver docs/modelos/arremesso.md)
 ├── tracks/<game_id>.npz       cache de detecção + track + pose por jogo
 ├── clips.csv                  candidatos e rótulos manuais
-├── splits.json                jogos de treino e de validação
+├── splits.json                jogos de treino, validação e teste
 ├── rims.json                  posição do aro por jogo (câmera parada)
+├── sweeps.json                varredura do jogo inteiro: até onde cada jogo foi assistido
+├── duplicates_reviewed.json   pares de arremessos próximos já conferidos (não são duplicata)
+├── window_cache/              janelas do replay por jogo (window_cache.py; refeito sozinho, pode apagar)
 └── MANIFEST.json              versão congelada: hashes e contagens
 """
 
@@ -14,7 +17,7 @@ import subprocess
 import numpy as np
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Sequence, Union
@@ -45,6 +48,14 @@ class ShotDatasetLayout:
         return self.root / "rims.json"
 
     @property
+    def sweeps_json(self) -> Path:
+        return self.root / "sweeps.json"
+
+    @property
+    def duplicates_json(self) -> Path:
+        return self.root / "duplicates_reviewed.json"
+
+    @property
     def manifest_json(self) -> Path:
         return self.root / "MANIFEST.json"
 
@@ -57,25 +68,41 @@ class ShotDatasetLayout:
 
 @dataclass(frozen=True)
 class GameSplit:
-    """Treino e validação separados por jogo — nenhum jogo aparece nos dois."""
+    """Treino, validação e teste separados por jogo — nenhum jogo aparece em dois lados.
+
+    O teste fica fora do treino e da escolha de limiar: só é medido no fim.
+    """
     train: List[str]
     val: List[str]
+    test: List[str] = field(default_factory=list)
 
     def __post_init__(self):
-        overlap = set(self.train) & set(self.val)
-        if overlap:
-            raise ValueError(f"Jogos em treino e validação ao mesmo tempo: {sorted(overlap)}")
+        sides = (("treino", self.train), ("validação", self.val), ("teste", self.test))
+        for i, (name_a, a) in enumerate(sides):
+            for name_b, b in sides[i + 1:]:
+                overlap = set(a) & set(b)
+                if overlap:
+                    raise ValueError(f"Jogos em {name_a} e {name_b} ao mesmo tempo: {sorted(overlap)}")
+
+    def games(self, side: str) -> List[str]:
+        """Jogos de um lado ('train', 'val' ou 'test')."""
+        if side not in ("train", "val", "test"):
+            raise ValueError(f"Lado do split desconhecido: {side}")
+        return getattr(self, side)
 
     def save(self, path: Union[str, Path]) -> None:
-        Path(path).write_text(json.dumps({"train": self.train, "val": self.val}, indent=2) + "\n")
+        data = {"train": self.train, "val": self.val}
+        if self.test:
+            data["test"] = self.test
+        Path(path).write_text(json.dumps(data, indent=2) + "\n")
 
     @classmethod
     def load(cls, path: Union[str, Path]) -> "GameSplit":
         data = json.loads(Path(path).read_text())
-        return cls(train=sorted(data["train"]), val=sorted(data["val"]))
+        return cls(train=sorted(data["train"]), val=sorted(data["val"]), test=sorted(data.get("test", [])))
 
     def check_covers(self, game_ids: Sequence[str]) -> None:
-        missing = sorted(set(game_ids) - set(self.train) - set(self.val))
+        missing = sorted(set(game_ids) - set(self.train) - set(self.val) - set(self.test))
         if missing:
             raise ValueError(
                 f"Jogos sem split: {missing}. Atribua-os em splits.json "
@@ -97,7 +124,7 @@ def extend_game_split(split: GameSplit, game_ids: Sequence[str], val_games: Sequ
 
     `val_games` vão para a validação; os demais jogos novos, para o treino.
     """
-    assigned = set(split.train) | set(split.val)
+    assigned = set(split.train) | set(split.val) | set(split.test)
     moved = sorted(set(val_games) & assigned)
     if moved:
         raise ValueError(f"Jogos já têm split (use --force para refazer): {moved}")
@@ -108,13 +135,15 @@ def extend_game_split(split: GameSplit, game_ids: Sequence[str], val_games: Sequ
     return GameSplit(
         train=sorted(split.train + [g for g in new if g not in val_games]),
         val=sorted(split.val + list(val_games)),
+        test=split.test,
     )
 
 
 def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
     """Congela uma versão do dataset: sha256 de cada arquivo + contagens de rótulos."""
     files = sorted(layout.tracks_dir.glob("*.npz")) + [
-        p for p in (layout.clips_csv, layout.splits_json, layout.rims_json) if p.exists()
+        p for p in (layout.clips_csv, layout.splits_json, layout.rims_json, layout.sweeps_json,
+                  layout.duplicates_json) if p.exists()
     ]
     clips = load_clips(layout.clips_csv)
     by_game: Dict[str, Counter] = {}
