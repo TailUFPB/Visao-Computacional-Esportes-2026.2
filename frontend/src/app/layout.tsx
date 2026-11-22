@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
-import { Bebas_Neue, Open_Sans, Permanent_Marker } from "next/font/google";
+import { Archivo } from "next/font/google";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 
 import "./globals.css";
 
-const display = Bebas_Neue({ variable: "--font-display", weight: "400", subsets: ["latin"] });
-const brush = Permanent_Marker({ variable: "--font-brush", weight: "400", subsets: ["latin"] });
-const body = Open_Sans({ variable: "--font-body", subsets: ["latin"] });
+// Uma família só: Archivo variável. Larga normal no texto, estreita (wdth) nos títulos.
+const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"] });
 
 export const metadata: Metadata = {
   title: { default: "SpotAI — scouting automático de basquete 3x3", template: "%s · SpotAI" },
@@ -18,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${display.variable} ${brush.variable} ${body.variable} h-full antialiased`}>
+    <html lang="pt-BR" className={`${archivo.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <SiteHeader />
         <main className="flex-1">{children}</main>

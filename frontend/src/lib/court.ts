@@ -72,3 +72,25 @@ export function courtZone(x: number, y: number): CourtZone {
   if (inCorner || Math.hypot(x - BASKET.x, y - BASKET.y) > ARC_RADIUS) return "fora";
   return "media";
 }
+
+/** Linhas pintadas como listas de pontos em metros (x, y), com os trechos retos já subdivididos.
+ * Serve para desenhar a quadra em perspectiva: cada ponto passa pela homografia. */
+export function courtPolylines(width = 15, length = 11): [number, number][][] {
+  const joinY = BASKET.y + Math.sqrt(ARC_RADIUS ** 2 - (BASKET.x - CORNER_X) ** 2);
+  const seg = (a: [number, number], b: [number, number], n = 12) =>
+    Array.from({ length: n + 1 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n] as [number, number]);
+  const arcPts = (cx: number, cy: number, r: number, fromDeg: number, toDeg: number, n = 48) =>
+    Array.from({ length: n + 1 }, (_, i) => {
+      const a = ((fromDeg + ((toDeg - fromDeg) * i) / n) * Math.PI) / 180;
+      return [cx + r * Math.cos(a), cy + r * Math.sin(a)] as [number, number];
+    });
+  const joinDeg = (Math.atan2(joinY - BASKET.y, CORNER_X - BASKET.x) * 180) / Math.PI;
+  return [
+    [...seg([0, 0], [width, 0]), ...seg([width, 0], [width, length]).slice(1), ...seg([width, length], [0, length]).slice(1), ...seg([0, length], [0, 0]).slice(1)],
+    [...seg([KEY_LEFT, 0], [KEY_LEFT, FREE_THROW_Y]), ...seg([KEY_LEFT, FREE_THROW_Y], [KEY_RIGHT, FREE_THROW_Y]).slice(1), ...seg([KEY_RIGHT, FREE_THROW_Y], [KEY_RIGHT, 0]).slice(1)],
+    arcPts(BASKET.x, FREE_THROW_Y, CIRCLE_RADIUS, 0, 180, 24),
+    [...seg([width - CORNER_X, 0], [width - CORNER_X, joinY], 6), ...arcPts(BASKET.x, BASKET.y, ARC_RADIUS, 180 - joinDeg, joinDeg).reverse(), ...seg([CORNER_X, joinY], [CORNER_X, 0], 6)],
+    arcPts(BASKET.x, BASKET.y, NO_CHARGE_RADIUS, 0, 180, 16),
+    seg([6.6, 1.2], [8.4, 1.2], 4),
+  ];
+}

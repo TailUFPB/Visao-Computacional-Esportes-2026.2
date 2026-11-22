@@ -28,17 +28,13 @@ export function Court({ template = "fiba", width = 15, length = 11, heatmap, sho
       aria-label={title}
     >
       <defs>
-        <linearGradient id="court-floor" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#0b1530" />
-          <stop offset="1" stopColor="#0a0610" />
-        </linearGradient>
         <filter id="heat-blur" x="-10%" y="-10%" width="120%" height="120%">
           <feGaussianBlur stdDeviation="0.35" />
         </filter>
       </defs>
-      <rect x={0} y={0} width={spec.width} height={spec.length} fill="url(#court-floor)" />
+      <rect x={0} y={0} width={spec.width} height={spec.length} fill="var(--board-2)" />
       {heatmap ? <HeatmapLayer spec={spec} heatmap={heatmap} /> : null}
-      <g fill="none" stroke="#eef3ff" strokeOpacity={0.85} strokeWidth={0.06} strokeLinecap="round">
+      <g fill="none" stroke="var(--chalk)" strokeOpacity={0.85} strokeWidth={0.06} strokeLinecap="round">
         <rect x={0} y={0} width={spec.width} height={spec.length} />
         {courtPaths(spec).map((d) => (
           <path key={d} d={d} />

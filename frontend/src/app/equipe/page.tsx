@@ -1,65 +1,71 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 
+import { Court } from "@/components/court";
+
 export const metadata: Metadata = { title: "Equipe" };
 
-// Posições na quadra como no slide "Time" do kickoff (coordenadas do SVG 0-100 x 0-110).
+// Escalação em metros na meia quadra (x ao longo da linha de fundo, y a partir dela), como no slide "Time" do kickoff.
 // Fotos em public/equipe/, recortadas em círculo a partir do slide.
 const COURT_PLAYERS = [
-  { name: "Thiago Lorhan", photo: "thiago", x: 50, y: 22 },
-  { name: "João Vitor Chaves", photo: "joao-chaves", x: 18, y: 36 },
-  { name: "João Vitor Sampaio", photo: "joao-sampaio", x: 82, y: 34 },
-  { name: "Marco Filho", photo: "marco", x: 30, y: 80 },
-  { name: "Pedro Veloso", photo: "pedro", x: 72, y: 80 },
+  { name: "Thiago Lorhan", photo: "thiago", x: 7.5, y: 8.8 },
+  { name: "João Vitor Chaves", photo: "joao-chaves", x: 2.8, y: 7.4 },
+  { name: "João Vitor Sampaio", photo: "joao-sampaio", x: 12.2, y: 7.6 },
+  { name: "Marco Filho", photo: "marco", x: 4.6, y: 3.0 },
+  { name: "Pedro Veloso", photo: "pedro", x: 10.6, y: 3.0 },
 ];
 const BENCH = [
   { name: "Carlos Vitor", photo: "carlos" },
   { name: "Sarah Calixto", photo: "sarah" },
 ];
 
+const MARGIN = 0.6;
+const W = 15 + 2 * MARGIN;
+const L = 11 + 2 * MARGIN;
+// Posição em % da caixa do SVG da quadra (viewBox com margem de 0,6 m e fundo embaixo).
+const left = (x: number) => `${((x + MARGIN) / W) * 100}%`;
+const top = (y: number) => `${((11 - y + MARGIN) / L) * 100}%`;
+
 export default function TeamPage() {
   return (
-    <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <h1 className="brush-title text-4xl sm:text-6xl">Time</h1>
-      <p className="mt-4 max-w-2xl text-mute">
-        Diretoria de Visão Computacional da TAIL (UFPB), rotação 2026.2.
+    <section className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 sm:pt-12">
+      <h1 className="display text-6xl sm:text-8xl">Quem está em quadra</h1>
+      <p className="mt-5 max-w-2xl text-lg text-chalk">
+        Diretoria de Visão Computacional da TAIL (UFPB), rotação 2026.2. Cinco em quadra construindo o SpotAI e dois
+        orientadores no banco.
       </p>
 
-      <div className="mt-10 grid items-start gap-6 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)]">
-        <div className="relative mx-auto aspect-[100/110] w-full max-w-xl rounded-sm border-4 border-chalk/90">
-          <svg viewBox="0 0 100 110" className="absolute inset-0 h-full w-full" aria-hidden>
-            <g fill="none" stroke="#eef3ff" strokeOpacity={0.9} strokeWidth={0.8}>
-              <path d="M38,0 A12,12 0 0 0 62,0" />
-              <path d="M8,110 V96 A42,42 0 0 1 92,96 V110" />
-              <rect x={38} y={68} width={24} height={42} />
-              <circle cx={50} cy={68} r={12} />
-              <line x1={42} y1={104} x2={58} y2={104} />
-              <circle cx={50} cy={99} r={3.5} />
-            </g>
-            <circle cx={50} cy={4} r={7} fill="#1ec8ff" opacity={0.35} />
-          </svg>
+      <div className="mt-12 grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+        <div className="relative">
+          <Court title="Meia quadra com a equipe escalada" className="block w-full" />
           <ul>
             {COURT_PLAYERS.map((p) => (
               <li
                 key={p.name}
                 className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center"
-                style={{ left: `${p.x}%`, top: `${(p.y / 110) * 100}%` }}
+                style={{ left: left(p.x), top: top(p.y) }}
               >
                 <Avatar name={p.name} photo={p.photo} />
-                <span className="mt-1 max-w-[7rem] text-xs font-semibold sm:text-sm">{p.name}</span>
+                <span className="mt-1.5 max-w-[6.5rem] rounded-md bg-board/80 px-1.5 text-[0.8125rem] leading-tight font-semibold sm:max-w-none sm:text-base">
+                  {p.name}
+                </span>
               </li>
             ))}
           </ul>
         </div>
 
-        <ul className="mx-auto flex w-full max-w-xs flex-row justify-around gap-6 rounded-xl border-2 border-dashed border-chalk/70 p-6 lg:flex-col lg:items-center">
-          {BENCH.map((p) => (
-            <li key={p.name} className="flex flex-col items-center text-center">
-              <Avatar name={p.name} photo={p.photo} />
-              <span className="mt-2 text-sm font-semibold">{p.name}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="rounded-2xl bg-board-2 p-6">
+          <h2 className="display text-4xl">No banco</h2>
+          <p className="mt-1 text-mute">Orientação do projeto</p>
+          <ul className="mt-6 flex flex-row flex-wrap gap-6 lg:flex-col">
+            {BENCH.map((p) => (
+              <li key={p.name} className="flex items-center gap-4">
+                <Avatar name={p.name} photo={p.photo} />
+                <span className="font-semibold">{p.name}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   );
@@ -72,7 +78,7 @@ function Avatar({ name, photo }: { name: string; photo: string }) {
       alt={name}
       width={160}
       height={160}
-      className="h-14 w-14 rounded-full border-2 border-court bg-night object-cover shadow-[0_0_18px_rgba(37,99,235,0.45)] sm:h-20 sm:w-20"
+      className="h-14 w-14 rounded-full bg-board-3 object-cover ring-3 ring-cyan sm:h-24 sm:w-24"
     />
   );
 }

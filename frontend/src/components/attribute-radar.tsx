@@ -31,13 +31,6 @@ export function AttributeRadar({ attributes, average, title, className }: Attrib
   return (
     <figure className={className}>
       <svg viewBox="-165 -160 330 325" className="w-full" role="img" aria-label={`${title}: ${summary}`}>
-        <defs>
-          <radialGradient id="radar-fill" cx="0" cy="0" r={RADIUS} gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="#1ec8ff" stopOpacity={0.15} />
-            <stop offset="1" stopColor="#1ec8ff" stopOpacity={0.45} />
-          </radialGradient>
-        </defs>
-
         <g fill="none" stroke="var(--line)" strokeWidth={1}>
           {RINGS.map((ring) => (
             <polygon
@@ -68,12 +61,12 @@ export function AttributeRadar({ attributes, average, title, className }: Attrib
         ) : null}
 
         <g className="radar-grow">
-          <polygon points={polygon(attributes)} fill="url(#radar-fill)" stroke="var(--cyan)" strokeWidth={2.5} strokeLinejoin="round" />
+          <polygon points={polygon(attributes)} fill="var(--cyan)" fillOpacity={0.28} stroke="var(--cyan)" strokeWidth={2.5} strokeLinejoin="round" />
           {ATTRIBUTES.map(({ key }, i) => {
             const value = attributes[key];
             if (value == null) return null;
             const p = point(i, value);
-            return <circle key={key} cx={p.x} cy={p.y} r={4} fill="var(--abyss)" stroke="var(--cyan)" strokeWidth={2} />;
+            return <circle key={key} cx={p.x} cy={p.y} r={4} fill="var(--board)" stroke="var(--cyan)" strokeWidth={2} />;
           })}
         </g>
 
@@ -82,7 +75,7 @@ export function AttributeRadar({ attributes, average, title, className }: Attrib
           const anchor = Math.abs(p.x) < 1 ? "middle" : p.x > 0 ? "start" : "end";
           const value = attributes[key];
           return (
-            <text key={key} x={p.x} y={p.y} textAnchor={anchor} dominantBaseline="middle" className="font-display">
+            <text key={key} x={p.x} y={p.y} textAnchor={anchor} dominantBaseline="middle" className="display">
               <tspan x={p.x} dy="-0.45em" fontSize={15} fill="var(--mute)" letterSpacing="0.08em">
                 {short}
               </tspan>
@@ -94,7 +87,7 @@ export function AttributeRadar({ attributes, average, title, className }: Attrib
         })}
       </svg>
 
-      <figcaption className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-xs text-mute">
+      <figcaption className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-[0.9375rem] text-mute">
         <span className="flex items-center gap-1.5">
           <span className="h-0.5 w-5 bg-cyan" /> jogador
         </span>

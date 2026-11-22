@@ -26,7 +26,7 @@ export async function generateMetadata(props: PageProps<"/jogos/[slug]/jogadores
 
 export default function PlayerPage(props: PageProps<"/jogos/[slug]/jogadores/[trackId]">) {
   return (
-    <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <section className="mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-6">
       <Suspense fallback={<p className="text-mute">Carregando jogador…</p>}>
         <PlayerView params={props.params} />
       </Suspense>
@@ -55,39 +55,30 @@ async function PlayerView({ params }: { params: Promise<{ slug: string; trackId:
 
   return (
     <>
-      <Link href={`/jogos/${slug}`} className="text-sm text-mute hover:text-chalk">
+      <Link href={`/jogos/${slug}`} className="text-mute hover:text-chalk">
         Voltar para {game.title}
       </Link>
 
-      <article
-        className="panel relative mt-6 overflow-hidden border-l-4 p-5 sm:p-8"
-        style={{ borderLeftColor: teamColor }}
-        aria-labelledby="nome-jogador"
-      >
-        <div
-          className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full opacity-20 blur-3xl"
-          style={{ background: teamColor }}
-          aria-hidden
-        />
-        <div className="relative grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <article className="mt-6 rounded-2xl bg-board-2 px-5 py-7 sm:px-10 sm:py-10" aria-labelledby="nome-jogador">
+        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div>
-            <p className="flex items-center gap-2 text-sm text-mute">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: teamColor }} />
+            <p className="flex items-center gap-2 text-mute">
+              <span className="h-3 w-3 rounded-full" style={{ background: teamColor }} />
               {player.team?.name ?? "Sem time atribuído"} · ID {player.track_id} no rastreamento
             </p>
-            <h1 id="nome-jogador" className="brush-title mt-4 text-4xl sm:text-5xl">
+            <h1 id="nome-jogador" className="display mt-3 text-6xl sm:text-8xl">
               {playerName(player)}
             </h1>
 
             <div className="mt-6 flex items-center gap-5">
-              <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-2xl border border-cyan/50 bg-cyan/10">
-                <span className="font-display text-6xl leading-none text-cyan">{overall(attributes)}</span>
-                <span className="spaced text-[0.6rem] text-mute">GERAL</span>
+              <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-2xl bg-board-3">
+                <span className="display text-6xl text-cyan">{overall(attributes)}</span>
+                <span className="text-[0.8125rem] text-mute">geral</span>
               </div>
               <div>
-                <p className="text-xs text-mute">Estilo de jogo</p>
-                <p className="font-display text-3xl leading-tight tracking-wide sm:text-4xl">{archetype(attributes)}</p>
-                <p className="text-xs text-mute">média do jogo: {overall(average)}</p>
+                <p className="text-[0.9375rem] text-mute">Estilo de jogo</p>
+                <p className="display text-4xl sm:text-5xl">{archetype(attributes)}</p>
+                <p className="text-[0.9375rem] text-mute">média do jogo: {overall(average)}</p>
               </div>
             </div>
 
@@ -103,7 +94,7 @@ async function PlayerView({ params }: { params: Promise<{ slug: string; trackId:
         </div>
       </article>
 
-      <p className="mt-3 text-xs text-mute">
+      <p className="mt-4 max-w-3xl text-[0.9375rem] text-mute">
         Atributos de 0 a 99 estimados pelo rastreamento do vídeo (velocidade, movimentação e arremessos detectados), em
         faixas fixas para comparar jogadores de partidas diferentes.
         {player.active_time_s < MIN_ACTIVE_S
@@ -113,11 +104,11 @@ async function PlayerView({ params }: { params: Promise<{ slug: string; trackId:
 
       <dl className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
         {stats.map(([label, value, unit]) => (
-          <div key={label} className="panel p-4 sm:p-5">
-            <dt className="text-sm text-mute">{label}</dt>
+          <div key={label} className="rounded-xl bg-board-2 p-4 sm:p-5">
+            <dt className="text-mute">{label}</dt>
             <dd className="mt-1 flex flex-wrap items-baseline gap-x-2">
-              <span className="font-display text-4xl leading-none whitespace-nowrap text-cyan sm:text-5xl">{value}</span>
-              <span className="text-sm text-mute">{unit}</span>
+              <span className="display text-5xl whitespace-nowrap text-cyan sm:text-6xl">{value}</span>
+              <span className="text-mute">{unit}</span>
             </dd>
           </div>
         ))}
@@ -125,8 +116,8 @@ async function PlayerView({ params }: { params: Promise<{ slug: string; trackId:
 
       <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-2">
         <figure>
-          <figcaption className="mb-3 font-semibold">Onde passou mais tempo</figcaption>
-          <div className="panel p-3">
+          <figcaption className="display mb-4 text-3xl sm:text-4xl">Onde passou mais tempo</figcaption>
+          <div>
             <Court
               template={game.court_template}
               width={game.court_width_m}
@@ -138,8 +129,8 @@ async function PlayerView({ params }: { params: Promise<{ slug: string; trackId:
           </div>
         </figure>
         <figure>
-          <figcaption className="mb-3 font-semibold">Arremessos</figcaption>
-          <div className="panel p-3">
+          <figcaption className="display mb-4 text-3xl sm:text-4xl">Arremessos</figcaption>
+          <div>
             <Court
               template={game.court_template}
               width={game.court_width_m}
@@ -165,13 +156,13 @@ function AttributeList({ attributes }: { attributes: Attributes }) {
         return (
           <div key={key} title={hint}>
             <div className="flex items-baseline justify-between gap-2">
-              <dt className="text-sm">{label}</dt>
-              <dd className="font-display text-2xl leading-none tabular-nums text-cyan">{value ?? "—"}</dd>
+              <dt>{label}</dt>
+              <dd className="display text-3xl text-cyan">{value ?? "—"}</dd>
             </div>
-            <div className="mt-1 h-1.5 rounded-full bg-court/15" aria-hidden>
-              <div className="h-full rounded-full bg-gradient-to-r from-court to-cyan" style={{ width: `${((value ?? 0) / 99) * 100}%` }} />
+            <div className="mt-1.5 h-2 rounded-full bg-board-3" aria-hidden>
+              <div className="h-full rounded-full bg-cyan" style={{ width: `${((value ?? 0) / 99) * 100}%` }} />
             </div>
-            <p className="mt-1 text-xs text-mute">{hint}</p>
+            <p className="mt-1 text-[0.9375rem] text-mute">{hint}</p>
           </div>
         );
       })}
