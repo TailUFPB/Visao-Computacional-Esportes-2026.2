@@ -94,8 +94,10 @@ class GameConfigTests(unittest.TestCase):
         self.assertFalse(game_config.in_court([15.5, 5], margin=0))
 
     def test_run_game_missing_video_fails_fast(self):
+        # o filho escreve em UTF-8 e o pai lê em UTF-8, com ou sem PYTHONIOENCODING no ambiente (Windows: cp1252)
         result = subprocess.run([sys.executable, str(HERE.parent / 'run_game.py'), '--video', 'nao/existe.mp4', 'detect'],
-                                capture_output=True, text=True, cwd=ROOT)
+                                capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=ROOT,
+                                env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('vídeo não encontrado', result.stderr)
 
@@ -1361,6 +1363,35 @@ class PreenchedorTests(unittest.TestCase):
         self.assertEqual([l['frame'] for l in saida], [r['frame'] for r in offline])
         return sum(sorted(map(chave, a['players'])) == sorted(map(chave, b['players'])) for a, b in zip(saida, offline)), len(offline)
 
+    def _pares_errados(self, trecho, espera):
+        import copy
+        import r4_eval
+        import offline_refine
+        if not (ROOT / 'outputs/task4' / trecho / 'tracking_v2_r2pose/features.jsonl').exists():
+            self.skipTest(f'sem as features de {trecho} nesta máquina')
+        clip = r4_eval.load(trecho)
+        params = json.loads((HERE / 'r4_frozen.json').read_text())['parameters']['fill']
+        offline = offline_refine.fill(clip['rows'], clip['features'], **params)
+        pre, saida = ao_vivo_completo.Preenchedor(espera, 15, params), []
+        for r, f in zip(clip['rows'], clip['features']):
+            linha = copy.deepcopy(r)
+            linha['items'] = f['items']
+            saida += pre.entrar(linha)
+        saida += pre.terminar()
+
+        def pares(linha):
+            return {(p['id'], p['detection_index']) for p in linha['players']
+                    if p['id'] is not None and p['detection_index'] >= 0}
+        return sum(len(pares(a) - pares(b)) for a, b in zip(saida, offline))
+
+    def test_pares_id_deteccao_errados_pela_espera(self):
+        # docstring do Preenchedor: 1 par errado na Final com 0,5 e 1 s; nenhum com 2 e 3 s; nenhum no E2
+        final, e2 = 'Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_115s', 'Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_130s'
+        self.assertLessEqual(self._pares_errados(final, 15), 1)
+        self.assertEqual(self._pares_errados(final, 30), 0)
+        self.assertEqual(self._pares_errados(final, 45), 0)
+        self.assertEqual(self._pares_errados(e2, 15), 0)
+
     def test_janela_de_3s_igual_a_rodada_4_em_arquivo(self):
         # partindo das jogadoras já preenchidas, a janela preenchia por cima de si mesma: 854/900
         iguais, total = self._rodar('Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_130s', 45)
@@ -1389,6 +1420,130 @@ class PreenchedorTests(unittest.TestCase):
         self.assertEqual(linha['players'], [estimada, cobre, longe, vista])  # o rastreamento gravado não muda
         sem_estimada = {'frame': 8, 'players': [cobre, longe]}
         self.assertIs(ao_vivo_completo.sem_duplicata_na_tela(sem_estimada), sem_estimada)
+
+
+class SegundaPassadaRevisaoTests(unittest.TestCase):
+    """Ajustes da revisão da segunda passada (4d464f9): conjunto de detecções igual ao da receita,
+    --preencher 0 sem nada da passada, falha do fill sem derrubar a tela, fechamento em toda parada,
+    campos do relatório, margem de quadra só no ao vivo."""
+
+    def _espiar(self):
+        original, registro = ao_vivo_completo.Preenchedor, {'criados': [], 'terminar': 0, 'entraram': 0}
+
+        class Espia(original):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                registro['criados'].append(self)
+
+            def entrar(self, linha):
+                registro['entraram'] += 1
+                return super().entrar(linha)
+
+            def terminar(self):
+                registro['terminar'] += 1
+                return super().terminar()
+        ao_vivo_completo.Preenchedor = Espia
+        self.addCleanup(setattr, ao_vivo_completo, 'Preenchedor', original)
+        return registro
+
+    def _tela(self):
+        tela = TelaAoVivoCompletoTests()
+        TelaAoVivoCompletoTests.setUpClass()
+        self.addCleanup(TelaAoVivoCompletoTests.tearDownClass)
+        return tela
+
+    def test_itens_da_passada_sao_os_da_receita_antes_do_corte_do_rastreador(self):
+        c, caixas = _completo_sem_modelos(30, fluxo=False)
+        im = np.zeros((720, 1280, 3), np.uint8)
+        caixas[id(im)] = [[270., 250., 330., 450., .9, 0], [670., 250., 730., 450., .27, 0], [470., 250., 530., 450., .2, 0]]
+        c.args.preencher = 1.
+        linha = c.analisar(0, im)
+        self.assertEqual(sorted(p['index'] for p in linha['items']), [0, 1])  # >= 0,25 entra; 0,2 não
+        self.assertEqual(len(linha['players']), 1)  # o rastreador continua cortando em 0,3
+        self.assertEqual(json.loads(json.dumps(linha['items'])), linha['items'])  # serializável como o features.jsonl
+        c.args.preencher = 0.
+        self.assertNotIn('items', c.analisar(2, im))  # sem a passada a linha sai como antes dela existir
+
+    def test_sem_passada_nao_le_receita_nem_cria_preenchedor(self):
+        registro = self._espiar()
+        _, tempos, _ = self._tela()._rodar({'analise': .02}, ['--segundos', '1', '--preencher', '0',
+                                                              '--params-preencher', 'nao/existe.json'])
+        r = tempos['resumo']
+        self.assertEqual(registro['criados'], [])
+        self.assertEqual((r['deteccoes_religadas'], r['posicoes_estimadas'], r['frames_passada']), (0, 0, 0))
+        self.assertIsNone(r['falha_segunda_passada'])
+
+    def test_relatorio_com_nomes_novos(self):
+        _, tempos, _ = self._tela()._rodar({'analise': .02}, ['--segundos', '1'])
+        r = tempos['resumo']
+        for chave in ('deteccoes_religadas', 'posicoes_estimadas', 'frames_passada', 'frames_6_ids_antes',
+                      'frames_6_ids_depois', 'falha_segunda_passada'):
+            self.assertIn(chave, r)
+        for velha in ('lacunas_religadas', 'lacunas_estimadas'):
+            self.assertNotIn(velha, r)
+        self.assertIn('fechar lacunas', ao_vivo_completo.TELA)
+        self.assertIn('fechar lacunas', tempos['fases_s'])
+
+    def test_toda_parada_fecha_a_janela(self):
+        tela = self._tela()
+        for modo, extra in (({'analise': .02}, ['--segundos', '1.5']), ({'analise': .02, 'erro_desenho': 8}, [])):
+            registro = self._espiar()
+            _, tempos, _ = tela._rodar(modo, extra)
+            pre, = registro['criados']
+            self.assertGreaterEqual(registro['terminar'], 1, tempos['resumo']['parada'])
+            self.assertEqual(registro['entraram'], tempos['resumo']['analisados'], tempos['resumo']['parada'])
+            self.assertEqual(pre.soltas, len(pre.linhas), 'sobrou linha esperando na janela')
+
+    def test_falha_do_fill_nao_derruba_e_linhas_saem_cruas(self):
+        import contextlib
+        import io
+        pre = ao_vivo_completo.Preenchedor(2, 15, {'max_gap': 15})
+
+        def quebra(*a, **k):
+            raise ValueError('plantada')
+        pre.fill = quebra
+        linhas = [{'frame': k, 'valid': True, 'items': [], 'players': [{'id': 1, 'detection_index': 0, 'bbox': [k, 0, 1, 1]}]}
+                  for k in range(6)]
+        antes = [list(l['players']) for l in linhas]
+        saida = []
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            for l in linhas:
+                saida += pre.entrar(l)
+            saida += pre.terminar()
+        self.assertEqual([l['frame'] for l in saida], list(range(6)))
+        self.assertEqual([l['players'] for l in saida], antes)
+        self.assertEqual(pre.falha, 'ValueError: plantada')
+        self.assertEqual(err.getvalue().count('AVISO'), 1)  # avisa uma vez e desliga
+
+    def test_argumentos_negativos_sao_recusados(self):
+        import contextlib
+        import io
+        for extra in (['--margem-quadra', '-0.1'], ['--preencher', '-1']):
+            argv, sys.argv = sys.argv, ['x', 'v.mp4', '--config', 'c.json', *extra]
+            try:
+                with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+                    ao_vivo_completo.main()
+            finally:
+                sys.argv = argv
+            self.assertIn('negativ', err.getvalue())
+
+    def test_margem_de_quadra_so_no_ao_vivo(self):
+        import types
+        caminho = HERE.parent / 'configs/paulista_e2.json'
+        antes = caminho.read_bytes()
+        args = types.SimpleNamespace(threads=1, config=str(caminho), confianca_time=.05, margem_quadra=.3,
+                                     calibracao='nao/existe.json')
+        self.addCleanup(game_config.activate, game_config.DEFAULT)
+        import contextlib
+        import io
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()), \
+                self.assertRaises(SystemExit):
+            ao_vivo_completo.Completo(args, demo_ao_vivo.Cronometro())  # para na calibração, depois de ativar a config
+        self.assertEqual(game_config.active()['court']['margin'], .3)
+        self.assertFalse(game_config.in_court([-.45, 5.]))
+        self.assertTrue(game_config.in_court([-.25, 5.]))
+        self.assertEqual(game_config.load(str(caminho))['court']['margin'], .6)  # a config do jogo não muda
+        self.assertEqual(caminho.read_bytes(), antes)
 
 
 if __name__ == '__main__':
