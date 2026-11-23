@@ -1,0 +1,1865 @@
+{
+  "grupos": {
+    "teste": {
+      "r1 antes (regras)": {
+        "refs": 58,
+        "certos": 30,
+        "trocas": 12,
+        "?": 13,
+        "perdidas": 1
+      },
+      "r1 depois (margem)": {
+        "refs": 58,
+        "certos": 34,
+        "trocas": 9,
+        "?": 10,
+        "perdidas": 1
+      },
+      "pose + base": {
+        "refs": 58,
+        "certos": 36,
+        "trocas": 12,
+        "?": 7,
+        "perdidas": 1
+      },
+      "pose + frozen": {
+        "refs": 58,
+        "certos": 43,
+        "trocas": 7,
+        "?": 6,
+        "perdidas": 1
+      },
+      "pose + swap05": {
+        "refs": 58,
+        "certos": 41,
+        "trocas": 9,
+        "?": 6,
+        "perdidas": 1
+      },
+      "pose + swap15": {
+        "refs": 58,
+        "certos": 43,
+        "trocas": 7,
+        "?": 6,
+        "perdidas": 1
+      }
+    },
+    "teste E2": {
+      "r1 antes (regras)": {
+        "refs": 35,
+        "certos": 19,
+        "trocas": 9,
+        "?": 4,
+        "perdidas": 1
+      },
+      "r1 depois (margem)": {
+        "refs": 35,
+        "certos": 21,
+        "trocas": 6,
+        "?": 3,
+        "perdidas": 1
+      },
+      "pose + base": {
+        "refs": 35,
+        "certos": 19,
+        "trocas": 8,
+        "?": 5,
+        "perdidas": 1
+      },
+      "pose + frozen": {
+        "refs": 35,
+        "certos": 23,
+        "trocas": 6,
+        "?": 4,
+        "perdidas": 1
+      },
+      "pose + swap05": {
+        "refs": 35,
+        "certos": 23,
+        "trocas": 6,
+        "?": 4,
+        "perdidas": 1
+      },
+      "pose + swap15": {
+        "refs": 35,
+        "certos": 23,
+        "trocas": 6,
+        "?": 4,
+        "perdidas": 1
+      }
+    },
+    "teste r3": {
+      "r1 antes (regras)": {
+        "refs": 69,
+        "certos": 41,
+        "trocas": 11,
+        "?": 11,
+        "perdidas": 1
+      },
+      "r1 depois (margem)": {
+        "refs": 69,
+        "certos": 45,
+        "trocas": 8,
+        "?": 10,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 69,
+        "certos": 48,
+        "trocas": 8,
+        "?": 8,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 69,
+        "certos": 57,
+        "trocas": 5,
+        "?": 4,
+        "perdidas": 0
+      }
+    },
+    "teste r3 E2": {
+      "r1 antes (regras)": {
+        "refs": 34,
+        "certos": 24,
+        "trocas": 7,
+        "?": 3,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 34,
+        "certos": 23,
+        "trocas": 5,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 34,
+        "certos": 27,
+        "trocas": 2,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 34,
+        "certos": 31,
+        "trocas": 3,
+        "?": 0,
+        "perdidas": 0
+      }
+    },
+    "desenvolvimento": {
+      "r1 antes (regras)": {
+        "refs": 113,
+        "certos": 79,
+        "trocas": 16,
+        "?": 16,
+        "perdidas": 2
+      },
+      "r1 depois (margem)": {
+        "refs": 113,
+        "certos": 80,
+        "trocas": 19,
+        "?": 11,
+        "perdidas": 1
+      },
+      "rules + base": {
+        "refs": 113,
+        "certos": 79,
+        "trocas": 16,
+        "?": 16,
+        "perdidas": 2
+      },
+      "rules + splice": {
+        "refs": 113,
+        "certos": 78,
+        "trocas": 20,
+        "?": 14,
+        "perdidas": 1
+      },
+      "rules + active": {
+        "refs": 113,
+        "certos": 80,
+        "trocas": 16,
+        "?": 16,
+        "perdidas": 1
+      },
+      "rules + splice_active": {
+        "refs": 113,
+        "certos": 78,
+        "trocas": 20,
+        "?": 14,
+        "perdidas": 1
+      },
+      "pose + base": {
+        "refs": 113,
+        "certos": 80,
+        "trocas": 21,
+        "?": 12,
+        "perdidas": 0
+      },
+      "pose + splice": {
+        "refs": 113,
+        "certos": 89,
+        "trocas": 15,
+        "?": 10,
+        "perdidas": 0
+      },
+      "pose + active": {
+        "refs": 113,
+        "certos": 80,
+        "trocas": 21,
+        "?": 12,
+        "perdidas": 0
+      },
+      "pose + splice_active": {
+        "refs": 113,
+        "certos": 89,
+        "trocas": 15,
+        "?": 10,
+        "perdidas": 0
+      },
+      "seg + base": {
+        "refs": 113,
+        "certos": 75,
+        "trocas": 19,
+        "?": 15,
+        "perdidas": 0
+      },
+      "seg + splice": {
+        "refs": 113,
+        "certos": 83,
+        "trocas": 18,
+        "?": 10,
+        "perdidas": 0
+      },
+      "seg + active": {
+        "refs": 113,
+        "certos": 75,
+        "trocas": 19,
+        "?": 15,
+        "perdidas": 0
+      },
+      "seg + splice_active": {
+        "refs": 113,
+        "certos": 83,
+        "trocas": 18,
+        "?": 10,
+        "perdidas": 0
+      },
+      "pose + splice_c05": {
+        "refs": 113,
+        "certos": 94,
+        "trocas": 13,
+        "?": 8,
+        "perdidas": 0
+      },
+      "pose + splice_c10": {
+        "refs": 113,
+        "certos": 87,
+        "trocas": 17,
+        "?": 8,
+        "perdidas": 1
+      },
+      "pose + splice_soft05_c05": {
+        "refs": 113,
+        "certos": 81,
+        "trocas": 32,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_soft10_c05": {
+        "refs": 113,
+        "certos": 85,
+        "trocas": 30,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_x1_c05": {
+        "refs": 113,
+        "certos": 99,
+        "trocas": 11,
+        "?": 5,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 113,
+        "certos": 99,
+        "trocas": 10,
+        "?": 5,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 113,
+        "certos": 99,
+        "trocas": 11,
+        "?": 5,
+        "perdidas": 0
+      }
+    },
+    "desenvolvimento E2": {
+      "r1 antes (regras)": {
+        "refs": 71,
+        "certos": 56,
+        "trocas": 7,
+        "?": 6,
+        "perdidas": 1
+      },
+      "r1 depois (margem)": {
+        "refs": 71,
+        "certos": 58,
+        "trocas": 7,
+        "?": 4,
+        "perdidas": 0
+      },
+      "rules + base": {
+        "refs": 71,
+        "certos": 56,
+        "trocas": 7,
+        "?": 6,
+        "perdidas": 1
+      },
+      "rules + splice": {
+        "refs": 71,
+        "certos": 58,
+        "trocas": 8,
+        "?": 5,
+        "perdidas": 0
+      },
+      "rules + active": {
+        "refs": 71,
+        "certos": 56,
+        "trocas": 7,
+        "?": 6,
+        "perdidas": 1
+      },
+      "rules + splice_active": {
+        "refs": 71,
+        "certos": 58,
+        "trocas": 8,
+        "?": 5,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 71,
+        "certos": 50,
+        "trocas": 12,
+        "?": 8,
+        "perdidas": 0
+      },
+      "pose + splice": {
+        "refs": 71,
+        "certos": 59,
+        "trocas": 6,
+        "?": 6,
+        "perdidas": 0
+      },
+      "pose + active": {
+        "refs": 71,
+        "certos": 50,
+        "trocas": 12,
+        "?": 8,
+        "perdidas": 0
+      },
+      "pose + splice_active": {
+        "refs": 71,
+        "certos": 59,
+        "trocas": 6,
+        "?": 6,
+        "perdidas": 0
+      },
+      "seg + base": {
+        "refs": 71,
+        "certos": 48,
+        "trocas": 9,
+        "?": 12,
+        "perdidas": 0
+      },
+      "seg + splice": {
+        "refs": 71,
+        "certos": 56,
+        "trocas": 8,
+        "?": 7,
+        "perdidas": 0
+      },
+      "seg + active": {
+        "refs": 71,
+        "certos": 48,
+        "trocas": 9,
+        "?": 12,
+        "perdidas": 0
+      },
+      "seg + splice_active": {
+        "refs": 71,
+        "certos": 56,
+        "trocas": 8,
+        "?": 7,
+        "perdidas": 0
+      },
+      "pose + splice_c05": {
+        "refs": 71,
+        "certos": 64,
+        "trocas": 4,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + splice_c10": {
+        "refs": 71,
+        "certos": 60,
+        "trocas": 6,
+        "?": 4,
+        "perdidas": 1
+      },
+      "pose + splice_soft05_c05": {
+        "refs": 71,
+        "certos": 51,
+        "trocas": 17,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_soft10_c05": {
+        "refs": 71,
+        "certos": 56,
+        "trocas": 14,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_x1_c05": {
+        "refs": 71,
+        "certos": 68,
+        "trocas": 3,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 71,
+        "certos": 69,
+        "trocas": 1,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 71,
+        "certos": 68,
+        "trocas": 3,
+        "?": 1,
+        "perdidas": 0
+      }
+    },
+    "teste Final": {
+      "r1 antes (regras)": {
+        "refs": 23,
+        "certos": 11,
+        "trocas": 3,
+        "?": 9,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 23,
+        "certos": 13,
+        "trocas": 3,
+        "?": 7,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 23,
+        "certos": 17,
+        "trocas": 4,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 23,
+        "certos": 20,
+        "trocas": 1,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 23,
+        "certos": 18,
+        "trocas": 3,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 23,
+        "certos": 20,
+        "trocas": 1,
+        "?": 2,
+        "perdidas": 0
+      }
+    },
+    "teste r3 Final": {
+      "r1 antes (regras)": {
+        "refs": 35,
+        "certos": 17,
+        "trocas": 4,
+        "?": 8,
+        "perdidas": 1
+      },
+      "r1 depois (margem)": {
+        "refs": 35,
+        "certos": 22,
+        "trocas": 3,
+        "?": 6,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 35,
+        "certos": 21,
+        "trocas": 6,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 35,
+        "certos": 26,
+        "trocas": 2,
+        "?": 4,
+        "perdidas": 0
+      }
+    },
+    "desenvolvimento Final": {
+      "r1 antes (regras)": {
+        "refs": 42,
+        "certos": 23,
+        "trocas": 9,
+        "?": 10,
+        "perdidas": 1
+      },
+      "r1 depois (margem)": {
+        "refs": 42,
+        "certos": 22,
+        "trocas": 12,
+        "?": 7,
+        "perdidas": 1
+      },
+      "rules + base": {
+        "refs": 42,
+        "certos": 23,
+        "trocas": 9,
+        "?": 10,
+        "perdidas": 1
+      },
+      "rules + splice": {
+        "refs": 42,
+        "certos": 20,
+        "trocas": 12,
+        "?": 9,
+        "perdidas": 1
+      },
+      "rules + active": {
+        "refs": 42,
+        "certos": 24,
+        "trocas": 9,
+        "?": 10,
+        "perdidas": 0
+      },
+      "rules + splice_active": {
+        "refs": 42,
+        "certos": 20,
+        "trocas": 12,
+        "?": 9,
+        "perdidas": 1
+      },
+      "pose + base": {
+        "refs": 42,
+        "certos": 30,
+        "trocas": 9,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + splice": {
+        "refs": 42,
+        "certos": 30,
+        "trocas": 9,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + active": {
+        "refs": 42,
+        "certos": 30,
+        "trocas": 9,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + splice_active": {
+        "refs": 42,
+        "certos": 30,
+        "trocas": 9,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + splice_c05": {
+        "refs": 42,
+        "certos": 30,
+        "trocas": 9,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + splice_c10": {
+        "refs": 42,
+        "certos": 27,
+        "trocas": 11,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + splice_soft05_c05": {
+        "refs": 42,
+        "certos": 30,
+        "trocas": 15,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + splice_soft10_c05": {
+        "refs": 42,
+        "certos": 29,
+        "trocas": 16,
+        "?": 0,
+        "perdidas": 0
+      },
+      "seg + base": {
+        "refs": 42,
+        "certos": 27,
+        "trocas": 10,
+        "?": 3,
+        "perdidas": 0
+      },
+      "seg + splice": {
+        "refs": 42,
+        "certos": 27,
+        "trocas": 10,
+        "?": 3,
+        "perdidas": 0
+      },
+      "seg + active": {
+        "refs": 42,
+        "certos": 27,
+        "trocas": 10,
+        "?": 3,
+        "perdidas": 0
+      },
+      "seg + splice_active": {
+        "refs": 42,
+        "certos": 27,
+        "trocas": 10,
+        "?": 3,
+        "perdidas": 0
+      },
+      "pose + splice_x1_c05": {
+        "refs": 42,
+        "certos": 31,
+        "trocas": 8,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 42,
+        "certos": 30,
+        "trocas": 9,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 42,
+        "certos": 31,
+        "trocas": 8,
+        "?": 4,
+        "perdidas": 0
+      }
+    }
+  },
+  "trechos": {
+    "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_130s": {
+      "r1 antes (regras)": {
+        "refs": 25,
+        "certos": 13,
+        "trocas": 7,
+        "?": 3,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 25,
+        "certos": 15,
+        "trocas": 5,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 25,
+        "certos": 13,
+        "trocas": 7,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 25,
+        "certos": 17,
+        "trocas": 4,
+        "?": 3,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 25,
+        "certos": 17,
+        "trocas": 4,
+        "?": 3,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 25,
+        "certos": 17,
+        "trocas": 4,
+        "?": 3,
+        "perdidas": 0
+      }
+    },
+    "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_180s": {
+      "r1 antes (regras)": {
+        "refs": 13,
+        "certos": 7,
+        "trocas": 5,
+        "?": 2,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 13,
+        "certos": 6,
+        "trocas": 3,
+        "?": 3,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 13,
+        "certos": 7,
+        "trocas": 1,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 13,
+        "certos": 10,
+        "trocas": 3,
+        "?": 0,
+        "perdidas": 0
+      }
+    },
+    "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_238s": {
+      "r1 antes (regras)": {
+        "refs": 24,
+        "certos": 14,
+        "trocas": 4,
+        "?": 5,
+        "perdidas": 1
+      },
+      "r1 depois (margem)": {
+        "refs": 24,
+        "certos": 16,
+        "trocas": 4,
+        "?": 3,
+        "perdidas": 0
+      },
+      "rules + base": {
+        "refs": 24,
+        "certos": 14,
+        "trocas": 4,
+        "?": 5,
+        "perdidas": 1
+      },
+      "rules + splice": {
+        "refs": 24,
+        "certos": 16,
+        "trocas": 5,
+        "?": 4,
+        "perdidas": 0
+      },
+      "rules + active": {
+        "refs": 24,
+        "certos": 14,
+        "trocas": 4,
+        "?": 5,
+        "perdidas": 1
+      },
+      "rules + splice_active": {
+        "refs": 24,
+        "certos": 16,
+        "trocas": 5,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 24,
+        "certos": 12,
+        "trocas": 8,
+        "?": 3,
+        "perdidas": 0
+      },
+      "pose + splice": {
+        "refs": 24,
+        "certos": 18,
+        "trocas": 4,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + active": {
+        "refs": 24,
+        "certos": 12,
+        "trocas": 8,
+        "?": 3,
+        "perdidas": 0
+      },
+      "pose + splice_active": {
+        "refs": 24,
+        "certos": 18,
+        "trocas": 4,
+        "?": 2,
+        "perdidas": 0
+      },
+      "seg + base": {
+        "refs": 24,
+        "certos": 16,
+        "trocas": 4,
+        "?": 4,
+        "perdidas": 0
+      },
+      "seg + splice": {
+        "refs": 24,
+        "certos": 17,
+        "trocas": 3,
+        "?": 4,
+        "perdidas": 0
+      },
+      "seg + active": {
+        "refs": 24,
+        "certos": 16,
+        "trocas": 4,
+        "?": 4,
+        "perdidas": 0
+      },
+      "seg + splice_active": {
+        "refs": 24,
+        "certos": 17,
+        "trocas": 3,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + splice_c05": {
+        "refs": 24,
+        "certos": 22,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_c10": {
+        "refs": 24,
+        "certos": 21,
+        "trocas": 3,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_soft05_c05": {
+        "refs": 24,
+        "certos": 22,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_soft10_c05": {
+        "refs": 24,
+        "certos": 21,
+        "trocas": 3,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_x1_c05": {
+        "refs": 24,
+        "certos": 23,
+        "trocas": 2,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 24,
+        "certos": 24,
+        "trocas": 0,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 24,
+        "certos": 23,
+        "trocas": 2,
+        "?": 0,
+        "perdidas": 0
+      }
+    },
+    "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_290s": {
+      "r1 antes (regras)": {
+        "refs": 21,
+        "certos": 17,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 21,
+        "certos": 17,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 21,
+        "certos": 20,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 21,
+        "certos": 21,
+        "trocas": 0,
+        "?": 0,
+        "perdidas": 0
+      }
+    },
+    "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_30s": {
+      "r1 antes (regras)": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "rules + base": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "rules + splice": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "rules + active": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "rules + splice_active": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + splice": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + active": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + splice_active": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "seg + base": {
+        "refs": 22,
+        "certos": 15,
+        "trocas": 5,
+        "?": 2,
+        "perdidas": 0
+      },
+      "seg + splice": {
+        "refs": 22,
+        "certos": 15,
+        "trocas": 5,
+        "?": 2,
+        "perdidas": 0
+      },
+      "seg + active": {
+        "refs": 22,
+        "certos": 15,
+        "trocas": 5,
+        "?": 2,
+        "perdidas": 0
+      },
+      "seg + splice_active": {
+        "refs": 22,
+        "certos": 15,
+        "trocas": 5,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + splice_c05": {
+        "refs": 22,
+        "certos": 18,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + splice_c10": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + splice_soft05_c05": {
+        "refs": 22,
+        "certos": 13,
+        "trocas": 8,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + splice_soft10_c05": {
+        "refs": 22,
+        "certos": 19,
+        "trocas": 4,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + splice_x1_c05": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 22,
+        "certos": 21,
+        "trocas": 1,
+        "?": 0,
+        "perdidas": 0
+      }
+    },
+    "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_340s": {
+      "r1 antes (regras)": {
+        "refs": 10,
+        "certos": 6,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 1
+      },
+      "r1 depois (margem)": {
+        "refs": 10,
+        "certos": 6,
+        "trocas": 1,
+        "?": 1,
+        "perdidas": 1
+      },
+      "pose + base": {
+        "refs": 10,
+        "certos": 6,
+        "trocas": 1,
+        "?": 1,
+        "perdidas": 1
+      },
+      "pose + frozen": {
+        "refs": 10,
+        "certos": 6,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 1
+      },
+      "pose + swap05": {
+        "refs": 10,
+        "certos": 6,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 1
+      },
+      "pose + swap15": {
+        "refs": 10,
+        "certos": 6,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 1
+      }
+    },
+    "Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_447s": {
+      "r1 antes (regras)": {
+        "refs": 25,
+        "certos": 21,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 25,
+        "certos": 21,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "rules + base": {
+        "refs": 25,
+        "certos": 21,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "rules + splice": {
+        "refs": 25,
+        "certos": 21,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "rules + active": {
+        "refs": 25,
+        "certos": 21,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "rules + splice_active": {
+        "refs": 25,
+        "certos": 21,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 25,
+        "certos": 17,
+        "trocas": 3,
+        "?": 5,
+        "perdidas": 0
+      },
+      "pose + splice": {
+        "refs": 25,
+        "certos": 20,
+        "trocas": 1,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + active": {
+        "refs": 25,
+        "certos": 17,
+        "trocas": 3,
+        "?": 5,
+        "perdidas": 0
+      },
+      "pose + splice_active": {
+        "refs": 25,
+        "certos": 20,
+        "trocas": 1,
+        "?": 4,
+        "perdidas": 0
+      },
+      "seg + base": {
+        "refs": 25,
+        "certos": 17,
+        "trocas": 0,
+        "?": 6,
+        "perdidas": 0
+      },
+      "seg + splice": {
+        "refs": 25,
+        "certos": 24,
+        "trocas": 0,
+        "?": 1,
+        "perdidas": 0
+      },
+      "seg + active": {
+        "refs": 25,
+        "certos": 17,
+        "trocas": 0,
+        "?": 6,
+        "perdidas": 0
+      },
+      "seg + splice_active": {
+        "refs": 25,
+        "certos": 24,
+        "trocas": 0,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_c05": {
+        "refs": 25,
+        "certos": 24,
+        "trocas": 0,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_c10": {
+        "refs": 25,
+        "certos": 18,
+        "trocas": 2,
+        "?": 3,
+        "perdidas": 1
+      },
+      "pose + splice_soft05_c05": {
+        "refs": 25,
+        "certos": 16,
+        "trocas": 7,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + splice_soft10_c05": {
+        "refs": 25,
+        "certos": 16,
+        "trocas": 7,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + splice_x1_c05": {
+        "refs": 25,
+        "certos": 24,
+        "trocas": 0,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 25,
+        "certos": 24,
+        "trocas": 0,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 25,
+        "certos": 24,
+        "trocas": 0,
+        "?": 1,
+        "perdidas": 0
+      }
+    },
+    "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_115s": {
+      "r1 antes (regras)": {
+        "refs": 13,
+        "certos": 4,
+        "trocas": 2,
+        "?": 7,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 13,
+        "certos": 6,
+        "trocas": 2,
+        "?": 5,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 13,
+        "certos": 10,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 13,
+        "certos": 13,
+        "trocas": 0,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 13,
+        "certos": 11,
+        "trocas": 2,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 13,
+        "certos": 13,
+        "trocas": 0,
+        "?": 0,
+        "perdidas": 0
+      }
+    },
+    "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_160s": {
+      "r1 antes (regras)": {
+        "refs": 20,
+        "certos": 10,
+        "trocas": 3,
+        "?": 4,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 20,
+        "certos": 13,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 20,
+        "certos": 12,
+        "trocas": 4,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 20,
+        "certos": 15,
+        "trocas": 1,
+        "?": 1,
+        "perdidas": 0
+      }
+    },
+    "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_205s": {
+      "r1 antes (regras)": {
+        "refs": 16,
+        "certos": 8,
+        "trocas": 4,
+        "?": 4,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 16,
+        "certos": 8,
+        "trocas": 4,
+        "?": 4,
+        "perdidas": 0
+      },
+      "rules + base": {
+        "refs": 16,
+        "certos": 8,
+        "trocas": 4,
+        "?": 4,
+        "perdidas": 0
+      },
+      "rules + splice": {
+        "refs": 16,
+        "certos": 6,
+        "trocas": 7,
+        "?": 3,
+        "perdidas": 0
+      },
+      "rules + active": {
+        "refs": 16,
+        "certos": 8,
+        "trocas": 4,
+        "?": 4,
+        "perdidas": 0
+      },
+      "rules + splice_active": {
+        "refs": 16,
+        "certos": 6,
+        "trocas": 7,
+        "?": 3,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 16,
+        "certos": 12,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + splice": {
+        "refs": 16,
+        "certos": 12,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + active": {
+        "refs": 16,
+        "certos": 12,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + splice_active": {
+        "refs": 16,
+        "certos": 12,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + splice_c05": {
+        "refs": 16,
+        "certos": 11,
+        "trocas": 3,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + splice_c10": {
+        "refs": 16,
+        "certos": 9,
+        "trocas": 5,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + splice_soft05_c05": {
+        "refs": 16,
+        "certos": 10,
+        "trocas": 8,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + splice_soft10_c05": {
+        "refs": 16,
+        "certos": 8,
+        "trocas": 9,
+        "?": 0,
+        "perdidas": 0
+      },
+      "seg + base": {
+        "refs": 16,
+        "certos": 11,
+        "trocas": 4,
+        "?": 1,
+        "perdidas": 0
+      },
+      "seg + splice": {
+        "refs": 16,
+        "certos": 11,
+        "trocas": 4,
+        "?": 1,
+        "perdidas": 0
+      },
+      "seg + active": {
+        "refs": 16,
+        "certos": 11,
+        "trocas": 4,
+        "?": 1,
+        "perdidas": 0
+      },
+      "seg + splice_active": {
+        "refs": 16,
+        "certos": 11,
+        "trocas": 4,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_x1_c05": {
+        "refs": 16,
+        "certos": 12,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 16,
+        "certos": 11,
+        "trocas": 3,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 16,
+        "certos": 12,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 0
+      }
+    },
+    "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_290s": {
+      "r1 antes (regras)": {
+        "refs": 10,
+        "certos": 7,
+        "trocas": 1,
+        "?": 2,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 10,
+        "certos": 7,
+        "trocas": 1,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 10,
+        "certos": 7,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 10,
+        "certos": 7,
+        "trocas": 1,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 10,
+        "certos": 7,
+        "trocas": 1,
+        "?": 2,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 10,
+        "certos": 7,
+        "trocas": 1,
+        "?": 2,
+        "perdidas": 0
+      }
+    },
+    "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_30s": {
+      "r1 antes (regras)": {
+        "refs": 15,
+        "certos": 8,
+        "trocas": 3,
+        "?": 4,
+        "perdidas": 0
+      },
+      "r1 depois (margem)": {
+        "refs": 15,
+        "certos": 7,
+        "trocas": 6,
+        "?": 1,
+        "perdidas": 0
+      },
+      "rules + base": {
+        "refs": 15,
+        "certos": 8,
+        "trocas": 3,
+        "?": 4,
+        "perdidas": 0
+      },
+      "rules + splice": {
+        "refs": 15,
+        "certos": 8,
+        "trocas": 3,
+        "?": 4,
+        "perdidas": 0
+      },
+      "rules + active": {
+        "refs": 15,
+        "certos": 8,
+        "trocas": 3,
+        "?": 4,
+        "perdidas": 0
+      },
+      "rules + splice_active": {
+        "refs": 15,
+        "certos": 8,
+        "trocas": 3,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 15,
+        "certos": 9,
+        "trocas": 5,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice": {
+        "refs": 15,
+        "certos": 9,
+        "trocas": 5,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + active": {
+        "refs": 15,
+        "certos": 9,
+        "trocas": 5,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_active": {
+        "refs": 15,
+        "certos": 9,
+        "trocas": 5,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_c05": {
+        "refs": 15,
+        "certos": 10,
+        "trocas": 4,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_c10": {
+        "refs": 15,
+        "certos": 9,
+        "trocas": 4,
+        "?": 1,
+        "perdidas": 0
+      },
+      "seg + base": {
+        "refs": 15,
+        "certos": 9,
+        "trocas": 5,
+        "?": 1,
+        "perdidas": 0
+      },
+      "seg + splice": {
+        "refs": 15,
+        "certos": 9,
+        "trocas": 5,
+        "?": 1,
+        "perdidas": 0
+      },
+      "seg + active": {
+        "refs": 15,
+        "certos": 9,
+        "trocas": 5,
+        "?": 1,
+        "perdidas": 0
+      },
+      "seg + splice_active": {
+        "refs": 15,
+        "certos": 9,
+        "trocas": 5,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_soft05_c05": {
+        "refs": 15,
+        "certos": 11,
+        "trocas": 5,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + splice_soft10_c05": {
+        "refs": 15,
+        "certos": 11,
+        "trocas": 5,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + splice_x1_c05": {
+        "refs": 15,
+        "certos": 10,
+        "trocas": 4,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 15,
+        "certos": 10,
+        "trocas": 4,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 15,
+        "certos": 10,
+        "trocas": 4,
+        "?": 1,
+        "perdidas": 0
+      }
+    },
+    "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_340s": {
+      "r1 antes (regras)": {
+        "refs": 15,
+        "certos": 7,
+        "trocas": 1,
+        "?": 4,
+        "perdidas": 1
+      },
+      "r1 depois (margem)": {
+        "refs": 15,
+        "certos": 9,
+        "trocas": 1,
+        "?": 4,
+        "perdidas": 0
+      },
+      "pose + base": {
+        "refs": 15,
+        "certos": 9,
+        "trocas": 2,
+        "?": 3,
+        "perdidas": 0
+      },
+      "pose + frozen": {
+        "refs": 15,
+        "certos": 11,
+        "trocas": 1,
+        "?": 3,
+        "perdidas": 0
+      }
+    },
+    "Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_380s": {
+      "r1 antes (regras)": {
+        "refs": 11,
+        "certos": 7,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 1
+      },
+      "r1 depois (margem)": {
+        "refs": 11,
+        "certos": 7,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 1
+      },
+      "rules + base": {
+        "refs": 11,
+        "certos": 7,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 1
+      },
+      "rules + splice": {
+        "refs": 11,
+        "certos": 6,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 1
+      },
+      "rules + active": {
+        "refs": 11,
+        "certos": 8,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 0
+      },
+      "rules + splice_active": {
+        "refs": 11,
+        "certos": 6,
+        "trocas": 2,
+        "?": 2,
+        "perdidas": 1
+      },
+      "pose + base": {
+        "refs": 11,
+        "certos": 9,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice": {
+        "refs": 11,
+        "certos": 9,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + active": {
+        "refs": 11,
+        "certos": 9,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_active": {
+        "refs": 11,
+        "certos": 9,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_c05": {
+        "refs": 11,
+        "certos": 9,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_c10": {
+        "refs": 11,
+        "certos": 9,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_soft05_c05": {
+        "refs": 11,
+        "certos": 9,
+        "trocas": 2,
+        "?": 0,
+        "perdidas": 0
+      },
+      "pose + splice_soft10_c05": {
+        "refs": 11,
+        "certos": 10,
+        "trocas": 2,
+        "?": 0,
+        "perdidas": 0
+      },
+      "seg + base": {
+        "refs": 11,
+        "certos": 7,
+        "trocas": 1,
+        "?": 1,
+        "perdidas": 0
+      },
+      "seg + splice": {
+        "refs": 11,
+        "certos": 7,
+        "trocas": 1,
+        "?": 1,
+        "perdidas": 0
+      },
+      "seg + active": {
+        "refs": 11,
+        "certos": 7,
+        "trocas": 1,
+        "?": 1,
+        "perdidas": 0
+      },
+      "seg + splice_active": {
+        "refs": 11,
+        "certos": 7,
+        "trocas": 1,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + splice_x1_c05": {
+        "refs": 11,
+        "certos": 9,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + swap05": {
+        "refs": 11,
+        "certos": 9,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      },
+      "pose + swap15": {
+        "refs": 11,
+        "certos": 9,
+        "trocas": 2,
+        "?": 1,
+        "perdidas": 0
+      }
+    }
+  }
+}

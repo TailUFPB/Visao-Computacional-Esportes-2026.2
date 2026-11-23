@@ -8,7 +8,7 @@ from rich.columns import Columns
 from rich.panel import Panel
 from rich.table import Table
 
-from ..core.console import console
+from ..core.console import console, step
 from ..core.frame_data import FrameData
 from ..core.pipeline_step import PipelineStep
 from ..export import build_results, write_results
@@ -25,6 +25,7 @@ class StatsStep(PipelineStep):
         pixels_per_meter: float = None,
         court_image: np.ndarray = None,
         results_meta: dict = None,
+        shot_outcomes=None,
     ):
         """
         Inicializa o step de estatísticas do jogador.
@@ -38,6 +39,8 @@ class StatsStep(PipelineStep):
             court_image (np.ndarray): Fundo do shotmap. Se None, usa a quadra 5x5 procedural (300x161).
             results_meta (dict): Metadados do jogo ("title", "court_template"...). Quando informado,
                 grava também results.json (contrato da API, ver docs/contrato-resultados.md).
+            shot_outcomes: função (arremessos, fps) -> (arremessos mantidos, "make"/"miss" de cada um),
+                chamada no fim do vídeo (ShotOutcomePredictor.apply). Sem ela, result fica null.
         """
         self.tracker = tracker
         self.court_length_meters = court_length_meters
@@ -54,6 +57,8 @@ class StatsStep(PipelineStep):
         self.court_image = court_image
         self.results_meta = results_meta
         self.scale_calibrated = False
+        self.shot_outcomes = shot_outcomes
+        self.shot_results = None
 
     def process(self, data: FrameData) -> FrameData:
         # Atualiza dinamicamente o FPS do tracker a partir do frame_data
@@ -154,6 +159,16 @@ class StatsStep(PipelineStep):
         df.insert(1, "team", [self._team_label(self.tracker.player_teams.get(t, -1)) for t in df["track_id"]])
         df = df.sort_values("total_distance (m)", ascending=False)
 
+        if self.shot_outcomes is not None and self.tracker.recorded_shots:
+            # Antes do shotmap e do results.json: a checagem da bola tira passes e dribles da lista
+            try:
+                with step("Acerto/erro dos arremessos (bola e rede)"):
+                    shots, results = self.shot_outcomes(self.tracker.recorded_shots, self.tracker.fps)
+                self.tracker.recorded_shots, self.shot_results = shots, results
+            except Exception as e:  # o acerto/erro é opcional: não pode impedir de salvar o resto
+                console.print(f"[yellow]![/] Acerto/erro falhou ({e}); seguindo com result null.")
+                self.shot_results = None
+
         self._print_report(df)
         self._save_outputs(df)
 
@@ -206,7 +221,8 @@ class StatsStep(PipelineStep):
             cards.append(Panel(f"[bold]{total:.1f} m[/]\ncorridos pelo time", title=name,
                                border_style=self.TEAM_STYLES.get(team_id, "white"), padding=(0, 2)))
         shots = len(self.tracker.recorded_shots)
-        cards.append(Panel(f"[bold]{shots}[/]\ndetectados", title="Arremessos", border_style="yellow", padding=(0, 2)))
+        made = f" · {self.shot_results.count('make')} cestas" if self.shot_results is not None else ""
+        cards.append(Panel(f"[bold]{shots}[/]\ndetectados{made}", title="Arremessos", border_style="yellow", padding=(0, 2)))
         console.print(Columns(cards))
 
     def _save_outputs(self, df: pd.DataFrame) -> None:
@@ -302,6 +318,7 @@ class StatsStep(PipelineStep):
                 court_length_m=tracker.court_length / px_per_m,
                 game=self.results_meta,
                 fps=tracker.fps,
+                shot_results=self.shot_results,
             )
             write_results(results, path)
             self.saved_files.append(("Resultados para o site (results.json)", path))

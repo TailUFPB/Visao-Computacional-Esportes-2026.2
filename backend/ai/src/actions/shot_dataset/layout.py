@@ -9,6 +9,8 @@ data/shooting/                 (fora do git — ver docs/modelos/arremesso.md)
 ├── sweeps.json                varredura do jogo inteiro: até onde cada jogo foi assistido
 ├── duplicates_reviewed.json   pares de arremessos próximos já conferidos (não são duplicata)
 ├── window_cache/              janelas do replay por jogo (window_cache.py; refeito sozinho, pode apagar)
+├── ball/<game_id>.npz         bola e aro com limiar baixo nas janelas pós-release
+├── outcome_features.csv       movimento da rede por arremesso (acerto/erro sem precisar do vídeo)
 └── MANIFEST.json              versão congelada: hashes e contagens
 """
 
@@ -66,11 +68,18 @@ class ShotDatasetLayout:
         return self.root / "ball"
 
     @property
+    def outcome_features_csv(self) -> Path:
+        return self.root / "outcome_features.csv"
+
+    @property
     def manifest_json(self) -> Path:
         return self.root / "MANIFEST.json"
 
     def tracks_path(self, game_id: str) -> Path:
         return self.tracks_dir / f"{game_id}.npz"
+
+    def ball_path(self, game_id: str) -> Path:
+        return self.ball_dir / f"{game_id}.npz"
 
     def game_ids(self) -> List[str]:
         return sorted(p.stem for p in self.tracks_dir.glob("*.npz"))
@@ -134,6 +143,7 @@ def extend_game_split(split: GameSplit, game_ids: Sequence[str], val_games: Sequ
 
     `val_games` vão para a validação; os demais jogos novos, para o treino.
     """
+    # O teste conta como atribuído: um jogo de teste nunca vira treino aqui.
     assigned = set(split.train) | set(split.val) | set(split.test)
     moved = sorted(set(val_games) & assigned)
     if moved:
@@ -151,14 +161,14 @@ def extend_game_split(split: GameSplit, game_ids: Sequence[str], val_games: Sequ
 
 def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
     """Congela uma versão do dataset: sha256 de cada arquivo + contagens de rótulos."""
-    # ball/ (cache de bola do acerto/erro), outcome_features.csv e emendas_*.json também sobem
-    # para o Drive com a pasta: sem eles no manifesto, a cópia não tem como ser conferida
+    # emendas_*.json também sobem para o Drive com a pasta: sem eles no manifesto,
+    # a cópia não tem como ser conferida
     files = (
         sorted(layout.tracks_dir.glob("*.npz"))
         + sorted(layout.ball_dir.glob("*.npz"))
         + sorted(layout.root.glob("emendas_*.json"))
         + [p for p in (layout.clips_csv, layout.splits_json, layout.rims_json, layout.camera_cuts_json,
-                       layout.sweeps_json, layout.duplicates_json, layout.root / "outcome_features.csv")
+                       layout.sweeps_json, layout.duplicates_json, layout.outcome_features_csv)
            if p.exists()]
     )
     clips = load_clips(layout.clips_csv)

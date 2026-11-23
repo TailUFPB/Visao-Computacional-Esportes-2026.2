@@ -309,6 +309,12 @@ def test_split_without_test_key_loads_and_saves_as_before(tmp_path):
     assert split.test == []
     split.save(path)
     assert "test" not in path.read_text()
+def test_extend_game_split_never_moves_test_games():
+    old = GameSplit(train=["A"], val=["B"], test=["T"])
+    split = extend_game_split(old, ["A", "B", "T", "D"])
+    assert split == GameSplit(train=["A", "D"], val=["B"], test=["T"])
+    with pytest.raises(ValueError):
+        extend_game_split(old, ["A", "B", "T"], val_games=["T"])  # já está no teste
 
 
 def test_canonical_class_map_translates_rfdetr_ids():

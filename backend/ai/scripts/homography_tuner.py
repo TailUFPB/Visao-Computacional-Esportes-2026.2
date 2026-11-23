@@ -4,15 +4,59 @@ import argparse
 import copy
 import json
 import sys
+import unicodedata
 from pathlib import Path
 
 import cv2
 import numpy as np
 
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
+
+from src.homography.line_fit import (  # noqa: E402
+    LINE_FIT_ACCEPTABLE_M,
+    LINE_FIT_EXCELLENT_M,
+    LineFitResult,
+    LineFitScorer,
+    refine_homography,
+)
+from src.homography.reference_frame import (  # noqa: E402
+    DEFAULT_SAMPLE_COUNT,
+    load_or_extract_reference_frame,
+)
+
 
 WINDOW_NAME = "Homography tuner"
+# Meia quadra FIBA 3x3 em escala (30 px/m), gerada por scripts/make_3x3_template.py,
+# em cada orientação: lado da imagem onde fica a cesta.
+COURT_TEMPLATES = {
+    "right": Path("assets/court_3x3_template_right.png"),  # LPB (câmera lateral)
+    "top": Path("assets/court_3x3_template.png"),          # drone / outdoor
+    "left": Path("assets/court_3x3_template_left.png"),
+}
+DEFAULT_BASKET_SIDE = "right"
+# Faixa de baixo do frame ignorada na conferência pelas linhas: placar e logos
+# da transmissão têm texto branco que seria confundido com linha da quadra.
+DEFAULT_IGNORE_BOTTOM = 0.12
+LINE_FIT_COLORS = {  # BGR, para o overlay colorido pelo erro
+    "excellent": (60, 220, 60),
+    "acceptable": (0, 215, 255),
+    "bad": (60, 60, 240),
+    "missing": (170, 170, 170),
+}
+VERDICT_COLORS = {
+    "EXCELENTE": (60, 230, 60),
+    "BOM": (30, 200, 255),
+    "REVISAR": (50, 70, 240),
+    "AMBIGUO": (50, 70, 240),
+    "SEM LINHAS": (130, 130, 130),
+}
+DEFAULT_CALIBRATION_DIR = Path("assets/calibration")
 INFO_PANEL_WIDTH = 430
 POINT_PICK_RADIUS = 14
+STATUS_LINE_CHARS = 46
+STATUS_MAX_LINES = 3
 PANE_WIDTH = 840
 PANE_HEIGHT = 300
 SOURCE_PANE_HEIGHT = 560
@@ -24,12 +68,6 @@ TITLE_HEIGHT = 28
 CAGE_HANDLE_RADIUS = 14
 CAGE_EDGE_RADIUS = 10
 
-# Dimensões reais padrão — quadra FIBA 3×3 completa
-FIBA_3X3_COURT_M = (15.0, 11.0)  # (largura, altura) em metros
-
-# Limiares de qualidade do erro em metros
-THRESH_EXCELLENT_M = 0.20
-THRESH_ACCEPTABLE_M = 0.40
 
 # Raio da lupa (em px no pane) dentro do qual ela é ativada
 MAGNIFIER_TRIGGER_RADIUS = 60
@@ -40,39 +78,202 @@ MAGNIFIER_OUT = 240   # tamanho do quadrado ampliado
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Cria ou refina visualmente uma homografia manual."
+        description="Cria ou refina visualmente uma homografia manual.",
+        epilog=(
+            "Exemplo rápido: uv run python scripts/homography_tuner.py "
+            "--video videos/Jogo12.mp4  (extrai a quadra sem jogadores e salva "
+            "em assets/calibration/Jogo12.json). Para drone/outdoor, acrescente "
+            "--basket-side top."
+        ),
     )
-    parser.add_argument("--image", required=True, help="Imagem da câmera.")
-    parser.add_argument("--background", required=True, help="Template da quadra.")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument(
+        "--video",
+        help=(
+            "Vídeo da câmera fixa. O tuner extrai sozinho um frame sem jogadores "
+            "(mediana de vários frames) e calibra sobre ele."
+        ),
+    )
+    source.add_argument("--image", help="Imagem da câmera (alternativa a --video).")
+    parser.add_argument(
+        "--basket-side",
+        choices=list(COURT_TEMPLATES),
+        default=DEFAULT_BASKET_SIDE,
+        help=(
+            "De que lado do vídeo fica a cesta; escolhe o template no mesmo sentido. "
+            "right = LPB (padrão), top = drone/outdoor, left = cesta à esquerda."
+        ),
+    )
+    parser.add_argument(
+        "--background",
+        help="Outro template da quadra (substitui --basket-side).",
+    )
     parser.add_argument(
         "--points-json",
-        help="JSON de pontos existente; omita para iniciar uma calibração nova.",
+        help=(
+            "JSON de pontos existente para continuar ou usar como ponto de partida. "
+            "Se omitido e o JSON de saída já existir, a calibração continua dele."
+        ),
     )
     parser.add_argument(
         "--output-json",
-        required=True,
-        help="Destino do JSON refinado.",
+        help=(
+            "Destino do JSON refinado "
+            f"(padrão: {DEFAULT_CALIBRATION_DIR}/<nome do vídeo ou imagem>.json)."
+        ),
+    )
+    parser.add_argument(
+        "--ignore-bottom",
+        type=float,
+        default=DEFAULT_IGNORE_BOTTOM,
+        metavar="FRACAO",
+        help=(
+            "Fração de baixo do frame ignorada na conferência pelas linhas, por causa "
+            f"do placar da transmissão (padrão: {DEFAULT_IGNORE_BOTTOM}; use 0 no drone)."
+        ),
+    )
+    video_options = parser.add_argument_group("frame de referência (com --video)")
+    video_options.add_argument(
+        "--start",
+        type=float,
+        default=0.0,
+        metavar="SEG",
+        help="Início do trecho usado na mediana, em segundos (padrão: 0).",
+    )
+    video_options.add_argument(
+        "--end",
+        type=float,
+        default=None,
+        metavar="SEG",
+        help="Fim do trecho usado na mediana, em segundos (padrão: fim do vídeo).",
+    )
+    video_options.add_argument(
+        "--median-frames",
+        type=int,
+        default=DEFAULT_SAMPLE_COUNT,
+        metavar="N",
+        help=f"Quantidade de frames na mediana (padrão: {DEFAULT_SAMPLE_COUNT}).",
+    )
+    video_options.add_argument(
+        "--refresh-frame",
+        action="store_true",
+        help="Extrai o frame de novo mesmo que já exista um salvo.",
+    )
+    parser.add_argument(
+        "--pixels-per-meter",
+        type=float,
+        default=None,
+        help=(
+            "Escala do template em px por metro. Normalmente não é preciso: é lida "
+            "do JSON gerado com o template (assets/dst_homo_3x3.json, 30 px/m)."
+        ),
     )
     parser.add_argument(
         "--court-size",
         default=None,
         metavar="LARGURAxALTURA",
         help=(
-            "Dimensões reais da quadra em metros no formato 'L,A' "
-            f"(padrão: {FIBA_3X3_COURT_M[0]},{FIBA_3X3_COURT_M[1]} para FIBA 3x3). "
-            "Usado para exibir o erro de reproj em metros no painel."
+            "Legado, para templates sem escala conhecida (ex.: Background_2.png): "
+            "dimensões em metros, no formato 'L,A', que a imagem inteira representa. "
+            "Ignorado quando o template tem escala própria."
         ),
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.background is None:
+        args.background = str(COURT_TEMPLATES[args.basket_side])
+    return args
 
 
 def require_image(path: Path, label: str) -> np.ndarray:
     if not path.is_file():
         raise FileNotFoundError(f"{label} não encontrada: {path}")
-    image = cv2.imread(str(path))
+    # fromfile + imdecode aceita caminhos com acento no Windows (cv2.imread não).
+    image = cv2.imdecode(np.fromfile(str(path), dtype=np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         raise ValueError(f"Não foi possível carregar {label.lower()}: {path}")
     return image
+
+
+def portable_path(path: Path) -> str:
+    """Caminho relativo à raiz do repositório quando possível, para o JSON abrir em outra máquina."""
+    resolved = path.resolve()
+    try:
+        return resolved.relative_to(REPOSITORY_ROOT).as_posix()
+    except ValueError:
+        return str(resolved)
+
+
+def ascii_text(text: str) -> str:
+    """cv2.putText não desenha acentos; troca por letras sem acento."""
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+
+
+def load_template_scale(background_path: Path) -> dict | None:
+    """Procura, ao lado do template, o JSON gerado junto com ele (make_3x3_template.py).
+
+    Esse JSON informa ``pixels_per_meter`` e ``margin_px``, o que permite medir o
+    erro em metros reais e posicionar a moldura inicial nos cantos da quadra.
+    Retorna None para templates sem escala conhecida (ex.: Background_2.png).
+    """
+    for candidate in sorted(background_path.parent.glob("*.json")):
+        try:
+            data = json.loads(candidate.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or "pixels_per_meter" not in data:
+            continue
+        if Path(str(data.get("template_image", ""))).name == background_path.name:
+            return data
+    return None
+
+
+def resolve_session_paths(args: argparse.Namespace) -> tuple[Path, Path, Path | None]:
+    """Define imagem, JSON de saída e JSON de partida a partir dos argumentos.
+
+    Retorna (imagem, saída, pontos). Com --video, extrai (ou reaproveita) o
+    frame mediano. Sem --output-json, salva em assets/calibration/<nome>.json.
+    Sem --points-json, continua do JSON de saída se ele já existir.
+    """
+    if args.video:
+        video_path = Path(args.video)
+        image_path, extracted = load_or_extract_reference_frame(
+            video_path,
+            sample_count=args.median_frames,
+            start_seconds=args.start,
+            end_seconds=args.end,
+            refresh=args.refresh_frame,
+        )
+        action = "extraído" if extracted else "reaproveitado (use --refresh-frame para refazer)"
+        print(f"[*] Frame de referência {action}: {image_path}")
+        name = video_path.stem
+    else:
+        image_path = Path(args.image)
+        name = image_path.stem
+
+    output_path = (
+        Path(args.output_json)
+        if args.output_json
+        else DEFAULT_CALIBRATION_DIR / f"{name}.json"
+    )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    points_path = Path(args.points_json) if args.points_json else None
+    if points_path is None and output_path.is_file():
+        saved = json.loads(output_path.read_text(encoding="utf-8"))
+        saved_target = saved.get("imagem_target") or saved.get("metadata", {}).get(
+            "target_template"
+        )
+        if saved_target and Path(saved_target).name != Path(args.background).name:
+            raise ValueError(
+                f"Já existe uma calibração em {output_path}, feita sobre "
+                f"'{Path(saved_target).name}', e agora o template é "
+                f"'{Path(args.background).name}'.\n"
+                "  Para começar do zero, salve em outro arquivo com --output-json "
+                "ou renomeie o JSON existente."
+            )
+        print(f"[*] Continuando a calibração existente: {output_path}")
+        points_path = output_path
+    return image_path, output_path, points_path
 
 
 class HomographyTuner:
@@ -83,17 +284,47 @@ class HomographyTuner:
         points_path: Path | None,
         output_path: Path,
         court_size_m: tuple[float, float] | None = None,
+        video_path: Path | None = None,
+        pixels_per_meter: float | None = None,
+        ignore_bottom_fraction: float = DEFAULT_IGNORE_BOTTOM,
     ) -> None:
         self.image_path = image_path
+        self.video_path = video_path
         self.background_path = background_path
         self.points_path = points_path
         self.fresh_calibration = points_path is None
         self.output_path = output_path
-        # Dimensões reais da quadra (largura_m, altura_m); None = não exibir em metros
-        self.court_size_m: tuple[float, float] | None = court_size_m
-
         self.image = require_image(image_path, "Imagem original")
         self.background = require_image(background_path, "Background")
+
+        # Escala do template (metros por pixel, eixos x e y). Prioridade:
+        # --pixels-per-meter > JSON do template > --court-size (legado, divide a
+        # imagem inteira) > desconhecida (erro só em pixels).
+        self.template_scale = load_template_scale(background_path)
+        self.meters_per_px: tuple[float, float] | None = None
+        self.scale_source = "desconhecida"
+        if pixels_per_meter is None and self.template_scale is not None:
+            pixels_per_meter = float(self.template_scale["pixels_per_meter"])
+            self.scale_source = f"template ({pixels_per_meter:g} px/m)"
+        elif pixels_per_meter is not None:
+            self.scale_source = f"--pixels-per-meter ({pixels_per_meter:g} px/m)"
+        if pixels_per_meter is not None:
+            self.meters_per_px = (1.0 / pixels_per_meter, 1.0 / pixels_per_meter)
+        elif court_size_m is not None:
+            bg_h, bg_w = self.background.shape[:2]
+            self.meters_per_px = (court_size_m[0] / bg_w, court_size_m[1] / bg_h)
+            self.scale_source = (
+                f"--court-size {court_size_m[0]:g}x{court_size_m[1]:g} m sobre a imagem inteira"
+            )
+
+        # Conferência independente dos cliques: encaixe nas linhas do chão.
+        # Só com escala isotrópica conhecida (px/m), para o erro sair em metros.
+        self.line_fit: LineFitResult | None = None
+        self.line_scorer: LineFitScorer | None = None
+        if pixels_per_meter is not None:
+            self.line_scorer = LineFitScorer(
+                self.image, self.background, pixels_per_meter, ignore_bottom_fraction
+            )
 
         if points_path is None:
             if output_path.exists():
@@ -111,9 +342,27 @@ class HomographyTuner:
                 (0, 0), (target_width - 1, 0),
                 (target_width - 1, target_height - 1), (0, target_height - 1),
             ]
+            if self.template_scale is not None and "court_corners_px" in self.template_scale:
+                # Moldura inicial nos cantos da quadra, não nas bordas da margem.
+                # Ordena como os cantos da imagem da câmera (sup. esq., sup. dir.,
+                # inf. dir., inf. esq.) para a moldura inicial não começar girada.
+                corners = np.asarray(self.template_scale["court_corners_px"], dtype=float)
+                center = corners.mean(axis=0)
+                angles = np.arctan2(corners[:, 1] - center[1], corners[:, 0] - center[0])
+                ordered = corners[np.argsort(angles)]  # sentido horário na tela
+                start = int(np.argmin(ordered.sum(axis=1)))  # superior esquerdo
+                target_corners = [tuple(c) for c in np.roll(ordered, -start, axis=0)]
+            elif self.template_scale is not None:
+                margin = float(self.template_scale.get("margin_px", 0))
+                ppm = float(self.template_scale["pixels_per_meter"])
+                right = margin + ppm * float(self.template_scale["court_width_meters"])
+                bottom = margin + ppm * float(self.template_scale["court_depth_meters"])
+                target_corners = [
+                    (margin, margin), (right, margin), (right, bottom), (margin, bottom),
+                ]
             self.input_data = {
-                "imagem_original": str(image_path.resolve()),
-                "imagem_target": str(background_path.resolve()),
+                "imagem_original": portable_path(image_path),
+                "imagem_target": portable_path(background_path),
                 "pontos_original": [
                     {"id": index, "x": x, "y": y}
                     for index, (x, y) in enumerate(source_corners, 1)
@@ -514,11 +763,9 @@ class HomographyTuner:
             "not enough points" if count < 4 else None
         )
 
-        # Converter erros para metros se a dimensão real da quadra é conhecida
-        if self.court_size_m is not None and count > 0:
-            bg_h, bg_w = self.background.shape[:2]
-            sx = self.court_size_m[0] / bg_w  # m/px eixo X
-            sy = self.court_size_m[1] / bg_h  # m/px eixo Y
+        # Converter erros para metros se a escala do template é conhecida
+        if self.meters_per_px is not None and count > 0:
+            sx, sy = self.meters_per_px
             diff = projected - self.target_points
             self.errors_m = np.sqrt((diff[:, 0] * sx) ** 2 + (diff[:, 1] * sy) ** 2)
             self.mean_error_m = float(self.errors_m.mean())
@@ -532,6 +779,12 @@ class HomographyTuner:
             self.mean_error_m = float("inf")
             self.max_error_m = float("inf")
             self.worst_point_id = None
+
+        if self.line_scorer is not None and count >= 4 and np.isfinite(homography).all():
+            try:
+                self.line_fit = self.line_scorer.score(homography)
+            except np.linalg.LinAlgError:
+                self.line_fit = None
 
     def recalculate(self) -> bool:
         if self.edit_mode != "points":
@@ -946,6 +1199,31 @@ class HomographyTuner:
             space, x - pane_x, y - pane_y, pane_width, pane_height
         )
 
+    def _draw_line_fit(self, pane: np.ndarray, transform: np.ndarray) -> None:
+        """Pinta os trechos de linha conferidos pela cor do erro (verde/amarelo/vermelho/cinza)."""
+        fit = self.line_fit
+        if fit is None or len(fit.camera_points) == 0:
+            return
+        pane_points = cv2.transform(
+            fit.camera_points.reshape(-1, 1, 2), transform
+        ).reshape(-1, 2)
+        errors = fit.errors_m
+        colors = np.empty((len(errors), 3), dtype=np.uint8)
+        colors[:] = LINE_FIT_COLORS["missing"]
+        found = np.isfinite(errors)
+        colors[found & (errors < LINE_FIT_EXCELLENT_M)] = LINE_FIT_COLORS["excellent"]
+        colors[found & (errors >= LINE_FIT_EXCELLENT_M) & (errors < LINE_FIT_ACCEPTABLE_M)] = (
+            LINE_FIT_COLORS["acceptable"]
+        )
+        colors[found & (errors >= LINE_FIT_ACCEPTABLE_M)] = LINE_FIT_COLORS["bad"]
+        height, width = pane.shape[:2]
+        xs = np.round(pane_points[:, 0]).astype(int)
+        ys = np.round(pane_points[:, 1]).astype(int)
+        for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):  # ponto de 2x2 px
+            px, py = xs + dx, ys + dy
+            inside = (px >= 0) & (px < width) & (py >= 0) & (py < height)
+            pane[py[inside], px[inside]] = colors[inside]
+
     def _render_pane(
         self,
         base: np.ndarray,
@@ -987,6 +1265,7 @@ class HomographyTuner:
                         pane[mask], 1.0 - self.opacity,
                         projected_edges[mask], self.opacity, 0,
                     )
+                self._draw_line_fit(pane, transform)
             image_height, image_width = self.image.shape[:2]
             frame_corners = np.array(
                 [[0, 0], [image_width - 1, 0],
@@ -1214,7 +1493,7 @@ class HomographyTuner:
         )
         out_name = self.output_path.name
         cv2.putText(
-            panel, out_name[:36],
+            panel, ascii_text(out_name)[:36],
             (14, 31), cv2.FONT_HERSHEY_SIMPLEX, 0.32, (130, 130, 130), 1, cv2.LINE_AA,
         )
 
@@ -1248,7 +1527,7 @@ class HomographyTuner:
         n_inliers = int(self.inliers.sum()) if n_pts > 0 else 0
         inlier_ratio = n_inliers / max(n_pts, 1)
 
-        metrics_h = 120
+        metrics_h = 132
         cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + metrics_h), (32, 32, 32), -1)
         cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + metrics_h), (55, 55, 55), 1)
         cv2.putText(
@@ -1275,38 +1554,54 @@ class HomographyTuner:
             (bar_x0, bar_y + 24), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (210, 210, 210), 1, cv2.LINE_AA,
         )
 
-        # Erro em pixels
-        cv2.putText(
-            panel, f"Reproj: {self._metric_text(self.mean_error)}",
-            (14, y + 68), cv2.FONT_HERSHEY_SIMPLEX, 0.39, (180, 180, 180), 1, cv2.LINE_AA,
-        )
-
-        # Erro em metros
-        if self.errors_m is not None and np.isfinite(self.mean_error_m):
-            em = self.mean_error_m
-            if em < THRESH_EXCELLENT_M:
-                m_color = (60, 230, 60)
-                m_label = "EXCELENTE"
-            elif em < THRESH_ACCEPTABLE_M:
-                m_color = (30, 200, 255)
-                m_label = "BOM"
-            else:
-                m_color = (50, 70, 240)
-                m_label = "REVISAR"
-            cv2.putText(
-                panel, f"Erro medio: {em:.2f} m  [{m_label}]",
-                (14, y + 86), cv2.FONT_HERSHEY_SIMPLEX, 0.42, m_color, 1, cv2.LINE_AA,
+        # Encaixe nas linhas do chão: a métrica de precisão (independe dos cliques)
+        fit = self.line_fit
+        if fit is not None and len(fit.camera_points) > 0:
+            verdict = fit.verdict
+            median_text = (
+                f"{fit.median_m * 100:.0f} cm" if np.isfinite(fit.median_m) else "sem linhas"
             )
-            if self.worst_point_id is not None and np.isfinite(self.max_error_m):
-                cv2.putText(
-                    panel, f"Pior ponto: #{self.worst_point_id}  ({self.max_error_m:.2f} m)",
-                    (14, y + 104), cv2.FONT_HERSHEY_SIMPLEX, 0.37, (150, 150, 150), 1, cv2.LINE_AA,
-                )
+            p90_text = f"{fit.p90_m * 100:.0f} cm" if np.isfinite(fit.p90_m) else "-"
+            sharpness_text = (
+                f"{fit.sharpness:.1f}x" if np.isfinite(fit.sharpness) else "-"
+            )
+            cv2.putText(
+                panel, f"Encaixe nas linhas: {median_text}  [{verdict}]",
+                (14, y + 70), cv2.FONT_HERSHEY_SIMPLEX, 0.45,
+                VERDICT_COLORS[verdict], 1, cv2.LINE_AA,
+            )
+            cv2.putText(
+                panel,
+                f"Linhas achadas: {fit.found_fraction:.0%}   "
+                f"90% < {p90_text}   nitidez {sharpness_text}",
+                (14, y + 88), cv2.FONT_HERSHEY_SIMPLEX, 0.36, (170, 170, 170), 1, cv2.LINE_AA,
+            )
+        elif self.line_scorer is None:
+            cv2.putText(
+                panel, "Sem escala do template: encaixe indisponivel",
+                (14, y + 70), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (130, 130, 130), 1, cv2.LINE_AA,
+            )
         else:
             cv2.putText(
-                panel, "Use --court-size para erro em metros",
-                (14, y + 86), cv2.FONT_HERSHEY_SIMPLEX, 0.36, (100, 100, 100), 1, cv2.LINE_AA,
+                panel, "Encaixe nas linhas: nenhuma linha visivel",
+                (14, y + 70), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (130, 130, 130), 1, cv2.LINE_AA,
             )
+        cv2.putText(
+            panel, "O = cores: verde<10cm amarelo<25cm vermelho>25 cinza=sem linha",
+            (14, y + 104), cv2.FONT_HERSHEY_SIMPLEX, 0.31, (120, 120, 120), 1, cv2.LINE_AA,
+        )
+
+        # Erro nos pontos clicados: mede o ajuste, não a precisão.
+        if n_pts <= 4:
+            points_text = f"Pontos: {n_pts} (sem conferencia: erro sempre 0)"
+        elif self.errors_m is not None and np.isfinite(self.mean_error_m):
+            points_text = f"Pontos (ajuste): {self.mean_error_m * 100:.1f} cm - nao mede precisao"
+        else:
+            points_text = f"Pontos (ajuste): {self._metric_text(self.mean_error)}"
+        cv2.putText(
+            panel, points_text,
+            (14, y + 122), cv2.FONT_HERSHEY_SIMPLEX, 0.34, (140, 140, 140), 1, cv2.LINE_AA,
+        )
         y += metrics_h + 8
 
         # ------------------------------------------------------------------
@@ -1339,10 +1634,11 @@ class HomographyTuner:
             ("K", "Snap linhas"),("O", "Overlay"),
             ("[ ]", "Opacidade"),("F", "Fit view"),
             ("U", "Desfazer"),   ("R", "Reset"),
-            ("S", "Salvar"),     ("ESC", "Sair"),
+            ("A", "Ajuste auto"),("S", "Salvar"),
+            ("ESC", "Sair"),
         ]
         row_h = 16
-        short_h = 6 + len(shortcuts) // 2 * row_h + 24
+        short_h = 6 + (len(shortcuts) + 1) // 2 * row_h + 24
         cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + short_h), (32, 32, 32), -1)
         cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + short_h), (55, 55, 55), 1)
         cv2.putText(
@@ -1364,27 +1660,34 @@ class HomographyTuner:
         y += short_h + 8
 
         # ------------------------------------------------------------------
-        # Status (2 linhas)
+        # Status (até 3 linhas)
         # ------------------------------------------------------------------
-        status_h = 38
+        lines: list[str] = []
+        for word in ascii_text(self.status_message).split():
+            # Uma palavra só vai para a linha seguinte quando transborda (sem
+            # isso, palavras curtas voltavam para a linha anterior fora de ordem).
+            if lines and len(lines[-1]) + len(word) + 1 <= STATUS_LINE_CHARS:
+                lines[-1] += " " + word
+            else:
+                lines.append(word)
+        if len(lines) > STATUS_MAX_LINES:
+            lines = lines[:STATUS_MAX_LINES]
+            lines[-1] = lines[-1][: STATUS_LINE_CHARS - 3] + "..."
+        warning = "AINDA LONGE" in self.status_message
+        status_h = 8 + 15 * max(1, len(lines))
         if y + status_h > height:
             status_h = max(0, height - y - 4)
         if status_h > 0:
-            cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + status_h), (25, 40, 25), -1)
-            cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + status_h), (40, 90, 40), 1)
-            msg = self.status_message
-            line1, line2 = "", ""
-            for word in msg.split():
-                if len(line1) + len(word) + 1 <= 46:
-                    line1 = (line1 + " " + word).strip()
-                else:
-                    line2 = (line2 + " " + word).strip()
-            if line1:
-                cv2.putText(panel, line1, (14, y + 16),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.39, (90, 230, 90), 1, cv2.LINE_AA)
-            if line2:
-                cv2.putText(panel, line2[:46], (14, y + 31),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.37, (75, 190, 75), 1, cv2.LINE_AA)
+            fill, border, text = (
+                ((25, 25, 55), (50, 60, 170), (110, 140, 255))
+                if warning
+                else ((25, 40, 25), (40, 90, 40), (90, 230, 90))
+            )
+            cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + status_h), fill, -1)
+            cv2.rectangle(panel, (6, y), (INFO_PANEL_WIDTH - 6, y + status_h), border, 1)
+            for index, line in enumerate(lines):
+                cv2.putText(panel, line, (14, y + 16 + 15 * index),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.39, text, 1, cv2.LINE_AA)
 
         return panel
     def compose_display(self) -> np.ndarray:
@@ -1878,6 +2181,61 @@ class HomographyTuner:
         self._clear_interaction_state()
         self._update_metrics(self.homography)
 
+    def auto_fit(self) -> None:
+        """Tecla A: refina a homografia atual para encaixar nas linhas do chão.
+
+        É um refinamento local: corrige até ~1 m a partir da posição atual. O
+        resultado só é aplicado se a nota de encaixe melhorar; U desfaz.
+        """
+        if self.line_scorer is None:
+            self.status_message = "Ajuste automatico indisponivel: template sem escala (px/m)."
+            self.dirty = True
+            return
+        if self.homography is None:
+            self.status_message = "Ajuste automatico: calibre algo antes (H invalida)."
+            self.dirty = True
+            return
+
+        if self.template_scale is not None and "court_corners_px" in self.template_scale:
+            corners = np.asarray(self.template_scale["court_corners_px"], dtype=np.float32)
+        else:
+            corners = self.target_anchors
+        print("[*] Ajuste automatico pelas linhas...")
+        result = refine_homography(self.line_scorer, self.homography, corners)
+        before_cm = result.before.median_m * 100
+        if not result.improved:
+            self.status_message = (
+                f"Ajuste automatico nao melhorou ({before_cm:.0f} cm). Aproxime as "
+                "linhas amarelas das brancas (garrafao, arco) e tente de novo."
+            )
+            print(f"[*] {self.status_message}")
+            self.dirty = True
+            return
+
+        self._remember_state()
+        if not self._set_projection(np.linalg.inv(result.camera_to_template)):
+            self.undo_stack.pop()
+            self.status_message = "Ajuste automatico gerou uma H invalida; nada foi alterado."
+            self.dirty = True
+            return
+        self._clear_interaction_state()
+        self.overlay_enabled = True
+        after_cm = result.after.median_m * 100
+        if result.after.verdict in ("EXCELENTE", "BOM"):
+            self.status_message = (
+                f"Ajuste automatico: {before_cm:.0f} -> {after_cm:.0f} cm. "
+                "Confira as linhas; U desfaz, S salva."
+            )
+        else:
+            # Refinamento local: partindo muito longe (> ~1 m), ele encaixa em
+            # linhas erradas e para num resultado ainda ruim.
+            self.status_message = (
+                f"Ajuste automatico: {before_cm:.0f} -> {after_cm:.0f} cm, AINDA LONGE. "
+                "Aproxime os cantos (erro de ate ~1 m) e aperte A de novo; U desfaz."
+            )
+        print(f"[*] {self.status_message}")
+        self.dirty = True
+
     def reset(self) -> None:
         self._remember_state()
         self.point_ids = self.initial_point_ids.copy()
@@ -1994,6 +2352,8 @@ class HomographyTuner:
             output_data["dst_homo"] = new_targ
 
         output_data["target_size"] = [self.background.shape[1], self.background.shape[0]]
+        if self.meters_per_px is not None and self.meters_per_px[0] == self.meters_per_px[1]:
+            output_data["pixels_per_meter"] = 1.0 / self.meters_per_px[0]
         output_data["homography_matrix"] = self.homography.tolist()
         output_data["inliers"] = self.inliers.astype(int).tolist()
         output_data["mean_reprojection_error"] = self.mean_error
@@ -2002,6 +2362,17 @@ class HomographyTuner:
             "target_anchors": self.target_anchors.astype(float).tolist(),
             "camera_anchors": self.camera_anchors.astype(float).tolist(),
         }
+        # Grava a imagem e o vídeo desta sessão (não os do JSON de partida),
+        # com caminhos relativos ao repositório.
+        output_data["imagem_original"] = portable_path(self.image_path)
+        output_data["imagem_target"] = portable_path(self.background_path)
+        if "metadata" in output_data:
+            output_data["metadata"]["source_image"] = output_data["imagem_original"]
+            output_data["metadata"]["target_template"] = output_data["imagem_target"]
+        if self.video_path is not None:
+            output_data["video_original"] = portable_path(self.video_path)
+        if self.line_fit is not None:
+            output_data["line_fit"] = self.line_fit.summary()
 
         self.output_path.parent.mkdir(parents=True, exist_ok=True)
         with self.output_path.open("w", encoding="utf-8") as file:
@@ -2029,6 +2400,14 @@ class HomographyTuner:
             )
         self.dirty = True
         print(f"[*] Homografia refinada salva em: {self.output_path}")
+        if self.line_fit is not None:
+            summary = self.line_fit.summary()
+            median = summary["median_m"]
+            print(
+                "[*] Encaixe nas linhas: "
+                + (f"mediana {median * 100:.1f} cm" if median is not None else "sem linhas")
+                + f", linhas achadas {summary['found_fraction']:.0%} [{summary['verdict']}]"
+            )
 
     def _set_opacity(self, value: int) -> None:
         self.opacity = max(0.0, min(1.0, value / 100.0))
@@ -2073,7 +2452,9 @@ class HomographyTuner:
                 self._set_opacity(int(round(min(1.0, self.opacity + 0.05) * 100)))
             elif key == ord("["):
                 self._set_opacity(int(round(max(0.0, self.opacity - 0.05) * 100)))
-            elif key in (ord("1"), ord("a"), ord("A")):
+            elif key in (ord("a"), ord("A")):
+                self.auto_fit()
+            elif key == ord("1"):
                 self.mode = "A"
                 self.status_message = "Target normal."
                 self.dirty = True
@@ -2139,30 +2520,32 @@ def main() -> int:
         except ValueError:
             print(
                 f"[AVISO] --court-size inválido: '{args.court_size}'. "
-                f"Use o formato 'LARGURA,ALTURA' em metros (ex: 15.0,11.0). "
-                f"Usando padrão FIBA 3x3: {FIBA_3X3_COURT_M[0]},{FIBA_3X3_COURT_M[1]}.",
+                "Use o formato 'LARGURA,ALTURA' em metros (ex: 15.0,11.0). Ignorando.",
                 file=sys.stderr,
             )
-            court_size_m = FIBA_3X3_COURT_M
-    else:
-        # Padrão: FIBA 3x3 (15m × 11m) — exibe erro em metros por padrão
-        court_size_m = FIBA_3X3_COURT_M
 
     try:
+        image_path, output_path, points_path = resolve_session_paths(args)
         tuner = HomographyTuner(
-            image_path=Path(args.image),
+            image_path=image_path,
             background_path=Path(args.background),
-            points_path=Path(args.points_json) if args.points_json else None,
-            output_path=Path(args.output_json),
+            points_path=points_path,
+            output_path=output_path,
             court_size_m=court_size_m,
+            video_path=Path(args.video) if args.video else None,
+            pixels_per_meter=args.pixels_per_meter,
+            ignore_bottom_fraction=args.ignore_bottom,
         )
         print(f"[*] Imagem: {tuner.image_path}")
+        print(f"[*] Salvando em: {tuner.output_path}")
         print(f"[*] Background: {tuner.background_path}")
         print(f"[*] Target: {tuner.background.shape[1]}x{tuner.background.shape[0]}")
         print(f"[*] Pontos: {len(tuner.point_ids)}")
-        print(f"[*] Quadra: {court_size_m[0]}m × {court_size_m[1]}m (erro exibido em metros)")
+        print(f"[*] Template: {tuner.background_path} (escala: {tuner.scale_source})")
+        if tuner.meters_per_px is None:
+            print("[AVISO] Sem escala: o erro aparece só em pixels.")
         print(
-            "[*] Atalhos: M=Projeção  P=Pontos  K=Snap  N=Novo  D=Deletar  "
+            "[*] Atalhos: A=Ajuste automatico  M=Projeção  P=Pontos  K=Snap  N=Novo  D=Deletar  "
             "S=Salvar  U=Desfazer  R=Reset  O=Overlay  L=Layout  ESC=Sair"
         )
         tuner.run()

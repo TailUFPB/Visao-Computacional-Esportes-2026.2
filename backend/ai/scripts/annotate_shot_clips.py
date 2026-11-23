@@ -88,6 +88,7 @@ from src.actions.shot_dataset import (
     LABEL_SHOT,
     LABEL_UNSURE,
     MOMENT_LABELS,
+    NO_RIM_FRAME,
     SHOT_TYPE_DUNK,
     SHOT_TYPE_FREE_THROW,
     SHOT_TYPE_JUMP_SHOT,
@@ -441,6 +442,10 @@ def main() -> int:
                 clip.moment_marked = label in MOMENT_LABELS
                 if clip.moment_marked:
                     clip.center_frame = target.frame_ids[state.index]
+                else:
+                    # resultado e tipo só existem em arremesso: deixou de ser, apaga
+                    clip.outcome, clip.shot_type, clip.rim_frame = "", "", NO_RIM_FRAME
+                    clip.outcome_annotator = clip.outcome_at = ""
                 clip.label = label
                 clip.annotator = args.annotator
                 clip.labeled_at = datetime.now(timezone.utc).isoformat(timespec="seconds")

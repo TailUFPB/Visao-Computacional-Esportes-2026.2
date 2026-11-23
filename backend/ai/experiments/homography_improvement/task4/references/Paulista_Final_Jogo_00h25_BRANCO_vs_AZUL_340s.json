@@ -1,0 +1,80 @@
+{
+  "note": "Rodada 3, anotação cega (só recortes das detecções, antes de rodar o tracking), frames 300/352/405/457/510 do trecho de 60 s a 15 fps. Mesmo protocolo da rodada 2: número, cabelo, tênis ou eliminação entre as 3 de cada time em quadra; sem caixas sobrepostas, duplicadas ou ambíguas; só quem aparece em 2 ou mais frames. Anotação única, sem segunda conferência.",
+  "references": [
+    {
+      "frame": 300,
+      "detection_index": 0,
+      "person": "A3"
+    },
+    {
+      "frame": 300,
+      "detection_index": 1,
+      "person": "W08"
+    },
+    {
+      "frame": 352,
+      "detection_index": 0,
+      "person": "W08"
+    },
+    {
+      "frame": 352,
+      "detection_index": 1,
+      "person": "W06"
+    },
+    {
+      "frame": 405,
+      "detection_index": 1,
+      "person": "W08"
+    },
+    {
+      "frame": 405,
+      "detection_index": 2,
+      "person": "W06"
+    },
+    {
+      "frame": 405,
+      "detection_index": 4,
+      "person": "A3"
+    },
+    {
+      "frame": 405,
+      "detection_index": 6,
+      "person": "A6"
+    },
+    {
+      "frame": 457,
+      "detection_index": 0,
+      "person": "A11"
+    },
+    {
+      "frame": 457,
+      "detection_index": 1,
+      "person": "W08"
+    },
+    {
+      "frame": 457,
+      "detection_index": 2,
+      "person": "A3"
+    },
+    {
+      "frame": 510,
+      "detection_index": 0,
+      "person": "A11"
+    },
+    {
+      "frame": 510,
+      "detection_index": 2,
+      "person": "A6"
+    },
+    {
+      "frame": 510,
+      "detection_index": 3,
+      "person": "W08"
+    },
+    {
+      "frame": 510,
+      "detection_index": 6,
+      "person": "A3"
+    }
+  ]
+}

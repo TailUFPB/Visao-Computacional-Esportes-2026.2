@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, Sequence, Union
 from .base_shooting_classifier import BaseShootingClassifier
 from .pose_features import PoseFeatures, best_arm
 from .rule_based_shooting_classifier import RuleBasedShootingClassifier
+from .temporal_features import CHANNELS, window_tensor
 from .shooting_state_manager import ShootingStateManager
 from .window_features import WindowFeatureBuilder
 
@@ -53,6 +54,9 @@ class ShootingModelBundle:
 class LearnedShootingClassifier(BaseShootingClassifier):
     """Classificador treinado sobre features agregadas da janela (GBM).
 
+    Se o modelo tem `uses_sequence` (BlendedShootingModel, v6), recebe também
+    a janela inteira como tensor (temporal_features.window_tensor).
+
     Só classifica janelas completas: o treino só viu janelas cheias, e uma
     janela curta (track recém-criado) está fora da distribuição — o modelo
     dispararia no início de todo track. O score por frame isolado (track sem
@@ -88,6 +92,10 @@ class LearnedShootingClassifier(BaseShootingClassifier):
                 "Features do modelo salvo não batem com o WindowFeatureBuilder atual. "
                 "Retreine o modelo."
             )
+        if getattr(bundle.model, "uses_sequence", False) and list(bundle.model.channels) != CHANNELS:
+            raise ValueError(
+                "Canais do modelo temporal salvo não batem com temporal_features atual. Retreine o modelo."
+            )
         return cls(bundle.model, feature_builder=builder, min_window_frames=bundle.window_size)
 
     def score_frame(self, features: PoseFeatures) -> float:
@@ -104,6 +112,9 @@ class LearnedShootingClassifier(BaseShootingClassifier):
         if not self.passes_wrist_gate(window):
             return 0.0
         x = self.feature_builder.build(window, detector_prior)[np.newaxis, :]
+        if getattr(self.model, "uses_sequence", False):
+            seq = window_tensor(window, detector_prior)[np.newaxis]
+            return float(self.model.predict_proba_window(x, seq)[0, 1])
         return float(self.model.predict_proba(x)[0, 1])
 
 

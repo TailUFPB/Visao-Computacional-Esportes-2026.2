@@ -34,9 +34,9 @@ class ManualHalfcourtTest(unittest.TestCase):
             tuner.save()
 
             saved = json.loads(output.read_text(encoding="utf-8"))
-            self.assertEqual(Path(saved["imagem_target"]), target)
+            self.assertEqual(Path(saved["imagem_target"]).resolve(), target.resolve())
             _, dst, _, saved_target, h, _, target_size = load_manual_correspondences(output)
-            self.assertEqual(saved_target, target)
+            self.assertEqual(saved_target.resolve(), target.resolve())
             self.assertEqual(target_size, (320, 366))
             self.assertTrue(np.all(dst[:, 0] < 320))
             self.assertEqual(h.shape, (3, 3))
@@ -57,7 +57,7 @@ class ManualHalfcourtTest(unittest.TestCase):
                 "homography_matrix": np.eye(3).tolist(),
             }
             old_json.write_text(json.dumps(data), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "foi criado para"):
+            with self.assertRaisesRegex(ValueError, "foi criado para 'fullcourt.png'"):
                 HomographyTuner(camera, target, old_json, root / "new.json")
 
     def test_filter_uses_entire_background_and_preserves_aspect(self) -> None:

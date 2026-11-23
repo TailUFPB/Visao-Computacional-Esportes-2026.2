@@ -1,0 +1,15 @@
+{
+  "candidate": "r2_final",
+  "frozen_on": "2026-10-20, antes de rodar a rodada 2 nos 4 trechos de teste (referências no commit 6ff2195)",
+  "team": "--team-model pose --team-min-confidence 0.05 (team_model.py: árbitro pela regra de cor, 2 grupos de cor no tronco pela pose, ajuste sem rótulo no próprio trecho)",
+  "why": "Nos 6 trechos de desenvolvimento: 99/113 certos, 11 trocas, 5 incertos (rodada 1: 79/16/16). Segmentação no lugar da pose: 83/113 (pior no tracking, apesar de melhor no CVAT). Time como custo em vez de trava: 30+ trocas. Quota por tracks ativos: sem efeito. Limiar 0,10: pior que 0,05.",
+  "parameters": {
+    "appearance_weight": 2.0,
+    "flow_weight": 0.2,
+    "neural": true,
+    "descriptor_gate": 0.5,
+    "cascade": true,
+    "splice_cut": true,
+    "reid_size": "x1_0"
+  }
+}

@@ -14,8 +14,7 @@ POINTS_JSON = (
 )
 
 
-# outputs/ não é versionado: o teste só roda onde a calibração do tuner existe.
-@unittest.skipUnless(POINTS_JSON.is_file(), "calibração local do tuner ausente")
+@unittest.skipUnless(POINTS_JSON.is_file(), f"calibração local ausente: {POINTS_JSON}")
 class ManualHomographyGeometryTest(unittest.TestCase):
     def test_camera_anchors_project_to_target_anchors(self) -> None:
         with POINTS_JSON.open(encoding="utf-8") as file:

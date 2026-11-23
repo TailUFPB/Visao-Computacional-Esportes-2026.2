@@ -12,7 +12,7 @@ Exemplo (um trecho):
     $PY $R --config $CFG --video $V track --name before
     $PY $R --config $CFG --video $V evaluate --names before --references <refs.json>
 
-Etapas: prepare, calibrate, detect, pose, sheets, features, reid, track, render, evaluate.
+Etapas: prepare, calibrate, detect, pose, sheets, teams, features, reid, track, render, evaluate.
 Saída padrão: outputs/task4/<nome do vídeo>/.
 """
 import argparse
@@ -27,7 +27,7 @@ sys.path.insert(0, str(HERE))
 import game_config  # noqa: E402
 
 ROOT = HERE.parents[1]
-STAGES = ['prepare', 'calibrate', 'detect', 'pose', 'sheets', 'features', 'reid', 'track', 'render', 'evaluate']
+STAGES = ['prepare', 'calibrate', 'detect', 'pose', 'sheets', 'teams', 'features', 'reid', 'track', 'render', 'evaluate']
 # Instantes fixos das folhas de identidade: 5 frames numa janela de ~14 s (protocolo do Thiago: 15 s).
 SHEET_FRAMES = [300, 352, 405, 457, 510]
 
@@ -45,6 +45,10 @@ def parse(argv=None):
     p.add_argument('--names', nargs='+', default=['selected'], help='resultados a avaliar (evaluate)')
     p.add_argument('--references', help='referências de identidade (evaluate)')
     p.add_argument('--team-selection', choices=['first', 'best'], help='sobrepõe team_selection da config')
+    p.add_argument('--team-model', choices=['pose', 'seg'],
+                   help='time por agrupamento de cor no próprio trecho (team_model.py) em vez das regras HSV')
+    p.add_argument('--team-min-confidence', type=float, default=0.,
+                   help='com --team-model: abaixo desta confiança o time vira unknown')
     p.add_argument('--variant', help='grava features/tracking em tracking_v2_<variant> (para antes/depois)')
     return p.parse_args(argv)
 
@@ -68,6 +72,10 @@ def setup(args):
         cfg['calibration'] = args.calibration
     if args.team_selection:
         cfg['team_selection'] = args.team_selection
+    if args.team_model:
+        if 'team_light_dark' not in cfg:
+            raise SystemExit('--team-model precisa de "team_light_dark" na config do jogo')
+        cfg['team_model'] = {**cfg['team_light_dark'], 'mask': args.team_model, 'min_confidence': args.team_min_confidence}
     game_config.activate(cfg)
 
     import paulista_pipeline as pipeline
@@ -82,9 +90,10 @@ def dest(pipeline, args):
     """Pasta do tracking: tracking_v2 ou tracking_v2_<variant>, reaproveitando os embeddings."""
     folder = pipeline.OUT / ('tracking_v2' if not args.variant else f'tracking_v2_{args.variant}')
     folder.mkdir(exist_ok=True)
-    shared = pipeline.OUT / 'tracking_v2/reid_embeddings.jsonl'
-    if args.variant and shared.exists() and not (folder / shared.name).exists():
-        (folder / shared.name).symlink_to(shared)
+    for name in ['reid_embeddings.jsonl', 'reid_embeddings_x1.jsonl']:
+        shared = pipeline.OUT / 'tracking_v2' / name
+        if args.variant and shared.exists() and not (folder / name).exists():
+            (folder / name).symlink_to(shared)
     return folder
 
 
@@ -102,9 +111,27 @@ def calibrate(cfg, out):
         (out / f'config/{name}.json').write_text(json.dumps(payload, indent=2))
 
 
+def splice_frames(video, fps=15):
+    """Frames do trecho em que começa um pedaço novo do vídeo limpo (emendas listadas pela Sarah).
+
+    O trecho se chama ``<partida>_<início>s``; as emendas estão em ``task4/emendas/<partida>.json``
+    (cópia de ``Corte_videos/emendas`` da branch ``feature/prep-video/joao-sarah``).
+    """
+    game, _, start = video.stem.rpartition('_')
+    path = HERE / 'task4/emendas' / f'{game}.json'
+    if not game or not start.endswith('s') or not path.exists():
+        return []
+    start = float(start[:-1])
+    emendas = json.loads(path.read_text())
+    frames = [round((f / emendas['fps'] - start) * fps) for f in emendas['segment_starts']]
+    return [f for f in frames if 0 < f < 60 * fps]
+
+
 def tracking_params(args, cfg):
     params = dict(json.loads(Path(args.params).read_text())['parameters'])
     params['quota'] = cfg['quota']
+    if params.pop('splice_cut', False):
+        params['cuts'] = splice_frames(Path(cfg['video']))
     return params
 
 
@@ -151,6 +178,9 @@ def main(argv=None):
     elif stage == 'sheets':
         import tracking_reference_sheets
         tracking_reference_sheets.main(SHEET_FRAMES)
+    elif stage == 'teams':
+        import team_model
+        team_model.run(pipeline.OUT, pipeline.frames)
     elif stage == 'features':
         import broadcast_replay
         import tracking_v2
