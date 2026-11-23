@@ -102,7 +102,7 @@ def prepare():
                      'flow_previous_detections':flow,'items':[{k:v.tolist() if isinstance(v,np.ndarray) else v for k,v in p.items()} for p in items]})
         previous=gray;previous_boxes=dr['detections']
         if i%150==0:print('features',i,flush=True)
-    (DEST/'features.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in rows))
+    (DEST/'features.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in rows),newline='\n')
 
 class GalleryTracker:
     def __init__(self,flow_weight=2.,appearance_weight=1.,max_gap=150):
@@ -182,7 +182,7 @@ def run(name='flow_gallery',flow_weight=2.,appearance_weight=1.,max_gap=150):
             for s in tracker.states:s['velocity'][:]=0
             out={k:row[k] for k in ['frame','valid','reason','camera_to_world']}|{'players':[]}
         output.append(out)
-    (DEST/f'{name}.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in output))
+    (DEST/f'{name}.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in output),newline='\n')
     return output
 
 def incremental(name,appearance_weight=1.,flow_weight=0.,quota=None,cascade=False,neural=False,descriptor_gate=None,long_gap_motion_weight=1.,reid_size='x0_25',attribute_weight=0.,cuts=(),active_quota_frames=None,team_mismatch_cost=None,team_vote_decay=None,swap_check=None):
@@ -220,7 +220,7 @@ def incremental(name,appearance_weight=1.,flow_weight=0.,quota=None,cascade=Fals
                     players.append(serial(None,p,p['world']))
         else:tracker.pause()
         result.append({k:row[k] for k in ['frame','valid','reason','camera_to_world']}|{'players':players})
-    (DEST/f'{name}.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in result))
+    (DEST/f'{name}.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in result),newline='\n')
     if swap_check:print('destrocas',tracker.swaps)
     return result
 

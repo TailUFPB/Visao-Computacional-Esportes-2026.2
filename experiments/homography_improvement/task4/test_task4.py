@@ -1305,7 +1305,21 @@ class RunGameWindowsTests(unittest.TestCase):
         self.assertEqual(self._dest(falha_symlink=True, falha_link=True), ('{"frame": 0}\n', False))
 
     def test_com_privilegio_continua_symlink(self):
+        with tempfile.TemporaryDirectory() as d:  # usuário do Windows sem o privilégio: não dá para exercitar aqui
+            try:
+                os.symlink(Path(d) / 'a', Path(d) / 'b')
+            except OSError as e:
+                self.skipTest(f'o sistema não deixa criar link simbólico: {e}')
         self.assertEqual(self._dest(falha_symlink=False), ('{"frame": 0}\n', True))
+
+    def test_rastreamento_grava_fim_de_linha_igual_em_toda_maquina(self):
+        # no Windows o write_text sem newline grava \r\n: o arquivo saía diferente do Mac (e do congelado)
+        import ast
+        arvore = ast.parse((HERE.parent / 'tracking_v2.py').read_text(encoding='utf-8'))
+        chamadas = [n for n in ast.walk(arvore) if isinstance(n, ast.Call) and getattr(n.func, 'attr', '') == 'write_text']
+        self.assertGreaterEqual(len(chamadas), 3)
+        for c in chamadas:
+            self.assertIn('newline', {k.arg for k in c.keywords}, ast.unparse(c)[:80])
 
 
 if __name__ == '__main__':
