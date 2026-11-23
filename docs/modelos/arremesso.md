@@ -280,6 +280,15 @@ visível.
 - **Duplicatas:** se outro clipe `shot` do mesmo jogo tem o release a ±15
   frames (troca de ID no mesmo arremesso), o cabeçalho mostra
   `DUPLICATA?`. Anote os dois igual; a avaliação conta um só.
+- **Auditoria de duplicatas** (`shot_dataset.py audit-duplicates`, etapa 7
+  do `rotular_jogo.ps1`): lista arremessos e rebotes do mesmo jogo a até
+  2 s um do outro. Caixa sobreposta na mesma pessoa sai do CSV com
+  `remove-clips`; vizinho (outro jogador) pede o vídeo, e `--accept A B`
+  grava o par como conferido. No rebote, a sobreposição é medida no
+  instante marcado: na disputa de bola o tracker troca as caixas por alguns
+  frames, e o candidato da etapa 3 pode mostrar o mesmo rebote de novo. A
+  etapa 3 não filtra essas caixas: o filtro testado tirava 10 de 32
+  rebotes de verdade.
 - Colunas novas em `clips.csv`: `outcome` (`make`/`miss`/`unsure`/vazio),
   `rim_frame` (-1 se não marcado), `shot_type`, `outcome_annotator` e
   `outcome_at`. CSVs antigos carregam sem elas, e os rótulos de arremesso

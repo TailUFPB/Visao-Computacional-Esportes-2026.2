@@ -90,12 +90,12 @@ def diagnose_missed_shot(
     )
     max_score = float(replay.scores[near_eval].max()) if near_eval.any() else 0.0
 
-    box = _box_near(tracks, clip.track_id, release, tolerance_frames)
+    box = box_near(tracks, clip.track_id, release, tolerance_frames)
     box_height = float(box[3] - box[1]) if box is not None else float("nan")
     other_fired = box is not None and any(
         e.game_id == clip.game_id and e.track_id != clip.track_id
         and abs(e.frame_id - release) <= tolerance_frames
-        and box_iou(box, _box_near(tracks, e.track_id, e.frame_id, tolerance_frames)) >= ID_SWITCH_IOU
+        and box_iou(box, box_near(tracks, e.track_id, e.frame_id, tolerance_frames)) >= ID_SWITCH_IOU
         for e in events
     )
 
@@ -133,12 +133,12 @@ def classify_false_event(
     """Tipo de um disparo que não casou com arremesso (confirmed = caiu num clipe rotulado)."""
     shots = [c for c in clips if c.game_id == event.game_id and c.label == LABEL_SHOT
              and abs(c.center_frame - event.frame_id) <= tolerance_frames]
-    box = _box_near(tracks, event.track_id, event.frame_id, 0)
+    box = box_near(tracks, event.track_id, event.frame_id, 0)
 
     if any(c.track_id == event.track_id for c in shots):
         kind = FP_DUPLICATE
     elif box is not None and any(
-        box_iou(box, _box_near(tracks, c.track_id, c.center_frame, tolerance_frames)) >= ID_SWITCH_IOU
+        box_iou(box, box_near(tracks, c.track_id, c.center_frame, tolerance_frames)) >= ID_SWITCH_IOU
         for c in shots
     ):
         kind = FP_ID_SWITCH
@@ -177,7 +177,7 @@ def nearest_other_shot(
     Mesmo jogo, até tolerance_frames no tempo e centros dos boxes a menos de
     max_dist_h alturas de box. Entre vários, o mais próximo no espaço.
     """
-    box = _box_near(tracks, event.track_id, event.frame_id, 0)
+    box = box_near(tracks, event.track_id, event.frame_id, 0)
     if box is None:
         return None
     best, best_dist = None, max_dist_h
@@ -185,7 +185,7 @@ def nearest_other_shot(
         if (clip.game_id != event.game_id or clip.label != LABEL_SHOT or clip.track_id == event.track_id
                 or abs(clip.center_frame - event.frame_id) > tolerance_frames):
             continue
-        dist = box_distance_h(box, _box_near(tracks, clip.track_id, clip.center_frame, tolerance_frames))
+        dist = box_distance_h(box, box_near(tracks, clip.track_id, clip.center_frame, tolerance_frames))
         if dist < best_dist:
             best, best_dist = clip, dist
     return best
@@ -230,7 +230,7 @@ def _keypoints_or_none(kpts: np.ndarray) -> Optional[np.ndarray]:
     return None if np.isnan(kpts[:, 0]).all() else kpts
 
 
-def _box_near(tracks: GameTracks, track_id: int, frame: int, tolerance_frames: int) -> Optional[np.ndarray]:
+def box_near(tracks: GameTracks, track_id: int, frame: int, tolerance_frames: int) -> Optional[np.ndarray]:
     """Box do track na observação mais próxima de `frame` (dentro da tolerância)."""
     idxs = np.flatnonzero(tracks.track_ids == track_id)
     if idxs.size == 0:

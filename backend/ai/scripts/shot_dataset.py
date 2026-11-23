@@ -4,7 +4,7 @@ Subcomandos:
     mine    pré-anotação: roda a regra sobre os caches e acrescenta candidatos em clips.csv
     mine-rebounds  candidatos a rebote: jogadores perto do aro depois dos arremessos rotulados (menos as cestas)
     audit-rebounds rebotes rotulados depois de cesta ou sem arremesso antes (para revisar)
-    audit-duplicates  arremessos rotulados duas vezes (mesmo lance), com os comandos para ver e remover
+    audit-duplicates  arremessos e rebotes rotulados duas vezes (mesmo lance), com os comandos para ver e remover
     remove-clips   tira clipes duplicados do clips.csv (com backup); --all-exact para linhas repetidas
     split   define os jogos de treino e de validação (splits.json)
     status  contagens de rótulos por jogo/origem e o que falta anotar
@@ -65,6 +65,7 @@ from src.actions.shot_dataset import (
     write_manifest,
 )
 from src.actions.shot_dataset.duplicates import (
+    AUDITED_LABELS,
     DEFAULT_WINDOW_S,
     KIND_EXACT,
     KIND_NEIGHBOR,
@@ -155,16 +156,17 @@ def cmd_audit_rebounds(args: argparse.Namespace, layout: ShotDatasetLayout) -> i
 
 
 def cmd_audit_duplicates(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
-    """Arremessos próximos no tempo, com o tipo de duplicata e os comandos para ver e remover."""
+    """Arremessos e rebotes próximos no tempo, com o tipo de duplicata e os comandos para ver e remover."""
     clips = load_clips(layout.clips_csv)
     if args.accept:
         return _accept_pairs(args, layout, clips)
     reviewed = set() if args.show_reviewed else load_reviewed(layout.duplicates_json)
-    games = args.games or sorted({c.game_id for c in clips if c.label == LABEL_SHOT})
+    games = args.games or sorted({c.game_id for c in clips if c.label in AUDITED_LABELS})
     total, exact, with_pairs, hidden = 0, 0, 0, 0
     for game_id in games:
         tracks = GameTracks.load(layout.tracks_path(game_id))
-        found = find_duplicate_shots(clips, tracks, int(round(args.seconds * tracks.fps)))
+        window = int(round(args.seconds * tracks.fps))
+        found = [d for label in AUDITED_LABELS for d in find_duplicate_shots(clips, tracks, window, label)]
         hidden += sum(is_reviewed(d, reviewed) for d in found)
         found = [d for d in found if not is_reviewed(d, reviewed)]
         if not found:
@@ -175,12 +177,12 @@ def cmd_audit_duplicates(args: argparse.Namespace, layout: ShotDatasetLayout) ->
         print(f"\n=== {game_id}{'' if has_video else '  (sem vídeo na máquina)'}")
         for d in found:
             exact += d.kind == KIND_EXACT
-            print(f"    {d.kind:<17} fica {d.keep.clip_id.split(':', 1)[1]:<12} "
+            print(f"    {LABEL_NAMES[d.keep.label]:<9} {d.kind:<17} fica {d.keep.clip_id.split(':', 1)[1]:<12} "
                   f"{_verdict(d):<9} {d.other.clip_id.split(':', 1)[1]:<12} "
                   f"Δ {d.gap_frames:>2} frames  IoU {d.iou:.2f}")
         _print_duplicate_commands(found, has_video)
     if not total:
-        print("[*] Nenhum arremesso duplicado.")
+        print("[*] Nenhum arremesso ou rebote duplicado.")
         return 0
     print(f"\n[*] {total} pares em {with_pairs} jogos.")
     if exact:
@@ -197,10 +199,10 @@ def _accept_pairs(args: argparse.Namespace, layout: ShotDatasetLayout, clips) ->
     if len(ids) % 2:
         print("ERROR: --accept recebe pares de clip_id (A B, ou A B C D ...).", file=sys.stderr)
         return 1
-    shots = {c.clip_id for c in clips if c.label == LABEL_SHOT}
-    unknown = sorted(set(ids) - shots)
+    plays = {c.clip_id for c in clips if c.label in AUDITED_LABELS}
+    unknown = sorted(set(ids) - plays)
     if unknown:
-        print(f"ERROR: não são arremessos rotulados: {unknown}", file=sys.stderr)
+        print(f"ERROR: não são arremessos nem rebotes rotulados: {unknown}", file=sys.stderr)
         return 1
     pairs = list(zip(ids[0::2], ids[1::2]))
     if any(a == b for a, b in pairs):
@@ -214,10 +216,13 @@ def _accept_pairs(args: argparse.Namespace, layout: ShotDatasetLayout, clips) ->
     return 0
 
 
+LABEL_NAMES = {LABEL_SHOT: "arremesso", LABEL_REBOUND: "rebote"}
+
+
 def _verdict(d) -> str:
     if d.removable:
         return "sai"
-    return "defensor?" if d.kind == KIND_NEIGHBOR else "revisar"
+    return "defensor?" if d.kind == KIND_NEIGHBOR and d.keep.label == LABEL_SHOT else "revisar"
 
 
 def _print_duplicate_commands(found, has_video: bool) -> None:
@@ -457,10 +462,10 @@ def main() -> int:
     audit = sub.add_parser("audit-rebounds", help="rebotes depois de cesta ou sem arremesso antes")
     audit.add_argument("--games", nargs="*", help="Default: todos os caches.")
 
-    dups = sub.add_parser("audit-duplicates", help="arremessos rotulados duas vezes (mesmo lance)")
-    dups.add_argument("--games", nargs="*", help="Default: todos os jogos com arremesso rotulado.")
+    dups = sub.add_parser("audit-duplicates", help="arremessos e rebotes rotulados duas vezes (mesmo lance)")
+    dups.add_argument("--games", nargs="*", help="Default: todos os jogos com arremesso ou rebote rotulado.")
     dups.add_argument("--seconds", type=float, default=DEFAULT_WINDOW_S,
-                      help="Distância máxima entre os releases para virar par.")
+                      help="Distância máxima entre os instantes marcados para virar par.")
     dups.add_argument("--accept", nargs="+", default=None, metavar="CLIP_ID",
                       help="Marca pares como conferidos (dois lances de verdade): A B [C D ...].")
     dups.add_argument("--annotator", default=None, help="Seu nome (com --accept).")

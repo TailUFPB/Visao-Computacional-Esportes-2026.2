@@ -1,4 +1,4 @@
-"""Arremessos rotulados duas vezes: o mesmo lance em dois clipes 'shot' do jogo.
+"""Lances rotulados duas vezes: o mesmo arremesso (ou rebote) em dois clipes do jogo.
 
 Quatro casos, do mais claro ao que pede o olho do anotador:
 
@@ -12,6 +12,12 @@ Quatro casos, do mais claro ao que pede o olho do anotador:
 Os três primeiros saem do CSV (rotular "não" ensinaria que a caixa de quem
 arremessou "não arremessa"). No vizinho, o defensor vira "não" pelo
 anotador: é um negativo válido, como no --defender-negatives.
+
+Rebote: dois jogadores disputando a bola se encostam e o tracker troca as
+caixas por alguns frames. Ao longo da janela as caixas mal se cobrem, mas
+no instante marcado as duas estão em quem pegou a bola, e os dois clipes
+mostram o mesmo rebote. Por isso, no rebote, a sobreposição é medida no
+instante marcado de cada clipe (overlap_at_moment), não na janela.
 """
 
 from __future__ import annotations
@@ -24,8 +30,8 @@ from typing import Dict, Iterable, List, Sequence, Set, Tuple, Union
 
 import numpy as np
 
-from .clips import LABEL_PENDING, LABEL_SHOT, NO_RIM_FRAME, OUTCOME_PENDING, SOURCE_MANUAL, Clip
-from .diagnostics import ID_SWITCH_IOU, box_iou
+from .clips import LABEL_PENDING, LABEL_REBOUND, LABEL_SHOT, NO_RIM_FRAME, OUTCOME_PENDING, SOURCE_MANUAL, Clip
+from .diagnostics import ID_SWITCH_IOU, box_iou, box_near
 from .tracks import GameTracks
 
 KIND_EXACT = "linha repetida"
@@ -39,6 +45,8 @@ DEFAULT_WINDOW_S = 2.0
 # (errou, pegou o rebote e arremessou de novo): sem o mesmo frame de aro, só revisando.
 SAME_SHOT_MAX_GAP_S = 0.5
 SAME_RIM_MAX_GAP_FRAMES = 10
+MOMENT_TOLERANCE_FRAMES = 2   # caixa do track até 2 frames do instante marcado
+AUDITED_LABELS = (LABEL_SHOT, LABEL_REBOUND)
 
 
 @dataclass(frozen=True)
@@ -56,10 +64,13 @@ def track_lengths(tracks: GameTracks) -> Dict[int, int]:
     return {int(i): int(n) for i, n in zip(ids, counts)}
 
 
-def keep_priority(clip: Clip, lengths: Dict[int, int]) -> Tuple[bool, bool, int, bool]:
-    """Ordem para escolher o clipe real: momento marcado, resultado, track mais longo, origem manual."""
+def keep_priority(clip: Clip, lengths: Dict[int, int]) -> Tuple[bool, bool, bool, int]:
+    """Ordem para escolher o clipe real: momento marcado, resultado, origem manual, track mais longo.
+
+    Origem manual vem antes do track: na varredura o anotador clicou na caixa.
+    """
     return (clip.moment_marked, clip.outcome != OUTCOME_PENDING,
-            lengths.get(clip.track_id, 0), SOURCE_MANUAL in clip.source.split("+"))
+            SOURCE_MANUAL in clip.source.split("+"), lengths.get(clip.track_id, 0))
 
 
 def max_overlap(tracks: GameTracks, a: Clip, b: Clip, window_frames: int) -> float:
@@ -85,6 +96,16 @@ def max_overlap(tracks: GameTracks, a: Clip, b: Clip, window_frames: int) -> flo
     return box_iou(box_a, box_b)
 
 
+def overlap_at_moment(tracks: GameTracks, a: Clip, b: Clip,
+                      tolerance_frames: int = MOMENT_TOLERANCE_FRAMES) -> float:
+    """Maior IoU entre as caixas dos dois tracks no instante marcado de cada clipe."""
+    if a.track_id == b.track_id:
+        return 1.0
+    return max(box_iou(box_near(tracks, a.track_id, f, tolerance_frames),
+                       box_near(tracks, b.track_id, f, tolerance_frames))
+               for f in (a.center_frame, b.center_frame))
+
+
 def _closest_box(tracks: GameTracks, rows: np.ndarray, frame: int):
     if rows.size == 0:
         return None
@@ -96,7 +117,10 @@ def classify_pair(tracks: GameTracks, keep: Clip, other: Clip, window_frames: in
         return KIND_EXACT, 1.0
     if keep.track_id == other.track_id:
         return KIND_SAME_TRACK, 1.0
-    iou = max_overlap(tracks, keep, other, window_frames)
+    if keep.label == LABEL_REBOUND:
+        iou = overlap_at_moment(tracks, keep, other)
+    else:
+        iou = max_overlap(tracks, keep, other, window_frames)
     return (KIND_OVERLAP if iou >= ID_SWITCH_IOU else KIND_NEIGHBOR), iou
 
 
@@ -119,9 +143,10 @@ def shot_clusters(shots: Sequence[Clip], window_frames: int) -> List[List[Clip]]
     return [c for c in clusters if len(c) > 1]
 
 
-def find_duplicate_shots(clips: Iterable[Clip], tracks: GameTracks, window_frames: int) -> List[DuplicateShot]:
-    """Para cada grupo de arremessos próximos do jogo: o real e cada um dos outros."""
-    shots = [c for c in clips if c.game_id == tracks.game_id and c.label == LABEL_SHOT]
+def find_duplicate_shots(clips: Iterable[Clip], tracks: GameTracks, window_frames: int,
+                         label: str = LABEL_SHOT) -> List[DuplicateShot]:
+    """Para cada grupo de lances (label) próximos do jogo: o real e cada um dos outros."""
+    shots = [c for c in clips if c.game_id == tracks.game_id and c.label == label]
     lengths = track_lengths(tracks)
     max_gap = int(round(SAME_SHOT_MAX_GAP_S * tracks.fps))
     found: List[DuplicateShot] = []

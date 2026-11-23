@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.actions.shot_dataset import LABEL_NO_SHOT, LABEL_SHOT, OUTCOME_MAKE, Clip, GameTracks
+from src.actions.shot_dataset import LABEL_NO_SHOT, LABEL_REBOUND, LABEL_SHOT, OUTCOME_MAKE, Clip, GameTracks
 from src.actions.shot_dataset.duplicates import (
     KIND_EXACT,
     KIND_NEIGHBOR,
@@ -124,3 +124,30 @@ def test_reviewed_pairs_are_unordered_and_not_duplicated(tmp_path):
     tracks = _tracks({1: (0, 400, SHOOTER), 3: (0, 400, DEFENDER)})
     found = find_duplicate_shots([_shot(1, 200), _shot(3, 204)], tracks, WINDOW)
     assert is_reviewed(found[0], load_reviewed(path))
+
+
+def test_rebound_twins_are_compared_at_the_marked_moment():
+    # dois jogadores lado a lado; no instante do segundo rebote o tracker põe a caixa 2 em cima do 1
+    rows = {1: (0, 400, SHOOTER), 2: (0, 400, DEFENDER)}
+    tracks = _tracks(rows)
+    at_moment = tracks.frame_ids == 214
+    tracks.boxes[at_moment & (tracks.track_ids == 2)] = np.array(GHOST, dtype=np.float32)
+    sweep = Clip(game_id="G", track_id=1, center_frame=200, start_frame=170, end_frame=230,
+                 source="manual", label=LABEL_REBOUND, moment_marked=True)
+    mined = Clip(game_id="G", track_id=2, center_frame=214, start_frame=170, end_frame=290,
+                 source="post_shot", label=LABEL_REBOUND, moment_marked=True)
+    found = find_duplicate_shots([sweep, mined], tracks, WINDOW, LABEL_REBOUND)
+    assert len(found) == 1 and found[0].kind == KIND_OVERLAP and found[0].removable
+    assert found[0].keep is sweep          # a marcação da varredura fica
+
+
+def test_rebounds_of_two_players_side_by_side_are_neighbors():
+    tracks = _tracks({1: (0, 400, SHOOTER), 2: (0, 400, DEFENDER)})
+    a = Clip(game_id="G", track_id=1, center_frame=200, start_frame=170, end_frame=230,
+             source="manual", label=LABEL_REBOUND, moment_marked=True)
+    b = Clip(game_id="G", track_id=2, center_frame=230, start_frame=200, end_frame=260,
+             source="manual", label=LABEL_REBOUND, moment_marked=True)
+    found = find_duplicate_shots([a, b], tracks, WINDOW, LABEL_REBOUND)
+    assert found[0].kind == KIND_NEIGHBOR and not found[0].removable
+    # arremessos não entram na busca de rebotes, e vice-versa
+    assert find_duplicate_shots([a, b], tracks, WINDOW) == []

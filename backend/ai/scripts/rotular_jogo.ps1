@@ -7,6 +7,7 @@
 #   4  clipes pendentes do jogo: arremesso / não / rebote / incerto
 #   5  tipo dos arremessos antigos que ainda não têm (--type-review)
 #   6  conferência: rebotes depois de cesta ou sem arremesso antes (só lista)
+#   7  conferência: arremessos e rebotes marcados duas vezes (só lista)
 #
 # O resultado vem antes dos candidatos a rebote porque rebote só existe
 # depois de arremesso que ERROU: depois de uma cesta, no 3x3, o outro time
@@ -23,7 +24,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Jogo,
     [string]$Anotador = "carlos",
-    [ValidateRange(1, 6)][int]$Desde = 1
+    [ValidateRange(1, 7)][int]$Desde = 1
 )
 
 $etapas = @(
@@ -38,7 +39,9 @@ $etapas = @(
     @{ N = 5; Nome = "Tipo dos arremessos (arremesso, bandeja, enterrada, lance livre)";
        Args = @("scripts/annotate_shot_outcomes.py", "--annotator", $Anotador, "--type-review", "--game", $Jogo) },
     @{ N = 6; Nome = "Conferência dos rebotes (depois de cesta ou sem arremesso antes)";
-       Args = @("scripts/shot_dataset.py", "audit-rebounds", "--games", $Jogo) }
+       Args = @("scripts/shot_dataset.py", "audit-rebounds", "--games", $Jogo) },
+    @{ N = 7; Nome = "Conferência de duplicatas (o mesmo arremesso ou rebote em duas caixas)";
+       Args = @("scripts/shot_dataset.py", "audit-duplicates", "--games", $Jogo) }
 )
 $ultima = $etapas.Count
 
@@ -60,4 +63,4 @@ foreach ($etapa in $etapas) {
     }
 }
 Write-Host ""
-Write-Host "$Jogo completo. Se a etapa 6 listou rebotes, revise-os com o comando que ela mostrou." -ForegroundColor Green
+Write-Host "$Jogo completo. Se as etapas 6 e 7 listaram algo, revise com os comandos que elas mostraram." -ForegroundColor Green
