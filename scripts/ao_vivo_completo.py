@@ -1,0 +1,665 @@
+"""Ao vivo com o pipeline completo da Task 4: identidade, time, Re-ID e posição na quadra.
+
+O scripts/ao_vivo.py mostra só caixa e cor de time. Este roda, a cada frame que chega, as mesmas
+etapas do run_game.py (detect, pose, registro da câmera, teams, features, reid, track, render),
+com a receita congelada da Task 4 (task4/r2_params/frozen.json):
+
+  detector -> pose -> registro da câmera (CameraGuard) -> projeção em metros -> time pela pose
+  -> Re-ID (OSNet) -> RecoveryTracker -> câmera anotada com o ID + minimapa da quadra.
+
+O leitor, a janela, a gravação e o relatório são os do ao_vivo.py: processa sempre o frame mais
+recente e descarta os que chegaram enquanto trabalhava.
+
+O que muda em relação ao pipeline em arquivo, porque ao vivo não existe "o trecho inteiro":
+  - referência da câmera: mediana dos primeiros ~10 s (em arquivo, dos primeiros 150 frames).
+    A câmera precisa estar na posição da calibração nesse começo;
+  - cores dos times: ajustadas nos primeiros recortes de dentro da quadra (em arquivo, em
+    recortes do trecho todo). Até ajustar, as pessoas aparecem sem ID;
+  - frames descartados: o rastreador conta o tempo em frames de 15 fps; os descartados entram
+    como frames sem observação, para as janelas de distância e velocidade continuarem certas;
+  - emendas do vídeo limpo (splice_cut): não existem ao vivo.
+
+Precisa da config do jogo com a calibração da câmera (configs/*.json). Sem calibração não há
+posição na quadra, e sem ela o rastreador da Task 4 não roda.
+
+Uso, na raiz do repositório (Windows):
+    .venv\\Scripts\\python scripts\\ao_vivo_completo.py <url ou arquivo> ^
+        --config experiments\\homography_improvement\\configs\\paulista_e2.json --segundos 120
+Na janela, q ou Esc encerra.
+"""
+import argparse
+import json
+import queue
+import sys
+import threading
+import time
+from collections import deque
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+EXP = ROOT / 'experiments/homography_improvement'
+sys.path[:0] = [str(ROOT), str(EXP), str(EXP / 'task4'), str(ROOT / 'scripts')]
+
+from ao_vivo import Gravador, UltimoQuadro, abrir, ler  # noqa: E402
+from demo_ao_vivo import Cronometro, aquecer_pose, erro  # noqa: E402
+
+JANELA = 'ao vivo completo  (q para sair)'
+FPS_RASTREADOR = 15       # o RecoveryTracker e os parâmetros congelados contam o tempo em frames de 15 fps
+REFERENCIA_AMOSTRAS = 30  # como o prepare do pipeline: 30 frames espalhados em ~10 s
+AJUSTE_INICIAL = 60       # recortes de tronco do primeiro ajuste das cores dos times (~3 s de jogo)
+AJUSTE_RECORTES = 150     # recortes do ajuste definitivo, juntados a cada meio segundo
+LOTE_REID = 12            # lote fixo do Re-ID: na GPU AMD cada tamanho novo de lote custa ~0,5 s
+TELA = ('desenhar', 'mostrar', 'gravar vídeo')
+PREPARO = ('carregar detector', 'carregar pose', 'carregar reid', 'importar times', 'aquecer pose',
+           'aquecer detector', 'aquecer reid')
+
+
+class Completo:
+    """Um frame por chamada: devolve a imagem anotada (câmera + minimapa da quadra)."""
+
+    def __init__(self, args, cron, fps_fonte=None):
+        import torch
+        torch.set_num_threads(args.threads)
+        import game_config
+        cfg = game_config.load(args.config)
+        if 'team_light_dark' not in cfg:
+            erro('a config do jogo precisa de "team_light_dark" (time claro e time escuro)')
+        cfg['team_model'] = {**cfg['team_light_dark'], 'mask': 'pose', 'min_confidence': args.confianca_time}
+        game_config.activate(cfg)
+        calibracao = args.calibracao or cfg.get('calibration')
+        if not calibracao:
+            erro('informe --calibracao ou "calibration" na config do jogo')
+        calibracao = Path(calibracao) if Path(calibracao).is_absolute() else ROOT / calibracao
+        if not calibracao.is_file():
+            erro(f'não achei a calibração {calibracao}')
+        from calibration_compare import carlos_camera_to_world
+        self.G = carlos_camera_to_world(json.loads(calibracao.read_text(encoding='utf-8')))
+        self.params = dict(json.loads(Path(args.params).read_text(encoding='utf-8'))['parameters'])
+        self.cfg, self.gc, self.args, self.cron, self.torch = cfg, game_config, args, cron, torch
+        self.nomes = {0: cfg['team_model']['light'], 1: cfg['team_model']['dark']}
+
+        from src.detectors.players.rfdetr_detector import RFDETRDetector
+        from src.pose.pose_estimator import PoseEstimator
+        from devices import torch_device
+        import weights
+        # Meia precisão (float16) no detector: no PC (RX 9070 XT) cai de 0,068 para 0,021 s/frame e
+        # acha as mesmas caixas (100% das de confiança >= 0,25, IoU mediano 0,994, em 150 frames).
+        # Só existe em GPU; em CPU (o Mac) fica a precisão cheia.
+        meia = torch.cuda.is_available() if args.meia_precisao == 'auto' else args.meia_precisao == 'sim'
+        with cron.parte('carregar detector'):
+            self.detector = RFDETRDetector(weights_path=str(weights.detector_path()), confidence=.2,
+                                           optimize_inference=False, resolution=args.resolucao)
+            if meia:
+                self.detector.model.optimize_for_inference(dtype=torch.float16)
+            elif args.otimizar:
+                self.detector.model.optimize_for_inference()
+        self.meia_precisao = meia
+        nomes = self.detector.class_names
+        pares = nomes.items() if isinstance(nomes, dict) else enumerate(nomes)
+        self.ids = {int(k) for k, v in pares if str(v).lower() == 'player'}
+        with cron.parte('carregar pose'):
+            self.pose = PoseEstimator(weights_path=str(weights.pose_path()), image_size=256,
+                                      keypoint_conf_threshold=.4, device=torch_device('pose'))
+        if args.reid == 'nenhum':
+            self.params['neural'] = False
+        elif args.reid != 'receita':
+            self.params.update(neural=True, reid_size=args.reid)
+        self.neural = bool(self.params.get('neural'))
+        if self.neural:
+            with cron.parte('carregar reid'):
+                import cache_reid
+                self.crop_tensor = cache_reid.crop_tensor
+                self.reid_device = torch_device('reid')
+                self.reid = cache_reid.load_model(self.params.get('reid_size', 'x0_25')).to(self.reid_device)
+        with cron.parte('importar times'):
+            from src.teams.team_classifier_color import TeamClassifierColor
+            from team_model import torso_crop
+            from broadcast_replay import item, render_row, serial
+            from camera_guard import CameraGuard
+            from recovery_tracking import RecoveryTracker
+            from tracking import deduplicate
+            from tracking_v2 import box_iou, descriptor, optical_boxes
+        self.TeamClassifierColor, self.torso_crop, self.CameraGuard = TeamClassifierColor, torso_crop, CameraGuard
+        self.item, self.render_row, self.serial, self.deduplicate = item, render_row, serial, deduplicate
+        self.box_iou, self.descriptor, self.optical_boxes = box_iou, descriptor, optical_boxes
+        p = self.params
+        # Em arquivo a quota (3 por time) vale para o trecho inteiro. Num jogo longo isso impediria
+        # o substituto de ganhar ID; aqui só contam os atletas vistos na janela recente.
+        if args.quota_janela_s > 0:
+            p['active_quota_frames'] = round(args.quota_janela_s * FPS_RASTREADOR)
+        self.tracker = RecoveryTracker(
+            smooth=True, max_per_team=cfg['quota'], descriptor_weight=p.get('appearance_weight', 1.),
+            flow_weight=p.get('flow_weight', 0.), cascade=p.get('cascade', False),
+            descriptor_gate=p.get('descriptor_gate'), long_gap_motion_weight=p.get('long_gap_motion_weight', 1.),
+            active_quota_frames=p.get('active_quota_frames'), team_mismatch_cost=p.get('team_mismatch_cost'),
+            team_vote_decay=p.get('team_vote_decay'), swap_check=p.get('swap_check'))
+
+        # O paulista_pipeline limita o OpenCV a 2 threads (pensado para o Mac); o registro da câmera
+        # (ORB + casamento) é a segunda fase mais cara do laço e aproveita mais núcleos.
+        cv2.setNumThreads(args.threads_cv)
+        from concurrent.futures import ThreadPoolExecutor
+        self.pool, self.registro, self.n_analise, self.n_fluxo = ThreadPoolExecutor(1), None, 0, 0
+        self.fps_fonte = fps_fonte or FPS_RASTREADOR
+        # Referência da câmera: começa no primeiro frame, para a projeção aparecer na hora, e é
+        # trocada pela mediana de ~10 s (sem jogadoras) assim que houver amostras.
+        self.guard, self.amostras, self.proxima_amostra = None, [], 0
+        self.referencia_final = False
+        if args.referencia:
+            ref = cv2.imread(args.referencia)
+            if ref is None:
+                erro(f'não abri a imagem de referência {args.referencia}')
+            self.guard, self.referencia_final = CameraGuard(ref), True
+        # Cores dos times: um primeiro ajuste rápido e outro com mais recortes, mais espalhados.
+        self.clf, self.recortes, self.ultimo_ajuste = None, [], None
+        self.ajustes = [AJUSTE_INICIAL, AJUSTE_RECORTES]
+        self.anterior = None  # (i, cinza, caixas, registro válido)
+        self.linhas = []
+        self.medidor = {'t': time.perf_counter(), 'n': 0, 'fps': 0.0}
+
+        # Visual de transmissão da Task 4 (task4/render_broadcast.py).
+        import render_broadcast as rb
+        from geometry import court_curves
+        self.rb, self.curvas, self.minimapa = rb, court_curves(11), rb.Minimap()
+        chave = next((k for k in rb.TITLES if k.lower() == str(cfg['name']).lower()), None)
+        self.titulo = rb.TITLES[chave] if chave else (str(cfg['name']).upper(), 'AO VIVO')
+        self.titulo = (self.titulo[0] + ' · AO VIVO', self.titulo[1])
+        rotulos = rb.TEAM_LABEL.get(chave, {t: t.upper() for t in game_config.team_names()})
+        self.rotulos = {t: n for t, n in rotulos.items() if t in rb.STYLE}
+        self.fontes = {'tag': rb.font(17, True), 'dot': rb.font(12, True), 'title': rb.font(22, True),
+                       'small': rb.font(14), 'small_bold': rb.font(13, True)}
+
+    def aquecer(self):
+        """Primeira passada de cada modelo, para não travar no começo da transmissão. Tem de rodar
+        na thread que vai analisar: na GPU AMD (ROCm) o primeiro lote de cada tamanho custa ~1 s
+        de novo em cada thread (medido: pose a 0,026 s/frame aquecida na mesma thread, 0,05 a 0,07
+        aquecida em outra)."""
+        torch = self.torch
+        torch.set_num_threads(self.args.threads)  # o limite de threads também vale por thread
+        if self.pose.device != 'cpu':
+            print('aquecendo a pose para lotes de 1 a 16 jogadores...', flush=True)
+            with self.cron.parte('aquecer pose'):
+                aquecer_pose(self.pose)
+        with self.cron.parte('aquecer detector'):
+            self.detector.detect(np.zeros((720, 1280, 3), np.uint8))
+        if self.neural:
+            with self.cron.parte('aquecer reid'), torch.inference_mode():
+                self.reid(torch.zeros((LOTE_REID, 3, 256, 128), device=self.reid_device))
+
+    # --- preparo que em arquivo é feito no trecho inteiro ---
+
+    def _referencia(self, i, im, ds):
+        """Primeiro frame: referência provisória (jogadoras mascaradas). Depois junta amostras e,
+        com todas, troca pela mediana, que é a referência do pipeline em arquivo."""
+        if self.guard is None:
+            self.guard = self.CameraGuard(im)
+            self.guard.kp, self.guard.desc = self.guard.orb.detectAndCompute(im, self.guard.mask(im, ds))
+        if self.referencia_final:
+            return
+        if i >= self.proxima_amostra:
+            self.amostras.append(im.copy())
+            self.proxima_amostra = i + max(1, round(self.fps_fonte / 3))
+        if len(self.amostras) >= REFERENCIA_AMOSTRAS:
+            with self.cron.parte('referência da câmera'):
+                mediana = np.median(self.amostras, axis=0).astype(np.uint8)
+                novo = self.CameraGuard(mediana)
+                novo.good_streak = self.guard.good_streak  # a troca não suspende a projeção
+                self.guard, self.referencia_final, self.amostras = novo, True, []
+            saida = Path(self.args.saida)
+            saida.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(saida / 'referencia.jpg'), mediana)
+            print(f'referência da câmera (mediana) montada no frame {i}', flush=True)
+
+    def _ajustar_times(self):
+        clf = self.TeamClassifierColor(n_groups=2, torso_band=(0., 1.))
+        with self.cron.parte('ajustar times'):
+            try:
+                clf.fit(self.recortes)
+            except Exception as e:
+                print(f'ajuste de time falhou ({e}); tento de novo com mais recortes', file=sys.stderr)
+                return
+        self.clf = clf
+        self.ajustes.pop(0)
+        print(f'times ajustados em {len(self.recortes)} recortes', flush=True)
+
+    # --- um frame ---
+
+    def _poses(self, im, ds):
+        crops, origens, caixas, indices = [], [], [], []
+        for j, d in enumerate(ds):
+            x1, y1, x2, y2 = d[:4]
+            w, h = x2 - x1, y2 - y1
+            a, b = max(0, int(x1 - w * .12)), max(0, int(y1 - h * .08))
+            c, e = min(im.shape[1], int(x2 + w * .12)), min(im.shape[0], int(y2 + h * .08))
+            if c > a and e > b:
+                crops.append(im[b:e, a:c]); origens.append((a, b)); caixas.append(np.array(d[:4])); indices.append(j)
+        ps = [None] * len(ds)
+        for j, p in zip(indices, self.pose.estimate_on_crops(crops, origens, caixas)):
+            if p is not None:
+                ps[j] = [[float(v) if np.isfinite(v) else None for v in k] for k in p]
+        return ps
+
+    def _times(self, i, im, ds, ps, itens, h):
+        """Time de cada item como o team_model.run: arbitragem pela regra de cor, os dois times
+        pelo agrupamento de cor do tronco; abaixo da confiança mínima vira unknown."""
+        troncos = {p['index']: self.torso_crop(im, ds[p['index']], ps[p['index']]) for p in itens}
+        if self.ajustes:
+            # até o primeiro ajuste, todo frame; depois, um a cada meio segundo, para variar as jogadas
+            passo = 1 if self.clf is None else max(1, round(self.fps_fonte / 2))
+            if self.ultimo_ajuste is None or i - self.ultimo_ajuste >= passo:
+                self.ultimo_ajuste = i
+                self.recortes += [troncos[p['index']] for p in itens
+                                  if p['confidence'] >= .6 and p['team'] != 'official' and troncos[p['index']].size]
+                if len(self.recortes) >= self.ajustes[0]:
+                    self._ajustar_times()
+        validos = [p for p in itens if p['team'] != 'official' and troncos[p['index']].size]
+        for p in itens:
+            if p['team'] != 'official':
+                p['team'] = 'unknown'
+        if self.clf is not None and validos:
+            times, conf = self.clf.predict_with_confidence([troncos[p['index']] for p in validos])
+            minimo = self.cfg['team_model']['min_confidence']
+            for p, t, k in zip(validos, times, conf):
+                p['team'] = self.nomes[int(t)] if float(k) >= minimo else 'unknown'
+
+    def _reid(self, im, itens):
+        torch = self.torch
+        tensores = []
+        for p in itens:
+            try:
+                tensores.append(self.crop_tensor(im, p['bbox']))
+            except ValueError:
+                tensores.append(torch.zeros((3, 256, 128)))
+        n = len(tensores)
+        tensores += [torch.zeros((3, 256, 128))] * max(0, LOTE_REID - n)
+        with torch.inference_mode():
+            lote = torch.stack(tensores).to(self.reid_device)
+            vetores = torch.nn.functional.normalize(self.reid(lote), dim=1).cpu().numpy()
+        for p, v in zip(itens, vetores[:n]):
+            p['descriptor'] = v
+
+    def _registrar(self, im, ds):
+        t = time.perf_counter()
+        resultado = self.guard.estimate(im, ds)
+        self.cron.t['registro da câmera'] = self.cron.t.get('registro da câmera', 0.) + time.perf_counter() - t
+        return resultado
+
+    def analisar(self, i, im):
+        """Um frame pelo pipeline; devolve a linha do rastreamento (o desenho é à parte)."""
+        c = self.cron
+        with c.parte('detector'):
+            ds = [d for d in self.detector.detect(im) if int(d[5]) in self.ids]
+        self._referencia(i, im, ds)
+        # O registro da câmera (CPU) roda junto com a pose (GPU). Com --registro-a-cada N, só 1 de
+        # cada N frames analisados é registrado; os outros reaproveitam a última homografia.
+        self.n_analise += 1
+        registrar = self.registro is None or (self.n_analise - 1) % self.args.registro_a_cada == 0
+        futuro = None
+        if registrar and self.args.registro_paralelo:
+            futuro = self.pool.submit(self._registrar, im, ds)
+        elif registrar:
+            self.registro = self._registrar(im, ds)
+        with c.parte('pose'):
+            ps = self._poses(im, ds)
+        if futuro is not None:
+            with c.parte('esperar registro'):
+                self.registro = futuro.result()
+        h_reg, info = self.registro
+        valido = bool(info['valid']) and h_reg is not None
+        cinza = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
+
+        # Tempo do rastreador em frames de 15 fps: os descartados contam como frames sem observação.
+        passos = 1
+        if self.anterior is not None:
+            passos = max(1, round((i - self.anterior[0]) * FPS_RASTREADOR / self.fps_fonte))
+        for s in self.tracker.states:
+            s.missed += passos - 1
+
+        fluxo = []
+        if self.anterior is not None:
+            _, cinza_ant, caixas_ant, valido_ant = self.anterior
+            fluxo = [None] * len(caixas_ant)
+            if passos == 1 and valido and valido_ant and self.params.get('flow_weight'):
+                with c.parte('fluxo óptico'):
+                    fluxo = self.optical_boxes(cinza_ant, cinza, caixas_ant)
+                self.n_fluxo += 1
+        self.anterior = (i, cinza, ds, valido)
+
+        jogadores, h = [], None
+        if valido:
+            h = self.G @ np.asarray(h_reg)
+            with c.parte('projetar e filtrar'):
+                itens = []
+                for j, d in enumerate(ds):
+                    if d[4] < .25:
+                        continue
+                    p = self.item(im, d, ps[j], h, j, 'pose')
+                    if p['team'] == 'official' or not self.gc.in_court(p['association_world']):
+                        continue
+                    itens.append(p)
+            with c.parte('times'):
+                self._times(i, im, ds, ps, itens, h)
+            with c.parte('projetar e filtrar'):
+                itens = self.deduplicate(itens, .6)
+                for p in itens:
+                    p['overlap'] = any(q is not p and self.box_iou(p['bbox'], q['bbox']) > .12 for q in itens)
+                itens = [p for p in itens if p['confidence'] >= .3]
+            if itens:
+                if self.neural:
+                    with c.parte('reid'):
+                        self._reid(im, itens)
+                else:
+                    for p in itens:
+                        p['descriptor'] = self.descriptor(im, ds[p['index']])
+            with c.parte('rastrear'):
+                for p in itens:
+                    for chave in ['bbox', 'association_world', 'world', 'descriptor', 'foot', 'appearance']:
+                        p[chave] = np.array(p[chave], np.float32)
+                    p['previous_flow'] = fluxo
+                for s, p in self.tracker.update(itens):
+                    j = self.serial(s.tid, p, s.display)
+                    j['team'] = s.team  # a cor na tela é a do ID, não a de cada detecção
+                    jogadores.append(j)
+                com_id = {p['detection_index'] for p in jogadores}
+                for p in itens:
+                    if p['index'] not in com_id and p['confidence'] >= .65 and p['team'] in self.gc.team_names():
+                        jogadores.append(self.serial(None, p, p['world']))
+        else:
+            self.tracker.pause()
+        linha = {'frame': i, 'valid': valido, 'reason': info['reason'],
+                 'camera_to_world': None if h is None else h.tolist(), 'players': jogadores}
+        self.linhas.append(linha)
+        m = self.medidor
+        m['n'] += 1
+        agora = time.perf_counter()
+        if agora - m['t'] >= 1:
+            m['fps'], m['n'], m['t'] = m['n'] / (agora - m['t']), 0, agora
+        return linha
+
+    def desenhar(self, im, linha, fps_tela):
+        with self.cron.parte('desenhar'):
+            tela = self.rb.draw_frame(im, linha, {}, self.minimapa, self.curvas, self.titulo, self.fontes, self.rotulos)
+            texto = f"tela {fps_tela:.0f} fps   analise {self.medidor['fps']:.1f} fps" + ('' if self.clf else '   (ajustando times)')
+            cv2.putText(tela, texto, (12, 28), 0, .7, (0, 0, 0), 4)
+            cv2.putText(tela, texto, (12, 28), 0, .7, (255, 255, 255), 2)
+        return tela
+
+
+def interpolar(a, b, f):
+    """Linha do frame f, entre duas linhas analisadas a (antes) e b (depois): quem tem o mesmo ID
+    nas duas fica no meio do caminho; quem só aparece numa entra na metade mais próxima dela."""
+    if a is None or f >= b['frame']:
+        return b
+    t = (f - a['frame']) / (b['frame'] - a['frame'])
+    perto = b if t >= .5 else a
+    if not (a['valid'] and b['valid']):
+        return {**perto, 'frame': f}
+    antes = {p['id']: p for p in a['players'] if p['id'] is not None}
+    jogadores = []
+    for p in b['players']:
+        q = antes.pop(p['id'], None) if p['id'] is not None else None
+        if q is None:
+            if t >= .5:
+                jogadores.append(p)
+            continue
+        misto = dict(p)
+        for chave in ('bbox', 'foot_px', 'world'):
+            misto[chave] = [(1 - t) * x + t * y for x, y in zip(q[chave], p[chave])]
+        jogadores.append(misto)
+    if t < .5:
+        jogadores += list(antes.values()) + [p for p in a['players'] if p['id'] is None]
+    return {'frame': f, 'valid': True, 'reason': perto['reason'], 'camera_to_world': perto['camera_to_world'],
+            'players': jogadores}
+
+
+class Entrada:
+    """O que o leitor alimenta: o frame mais recente para a análise (UltimoQuadro) e todos os
+    frames, por um tempo, para a tela. Passou do limite, o mais antigo sai sem ser exibido."""
+
+    def __init__(self, limite):
+        self.ultimo, self.limite = UltimoQuadro(), limite
+        self.trava, self.frames, self.perdidos = threading.Lock(), {}, 0
+
+    def por(self, i, im, chegada):
+        with self.trava:
+            self.frames[i] = (im, chegada)
+            while len(self.frames) > self.limite:
+                del self.frames[min(self.frames)]
+                self.perdidos += 1
+        self.ultimo.por(i, im, chegada)
+
+    def encerrar(self, motivo=None):
+        self.ultimo.encerrar(motivo)
+
+    def ate(self, i):
+        """Tira e devolve, em ordem, os frames guardados até o índice i."""
+        with self.trava:
+            chaves = sorted(k for k in self.frames if k <= i)
+            return [(k, *self.frames.pop(k)) for k in chaves]
+
+
+def analisar_em_segundo_plano(entrada, analisador, saida, parar, timeout, pronto):
+    """Thread da análise: aquece os modelos, avisa em `pronto` e passa a analisar sempre o frame
+    mais recente. Avisa o fim pondo o motivo (um texto) na saída."""
+    motivo = 'parada pedida'
+    try:
+        try:
+            analisador.aquecer()
+        finally:
+            pronto.set()
+        while not parar.is_set():
+            try:
+                item = entrada.ultimo.pegar(timeout)
+            except TimeoutError as e:
+                motivo = str(e)
+                break
+            if item is None:
+                motivo = entrada.ultimo.motivo or 'a fonte terminou'
+                break
+            i, im, _ = item
+            saida.put(analisador.analisar(i, im))
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        motivo = f'erro na análise: {type(e).__name__}: {e}'
+    finally:
+        saida.put(motivo)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('fonte', help='URL da transmissão ou arquivo de vídeo (tocado em tempo real)')
+    p.add_argument('--config', required=True, help='JSON do jogo (experiments/homography_improvement/configs/*.json)')
+    p.add_argument('--calibracao', help='calibração da câmera (sobrepõe a da config)')
+    p.add_argument('--params', default=str(EXP / 'task4/r2_params/frozen.json'),
+                   help='JSON com "parameters" do rastreamento (padrão: receita congelada da Task 4)')
+    p.add_argument('--confianca-time', type=float, default=.05, help='abaixo disto o time vira unknown')
+    p.add_argument('--quota-janela-s', type=float, default=20, metavar='S',
+                   help='a quota por time conta só os atletas vistos nos últimos S segundos, para o '
+                        'substituto ganhar ID; 0 volta à quota do trecho inteiro, como em arquivo')
+    p.add_argument('--referencia', help='imagem de referência da câmera; sem isso, mediana dos primeiros ~10 s')
+    p.add_argument('--segundos', type=float, default=None, help='para depois de N s; sem isso, até acabar ou q')
+    p.add_argument('--sem-janela', action='store_true', help='não abre janela (só mede e grava)')
+    p.add_argument('--gravar', default=None, metavar='MP4', help='grava o vídeo anotado neste arquivo')
+    p.add_argument('--saida', default='outputs/aovivo/ao_vivo_completo', help='pasta do tempos.json e do rastreamento')
+    p.add_argument('--resolucao', type=int, default=576, metavar='PX', help='lado do detector, múltiplo de 32')
+    p.add_argument('--threads', type=int, default=2)
+    p.add_argument('--threads-cv', type=int, default=8, help='threads do OpenCV (registro da câmera)')
+    p.add_argument('--otimizar', action='store_true', help='compila o detector em precisão cheia (sem meia precisão)')
+    p.add_argument('--meia-precisao', choices=['auto', 'sim', 'nao'], default='auto',
+                   help='detector em float16: ~3x mais rápido na GPU, mesmas caixas. auto: liga se houver GPU')
+    p.add_argument('--atraso', type=float, default=.35, metavar='S',
+                   help='a tela mostra cada frame S segundos depois de chegar, para dar tempo de a análise '
+                        'do frame seguinte ficar pronta e as marcações serem interpoladas')
+    p.add_argument('--registro-a-cada', type=int, default=1, metavar='N',
+                   help='registra a câmera em 1 de cada N frames analisados (máquina fraca, câmera fixa)')
+    p.add_argument('--registro-paralelo', action=argparse.BooleanOptionalAction, default=True,
+                   help='registra a câmera numa thread, junto com a pose')
+    p.add_argument('--reid', choices=['receita', 'x1_0', 'x0_25', 'nenhum'], default='receita',
+                   help='modelo de Re-ID: o da receita, um menor (x0_25) ou nenhum (máquina fraca)')
+    p.add_argument('--formato', default='bestvideo[height<=720]')
+    p.add_argument('--timeout', type=float, default=15, help='encerra se a fonte ficar N s sem frame')
+    a = p.parse_args()
+    if a.resolucao % 32:
+        p.error(f'--resolucao {a.resolucao} não é múltiplo de 32 (o RF-DETR Medium recusa)')
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(errors='replace')
+
+    cron = Cronometro()
+    analisar = Completo(a, cron)
+    # A análise roda numa thread própria e é ela que aquece os modelos; a fonte só abre depois.
+    entrada, parar, resultados, pronto = Entrada(1), threading.Event(), queue.Queue(), threading.Event()
+    analise = threading.Thread(target=analisar_em_segundo_plano,
+                               args=(entrada, analisar, resultados, parar, a.timeout, pronto), daemon=True)
+    analise.start()
+    pronto.wait()
+    if not analise.is_alive():
+        erro(f'a análise não começou: {resultados.get()}')
+    cap, fps, relogio = abrir(a.fonte, a.formato)
+    analisar.fps_fonte = fps
+    entrada.limite = round(fps * 4)
+    print(f'fonte: {"tocada no relógio" if relogio else "transmissão ao vivo"}, {fps:.0f} fps, '
+          f'{int(cap.get(3))}x{int(cap.get(4))} (informado)', flush=True)
+
+    gravador = None
+    if a.gravar:
+        Path(a.gravar).parent.mkdir(parents=True, exist_ok=True)
+        gravador = Gravador(lambda tamanho: cv2.VideoWriter(a.gravar, cv2.VideoWriter_fourcc(*'mp4v'), fps, tamanho))
+
+    def mostrar(im):
+        if a.sem_janela:
+            return True
+        cv2.imshow(JANELA, im)
+        tecla = cv2.waitKey(1) & 0xFF
+        return tecla not in (ord('q'), 27) and cv2.getWindowProperty(JANELA, cv2.WND_PROP_VISIBLE) >= 1
+
+    # Três frentes: o leitor guarda todos os frames; a análise roda em segundo plano, sempre no
+    # mais recente; aqui, a tela mostra cada frame da fonte com as marcações interpoladas entre a
+    # análise anterior e a seguinte, --atraso segundos depois de ele chegar.
+    leitor = threading.Thread(target=ler, args=(cap, fps, relogio, entrada, parar), daemon=True)
+    leitor.start()
+    inicio = time.perf_counter()
+    fila, anterior, parada, fim_analise = deque(), None, None, None
+    exibidos = pulados = 0
+    atrasos, fps_tela, marca = [], 0., [inicio, 0]
+    try:
+        while parada is None:
+            agora = time.perf_counter()
+            if a.segundos is not None and agora - inicio >= a.segundos:
+                parada = f'--segundos {a.segundos:g}'
+                break
+            r = None
+            if fim_analise is None:
+                espera = min(.02, max(.001, fila[0][2] + a.atraso - agora)) if fila else .005
+                try:
+                    r = resultados.get(timeout=espera)
+                except queue.Empty:
+                    pass
+            if isinstance(r, str):
+                fim_analise = r
+            elif r is not None:
+                for f, im, chegada in entrada.ate(r['frame']):
+                    fila.append((f, im, chegada, interpolar(anterior, r, f)))
+                anterior = r
+            if fim_analise is not None and not fila:
+                parada = fim_analise
+                break
+            mostrou = False
+            agora = time.perf_counter()
+            while fila and (agora >= fila[0][2] + a.atraso or fim_analise is not None):
+                f, im, chegada, linha = fila.popleft()
+                if fila and agora - (chegada + a.atraso) > .25:  # ficou para trás: pula para o mais novo
+                    pulados += 1
+                    continue
+                # sem janela e sem gravação não há para quem desenhar
+                tela = analisar.desenhar(im, linha, fps_tela) if gravador or not a.sem_janela else im
+                with cron.parte('mostrar'):
+                    seguir = mostrar(tela)
+                atrasos.append(time.perf_counter() - chegada)
+                exibidos += 1
+                mostrou = True
+                marca[1] += 1
+                if time.perf_counter() - marca[0] >= 1:
+                    fps_tela, marca = marca[1] / (time.perf_counter() - marca[0]), [time.perf_counter(), 0]
+                if gravador:
+                    with cron.parte('gravar vídeo'):
+                        gravador.escrever(f, tela)
+                if not seguir:
+                    parada = 'pedido na janela'
+                    break
+                agora = time.perf_counter()
+            if not mostrou and not a.sem_janela and exibidos:
+                cv2.waitKey(1)  # mantém a janela respondendo enquanto espera
+    except KeyboardInterrupt:
+        parada = 'Ctrl+C'
+    finally:
+        duracao = time.perf_counter() - inicio
+        parar.set()
+        entrada.encerrar()
+        leitor.join(timeout=2)
+        analise.join(timeout=5)
+        analisar.pool.shutdown(wait=False)
+        if gravador:
+            gravador.fechar()
+        if not a.sem_janela:
+            cv2.destroyAllWindows()
+
+    linhas = analisar.linhas
+    lidos = entrada.ultimo.fotografia()[0]
+    validas = [l for l in linhas if l['valid']]
+    ids = sorted({j['id'] for l in linhas for j in l['players'] if j['id'] is not None})
+    com_id = sum(j['id'] is not None for l in validas for j in l['players'])
+    sem_id = sum(j['id'] is None for l in validas for j in l['players'])
+    s = {'parada': parada, 'duracao_s': duracao, 'fps_fonte': fps, 'lidos': lidos, 'analisados': len(linhas),
+         'exibidos': exibidos, 'pulados_na_tela': pulados, 'sem_exibir_buffer_cheio': entrada.perdidos,
+         'fps_analise': len(linhas) / duracao if duracao else 0., 'fps_na_tela': exibidos / duracao if duracao else 0.,
+         'atraso_mediana_s': float(np.median(atrasos)) if atrasos else None,
+         'atraso_p90_s': float(np.percentile(atrasos, 90)) if atrasos else None,
+         'atraso_pedido_s': a.atraso, 'meia_precisao': analisar.meia_precisao}
+    print(f'\nAO VIVO COMPLETO: parou por: {parada}')
+    print(f'  fonte: {lidos} frames lidos em {duracao:.1f} s ({lidos / duracao:.1f} fps; a fonte informa {fps:.0f})')
+    print(f'  análise: {len(linhas)} frames = {s["fps_analise"]:.1f} fps (1 de cada {lidos / max(len(linhas), 1):.1f})'
+          + ('  [detector em meia precisão]' if analisar.meia_precisao else ''))
+    print(f'  tela: {exibidos} frames = {s["fps_na_tela"]:.1f} fps, dos quais {max(exibidos - len(linhas), 0)} com '
+          f'marcação interpolada; pulados por atraso {pulados}, perdidos por fila cheia {entrada.perdidos}')
+    if atrasos:
+        print(f'  atraso da chegada à tela: mediana {s["atraso_mediana_s"]:.3f} s, p90 {s["atraso_p90_s"]:.3f} s '
+              f'(--atraso {a.atraso:g}; sem o atraso da própria transmissão)')
+    print(f'  rastreamento: {len(linhas)} frames analisados, {len(validas)} com a câmera registrada; '
+          f'IDs criados: {len(ids)} {ids}; fluxo óptico em {analisar.n_fluxo} frames')
+    if validas:
+        print(f'  por frame registrado: {com_id / len(validas):.1f} atletas com ID, {sem_id / len(validas):.1f} sem ID')
+    if analisar.clf is None:
+        print('  AVISO: as cores dos times não chegaram a ser ajustadas; nenhum ID foi criado')
+    if leitor.is_alive():
+        print('  AVISO: a leitura ficou presa e a captura não foi liberada (comum com transmissão travada)')
+    if gravador and gravador.falha:
+        print(f'  AVISO: vídeo não gravado: {gravador.falha}')
+    n = max(len(linhas), 1)
+    print('\nPREPARO (uma vez, antes de abrir a fonte)')
+    for nome in PREPARO:
+        if nome in cron.t:
+            print(f'  {nome:<22} {cron.t[nome]:8.2f} s')
+    print(f'ANÁLISE  ({s["duracao_s"]:.1f} s)  segundos no total, por frame analisado')
+    for nome, v in cron.t.items():
+        if nome not in PREPARO and nome not in TELA:
+            print(f'  {nome:<22} {v:8.2f} s  {v / n:.4f}')
+    print('TELA  segundos no total, por frame exibido')
+    for nome in TELA:
+        if nome in cron.t:
+            print(f'  {nome:<22} {cron.t[nome]:8.2f} s  {cron.t[nome] / max(exibidos, 1):.4f}')
+    saida = Path(a.saida)
+    saida.mkdir(parents=True, exist_ok=True)
+    (saida / 'ao_vivo.jsonl').write_text(''.join(json.dumps(l) + '\n' for l in linhas), encoding='utf-8')
+    (saida / 'tempos.json').write_text(json.dumps(
+        {'resumo': s, 'fases_s': cron.t, 'resolucao': a.resolucao, 'janela': not a.sem_janela,
+         'params': analisar.params, 'ids': ids, 'frames_analisados': len(linhas), 'frames_registrados': len(validas),
+         'fonte': a.fonte if not a.fonte.startswith('http') else 'url'}, indent=2, ensure_ascii=False), encoding='utf-8')
+    print(f'rastreamento: {saida / "ao_vivo.jsonl"}\ntempos: {saida / "tempos.json"}'
+          + (f'\nvídeo: {a.gravar}' if a.gravar and not gravador.falha else ''))
+
+
+if __name__ == '__main__':
+    main()
