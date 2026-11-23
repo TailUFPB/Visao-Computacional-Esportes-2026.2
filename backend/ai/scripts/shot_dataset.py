@@ -566,11 +566,9 @@ def cmd_outcome_features(args: argparse.Namespace, layout: ShotDatasetLayout) ->
             print(f"[!] {game_id}: sem aro em rims.json (marque no --outcome); pulando")
             continue
         tracks = GameTracks.load(layout.tracks_path(game_id))
-        video = overrides.get(game_id, Path(tracks.video_path))
-        if not video.exists() and args.video_dir is not None:
-            video = args.video_dir / video.name
-        if not video.exists():
-            print(f"[!] {game_id}: vídeo não encontrado ({video}); pulando")
+        video = overrides.get(game_id) or find_video(tracks, args.video_dir)
+        if video is None or not video.exists():
+            print(f"[!] {game_id}: vídeo não encontrado ({video or tracks.video_path}); pulando")
             continue
         # Outra versão do vídeo (outros cortes) desalinha os clipes sem dar erro nenhum
         n_video, n_cache = video_frame_count(video), int(tracks.frame_ids.max()) + 1

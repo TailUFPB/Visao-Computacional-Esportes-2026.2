@@ -358,3 +358,15 @@ def test_take_games_replaces_only_the_listed_games():
     assert by_game == {"A": [(1, LABEL_SHOT)], "B": [(1, LABEL_SHOT)], "C": [(4, LABEL_SHOT)]}
     assert counts == {"A": (2, 1), "C": (0, 1)}
     assert clips[-1] is not theirs[-1]   # cópia, não o mesmo objeto
+
+
+def test_find_video_matches_names_with_accents_in_either_form(tmp_path, monkeypatch):
+    from src.actions.shot_dataset import videos
+
+    tracks = make_game_tracks("G", [(1, 0, idle_sequence(5))])
+    tracks.video_path = "videos/Jogo8_MANÍACOS_vs_BSL.mp4"      # NFD: I + acento, como no cache
+    on_disk = tmp_path / "LPB1" / "Jogo8_MANÍACOS_vs_BSL.mp4"     # NFC: Í, como no disco
+    on_disk.parent.mkdir()
+    on_disk.write_bytes(b"")
+    monkeypatch.setattr(videos, "frame_count", lambda path: 100)
+    assert videos.find_video(tracks, tmp_path) == on_disk

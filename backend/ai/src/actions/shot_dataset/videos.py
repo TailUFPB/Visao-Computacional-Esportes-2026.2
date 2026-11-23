@@ -1,6 +1,7 @@
 """Acha o vídeo de um jogo do cache, mesmo quando ele mudou de pasta ou de nome."""
 
 import re
+import unicodedata
 from pathlib import Path
 from typing import Optional
 
@@ -20,6 +21,11 @@ def frame_count(path: Path) -> int:
         cap.release()
 
 
+def _nfc(name: str) -> str:
+    """Mesma forma para acentos: o cache pode gravar "Í" como I + acento (NFD) e o disco como Í (NFC)."""
+    return unicodedata.normalize("NFC", name)
+
+
 def find_video(tracks: GameTracks, video_dir: Optional[Path] = None) -> Optional[Path]:
     """Vídeo do jogo: o caminho do cache ou um arquivo de mesmo nome com o número de frames certo.
 
@@ -31,9 +37,9 @@ def find_video(tracks: GameTracks, video_dir: Optional[Path] = None) -> Optional
     stored = Path(tracks.video_path)
     if stored.exists():
         return stored
-    names = {stored.name, GAME_PREFIX.sub("", stored.name)}
+    names = {_nfc(stored.name), _nfc(GAME_PREFIX.sub("", stored.name))}
     roots = [r for r in (video_dir, VIDEO_ROOT) if r is not None and r.exists()]
-    candidates = {p for root in roots for p in root.rglob("*.mp4") if p.name in names}
+    candidates = {p for root in roots for p in root.rglob("*.mp4") if _nfc(p.name) in names}
     expected = int(tracks.frame_ids.max()) + 1     # o último frame com detecção: o vídeo tem pelo menos isso
     counts = {path: frame_count(path) for path in candidates}
     fits = [path for path, n in counts.items() if n >= expected]
