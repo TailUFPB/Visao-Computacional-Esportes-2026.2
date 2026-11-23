@@ -436,11 +436,17 @@ class Completo:
                 for p in itens:
                     if p['index'] not in com_id and p['confidence'] >= .65 and p['team'] in self.gc.team_names():
                         jogadores.append(self.serial(None, p, p['world']))
+                # as detecções do frame, no formato do features.jsonl, para a segunda passada
+                detectadas = [{'index': int(p['index']), 'bbox': p['bbox'].tolist(), 'foot': p['foot'].tolist(),
+                               'world': p['world'].tolist(), 'team': p['team'], 'source': p['source'],
+                               'projectable': bool(p['projectable']), 'confidence': float(p['confidence'])}
+                              for p in itens]
         else:
             self.tracker.pause()
         self.h_ant = h
         linha = {'frame': i, 'valid': valido, 'reason': info['reason'],
-                 'camera_to_world': None if h is None else h.tolist(), 'players': jogadores}
+                 'camera_to_world': None if h is None else h.tolist(), 'players': jogadores,
+                 'items': detectadas if valido else []}
         self.linhas.append(linha)
         m = self.medidor
         m['n'] += 1
@@ -451,11 +457,33 @@ class Completo:
 
     def desenhar(self, im, linha, fps_tela):
         with self.cron.parte('desenhar'):
-            tela = self.rb.draw_frame(im, linha, {}, self.minimapa, self.curvas, self.titulo, self.fontes, self.rotulos)
+            tela = self.rb.draw_frame(im, sem_duplicata_na_tela(linha), {}, self.minimapa, self.curvas, self.titulo,
+                                      self.fontes, self.rotulos)
             texto = f"tela {fps_tela:.0f} fps   analise {self.medidor['fps']:.1f} fps" + ('' if self.clf else '   (ajustando times)')
             cv2.putText(tela, texto, (12, 28), 0, .7, (0, 0, 0), 4)
             cv2.putText(tela, texto, (12, 28), 0, .7, (255, 255, 255), 2)
         return tela
+
+
+def _iou(a, b):
+    ix = min(a[2], b[2]) - max(a[0], b[0])
+    iy = min(a[3], b[3]) - max(a[1], b[1])
+    if ix <= 0 or iy <= 0:
+        return 0.
+    return ix * iy / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - ix * iy)
+
+
+def sem_duplicata_na_tela(linha, iou_minimo=.3):
+    """Só para o desenho: a segunda passada põe a posição estimada de uma atleta ao lado da
+    detecção sem ID dela mesma (não religa detecção lida com o outro time). Na tela isso vira a
+    mesma pessoa duas vezes; aqui a detecção sem ID que cobre uma posição estimada não é
+    desenhada. O rastreamento gravado não muda."""
+    estimadas = [p['bbox'] for p in linha['players'] if p.get('interpolated')]
+    if not estimadas:
+        return linha
+    ficam = [p for p in linha['players']
+             if p['id'] is not None or not any(_iou(p['bbox'], e) >= iou_minimo for e in estimadas)]
+    return linha if len(ficam) == len(linha['players']) else {**linha, 'players': ficam}
 
 
 def _encostam(a, b):
@@ -492,6 +520,75 @@ def interpolar(a, b, f):
         jogadores += list(antes.values()) + [p for p in a['players'] if p['id'] is None]
     return {'frame': f, 'valid': True, 'reason': perto['reason'], 'camera_to_world': perto['camera_to_world'],
             'players': jogadores}
+
+
+class Preenchedor:
+    """Segunda passada da Task 4 (offline_refine.fill, rodada 4 congelada) numa janela deslizante.
+
+    O rastreador perde a associação por alguns frames e retoma com o mesmo ID: nas rodadas do PC
+    são ~170 lacunas por minuto, mediana de 2 frames analisados, e só 41% (E2) e 27% (Final) dos
+    frames ficam com as 6 atletas identificadas. Em arquivo isso é resolvido depois, olhando o
+    trecho inteiro. Ao vivo, cada linha analisada espera `espera` frames da fonte antes de ir
+    para a tela; quando o ID reaparece dentro dessa janela, os frames do meio recebem a detecção
+    que estava lá (`filled`, ou o `?` ganha o ID) ou a posição interpolada (`interpolated`, que o
+    render_broadcast desenha tracejada), com as mesmas regras e portões do fill.
+
+    Lacuna que só fecha depois de a linha sair da janela fica aberta: com `espera` menor que o
+    detect_gap da receita (3 s), o resultado é um subconjunto do que o fill faz em arquivo.
+    Não cria identidade nova nem mexe no rastreador; custa `espera` de atraso na tela."""
+
+    def __init__(self, espera_frames, fps, parametros):
+        import offline_refine
+        escala = fps / FPS_RASTREADOR  # a receita conta em frames de 15 fps; a janela, em frames da fonte
+        self.fill, self.espera = offline_refine.fill, espera_frames
+        self.opcoes = {**parametros, 'fps': fps}
+        for chave in ('max_gap', 'detect_gap'):
+            if self.opcoes.get(chave):
+                self.opcoes[chave] = round(self.opcoes[chave] * escala)
+        self.contexto = max(self.opcoes.get('detect_gap') or 0, self.opcoes.get('max_gap', 15))
+        self.linhas, self.soltas = [], 0  # janela (contexto já solto + pendentes) e quantas já saíram
+        self.religadas = self.estimadas = self.cheias_antes = self.cheias_depois = self.validas = 0
+
+    def entrar(self, linha):
+        """Guarda a linha e devolve as que já esperaram o bastante, em ordem, preenchidas."""
+        self.linhas.append(linha)
+        return self._soltar(linha['frame'] - self.espera)
+
+    def terminar(self):
+        return self._soltar(float('inf'))
+
+    def _soltar(self, limite):
+        prontas = [l for l in self.linhas[self.soltas:] if l['frame'] <= limite]
+        if not prontas:
+            return []
+        if self.espera > 0:
+            base = self.linhas[0]['frame']
+            n = self.linhas[-1]['frame'] - base + 1
+            # o fill indexa por frame: frames não analisados entram vazios (e válidos, para não
+            # cortar a lacuna); o que ele puser neles é descartado
+            densas = [{'frame': k, 'valid': True, 'players': []} for k in range(n)]
+            itens = [{'items': []} for _ in range(n)]
+            for l in self.linhas:
+                k = l['frame'] - base
+                densas[k] = {'frame': k, 'valid': l['valid'], 'players': l['players']}
+                itens[k] = {'items': l['items']}
+            cheias = self.fill(densas, itens, **self.opcoes)
+            for l in prontas:
+                antes = l['players']
+                l['players'] = cheias[l['frame'] - base]['players']
+                if l['valid']:
+                    self.validas += 1
+                    self.cheias_antes += len({p['id'] for p in antes if p['id'] is not None}) >= 6
+                    self.cheias_depois += len({p['id'] for p in l['players'] if p['id'] is not None}) >= 6
+                    self.estimadas += sum(bool(p.get('interpolated')) for p in l['players'])
+                    self.religadas += (sum(p['id'] is not None and not p.get('interpolated') for p in l['players'])
+                                       - sum(p['id'] is not None for p in antes))
+        self.soltas += len(prontas)
+        # fica na janela só o contexto que uma lacuna ainda aberta pode precisar
+        pendente = self.linhas[self.soltas]['frame'] if self.soltas < len(self.linhas) else self.linhas[-1]['frame']
+        fora = sum(l['frame'] < pendente - self.contexto for l in self.linhas[:self.soltas])
+        self.linhas, self.soltas = self.linhas[fora:], self.soltas - fora
+        return prontas
 
 
 class Entrada:
@@ -583,6 +680,12 @@ def main():
     p.add_argument('--atraso', type=float, default=.35, metavar='S',
                    help='a tela mostra cada frame S segundos depois de chegar, para dar tempo de a análise '
                         'do frame seguinte ficar pronta e as marcações serem interpoladas')
+    p.add_argument('--preencher', type=float, default=1., metavar='S',
+                   help='segura cada análise mais S segundos para fechar as lacunas de ID: a atleta que '
+                        'some e volta com o mesmo ID em até S segundos aparece também nos frames do meio. '
+                        'Soma S ao atraso da tela; 0 desliga')
+    p.add_argument('--params-preencher', default=str(EXP / 'task4/r4_frozen.json'),
+                   help='JSON com "parameters.fill" da segunda passada (padrão: rodada 4 congelada da Task 4)')
     p.add_argument('--registro-a-cada', type=int, default=1, metavar='N',
                    help='registra a câmera em 1 de cada N frames analisados (máquina fraca, câmera fixa)')
     # Desligado por padrão: em 20 rodadas alternadas no PC (E2_130s e Final_115s, com e sem) a
@@ -617,7 +720,11 @@ def main():
         erro(f'a análise não começou: {resultados.get()}')
     cap, fps, relogio = abrir(a.fonte, a.formato)
     analisar.fps_fonte = fps
-    entrada.limite = round(fps * 4)
+    # os frames esperam na memória o atraso da tela (análise + fechamento de lacunas), com folga
+    atraso_tela = a.atraso + max(0., a.preencher)
+    entrada.limite = round(fps * (4 + max(0., a.preencher)))
+    receita_r4 = json.loads(Path(a.params_preencher).read_text(encoding='utf-8'))['parameters']['fill']
+    preenchedor = Preenchedor(round(max(0., a.preencher) * fps), fps, receita_r4)
     print(f'fonte: {"tocada no relógio" if relogio else "transmissão ao vivo"}, {fps:.0f} fps, '
           f'{int(cap.get(3))}x{int(cap.get(4))} (informado)', flush=True)
 
@@ -653,7 +760,7 @@ def main():
             # pegar uma por volta deixava a fila de resultados crescer e o atraso subir sem fim.
             novos = []
             if fim_analise is None:
-                espera = min(.02, max(.001, fila[0][2] + a.atraso - agora)) if fila else .005
+                espera = min(.02, max(.001, fila[0][2] + atraso_tela - agora)) if fila else .005
                 try:
                     novos.append(resultados.get(timeout=espera))
                     while True:
@@ -663,18 +770,21 @@ def main():
             for r in novos:
                 if isinstance(r, str):
                     fim_analise, t_fim_analise = r, time.perf_counter()
-                    continue
-                for f, im, chegada in entrada.ate(r['frame']):
-                    fila.append((f, im, chegada, interpolar(anterior, r, f), f == r['frame']))
-                anterior = r
+                    prontas = preenchedor.terminar()
+                else:
+                    prontas = preenchedor.entrar(r)  # as linhas saem daqui com as lacunas de ID fechadas
+                for linha in prontas:
+                    for f, im, chegada in entrada.ate(linha['frame']):
+                        fila.append((f, im, chegada, interpolar(anterior, linha, f), f == linha['frame']))
+                    anterior = linha
             if fim_analise is not None and not fila:
                 parada = fim_analise
                 break
             mostrou = False
             agora = time.perf_counter()
-            while fila and (agora >= fila[0][2] + a.atraso or fim_analise is not None):
+            while fila and (agora >= fila[0][2] + atraso_tela or fim_analise is not None):
                 f, im, chegada, linha, analisada = fila.popleft()
-                if fila and agora - (chegada + a.atraso) > .25:  # ficou para trás: pula para o mais novo
+                if fila and agora - (chegada + atraso_tela) > .25:  # ficou para trás: pula para o mais novo
                     pulados += 1
                     continue
                 # sem janela e sem gravação não há para quem desenhar
@@ -734,7 +844,9 @@ def main():
          'fps_analise': len(linhas) / ativa if ativa else 0., 'fps_na_tela': exibidos / duracao if duracao else 0.,
          'atraso_mediana_s': float(np.median(atrasos)) if atrasos else None,
          'atraso_p90_s': float(np.percentile(atrasos, 90)) if atrasos else None,
-         'atraso_pedido_s': a.atraso, 'meia_precisao': analisar.meia_precisao}
+         'atraso_pedido_s': a.atraso, 'preencher_s': a.preencher, 'lacunas_religadas': preenchedor.religadas,
+         'frames_6_ids_antes': preenchedor.cheias_antes, 'frames_6_ids_depois': preenchedor.cheias_depois,
+         'lacunas_estimadas': preenchedor.estimadas, 'meia_precisao': analisar.meia_precisao}
     print(f'\nAO VIVO COMPLETO: parou por: {parada}')
     print(f'  fonte: {lidos} frames lidos em {ativa:.1f} s ({lidos / ativa if ativa else 0:.1f} fps; a fonte informa {fps:.0f})'
           + (f'; a tela levou mais {duracao - ativa:.1f} s para escoar' if duracao - ativa > .5 else ''))
@@ -747,7 +859,12 @@ def main():
         print('  AVISO: a análise não terminou a tempo; os números param no último frame que ela entregou')
     if atrasos:
         print(f'  atraso da chegada à tela: mediana {s["atraso_mediana_s"]:.3f} s, p90 {s["atraso_p90_s"]:.3f} s '
-              f'(--atraso {a.atraso:g}; sem o atraso da própria transmissão)')
+              f'(--atraso {a.atraso:g} + --preencher {a.preencher:g}; sem o atraso da própria transmissão)')
+    if a.preencher > 0:
+        nv = max(preenchedor.validas, 1)
+        print(f'  lacunas de ID (segunda passada da Task 4): {preenchedor.religadas} detecções religadas ao seu ID e '
+              f'{preenchedor.estimadas} posições estimadas; frames com as 6 atletas identificadas: '
+              f'{100 * preenchedor.cheias_antes / nv:.0f}% -> {100 * preenchedor.cheias_depois / nv:.0f}%')
     print(f'  rastreamento: {len(linhas)} frames analisados, {len(validas)} com a câmera registrada; '
           f'IDs criados: {len(ids)} {ids}; fluxo óptico em {analisar.n_fluxo} frames')
     if a.fluxo_intermediario:
