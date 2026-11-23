@@ -9,8 +9,8 @@ trecho, então roda em qualquer transmissão.
 O que sai: posição e time de cada pessoa em vídeo. O que não sai: coordenada em metros,
 distância percorrida, nada que dependa de projetar o pé no plano da quadra.
 
-Não é tempo real nesta máquina — meça com `--medir` antes de prometer. Capture o trecho,
-processe, e mostre o vídeo pronto.
+Este script grava um trecho e só depois processa. Para mostrar o jogo enquanto acontece,
+processando sempre o frame mais recente, use scripts/ao_vivo.py.
 
 Uso:
     # 1. capturar 60 s de uma transmissão ao vivo

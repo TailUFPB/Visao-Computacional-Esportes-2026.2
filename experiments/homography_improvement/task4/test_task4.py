@@ -29,6 +29,7 @@ import diagnostico_pc  # noqa: E402
 import demo_ao_vivo  # noqa: E402
 import medir_gpu  # noqa: E402
 import medir_resolucao  # noqa: E402
+import ao_vivo  # noqa: E402
 import cache_reid  # noqa: E402
 
 ROOT = HERE.parents[2]
@@ -648,6 +649,203 @@ class ResolucaoTests(unittest.TestCase):
         import inspect
         self.assertIn("'--resolucao'", inspect.getsource(demo_ao_vivo.main))
         self.assertIn('resolution=args.resolucao', inspect.getsource(demo_ao_vivo.rodar))
+
+
+class AoVivoTests(unittest.TestCase):
+    """Ao vivo de verdade: processa sempre o frame mais recente, descarta os que chegaram enquanto
+    isso, grava o vídeo com a duração da transmissão e mede fps na tela e atraso."""
+
+    def _leitor(self, u, n=None, intervalo=.002):
+        import threading
+        parar = threading.Event()
+
+        def rodar():
+            i = 0
+            while not parar.is_set() and (n is None or i < n):
+                u.por(i, np.zeros((4, 4, 3), np.uint8), time.perf_counter())
+                i += 1
+                time.sleep(intervalo)
+            u.encerrar('a fonte terminou')
+        th = threading.Thread(target=rodar, daemon=True)
+        th.start()
+        return parar, th
+
+    def _processar(self, u, analisar=None, mostrar=None, limite_s=None, timeout=2, gravar=None):
+        def lento(i, im):
+            time.sleep(.01)
+            return im
+        return ao_vivo.processar(u, analisar or lento, mostrar or (lambda im: True), gravar or (lambda i, im: None),
+                                 demo_ao_vivo.Cronometro(), limite_s, timeout)
+
+    def _fecha(self, r):
+        self.assertEqual(r['lidos'], r['pegos'] + r['descartados'] + r['sobrou'])
+        self.assertLessEqual(r['pegos'] - r['processados'], 1)
+
+    def test_ultimo_quadro_entrega_o_mais_novo_e_conta_descartes(self):
+        u = ao_vivo.UltimoQuadro()
+        for i in range(3):
+            u.por(i, f'im{i}', float(i))
+        self.assertEqual(u.pegar(timeout=.1)[0], 2)
+        self.assertEqual((u.lidos, u.descartados), (3, 2))
+        u.por(3, 'im3', 3.0)
+        u.encerrar('fim')
+        self.assertEqual(u.pegar(timeout=.1)[0], 3)  # o último frame ainda sai depois do fim
+        self.assertIsNone(u.pegar(timeout=.1))
+        self.assertEqual(u.motivo, 'fim')
+
+    def test_processamento_lento_descarta_e_segue_em_ordem(self):
+        u = ao_vivo.UltimoQuadro()
+        self._leitor(u, n=40)
+        vistos = []
+        r = self._processar(u, gravar=lambda i, im: vistos.append(i))
+        self.assertEqual(vistos, sorted(set(vistos)))
+        self.assertEqual(vistos[-1], 39)
+        self.assertGreater(r['descartados'], 0)
+        self.assertEqual(r['parada'], 'a fonte terminou')
+        self._fecha(r)
+        self.assertEqual(len(r['atrasos']), r['processados'])
+
+    def test_conta_fecha_quando_para_por_tempo(self):
+        u = ao_vivo.UltimoQuadro()
+        parar, th = self._leitor(u)
+        r = self._processar(u, limite_s=.2)
+        parar.set(); th.join(1)
+        self.assertIn('--segundos', r['parada'])
+        self._fecha(r)
+        self.assertEqual(r['lidos'], r['processados'] + r['descartados'] + r['sobrou'])
+
+    def test_tecla_q_encerra_no_meio(self):
+        u = ao_vivo.UltimoQuadro()
+        parar, th = self._leitor(u)
+        chamadas = []
+
+        def mostrar(im):
+            chamadas.append(1)
+            return len(chamadas) < 3
+        r = self._processar(u, mostrar=mostrar)
+        parar.set(); th.join(1)
+        self.assertEqual(r['processados'], 3)
+        self.assertEqual(r['parada'], 'pedido na janela')
+        self._fecha(r)
+
+    def test_ctrl_c_devolve_o_parcial(self):
+        u = ao_vivo.UltimoQuadro()
+        parar, th = self._leitor(u)
+        n = []
+
+        def analisar(i, im):
+            n.append(i)
+            if len(n) == 4:
+                raise KeyboardInterrupt
+            return im
+        r = self._processar(u, analisar=analisar)
+        parar.set(); th.join(1)
+        self.assertEqual(r['parada'], 'Ctrl+C')
+        self.assertEqual(r['processados'], 3)
+        self._fecha(r)
+
+    def test_fonte_travada_devolve_o_parcial(self):
+        r = self._processar(ao_vivo.UltimoQuadro(), timeout=.05)
+        self.assertIn('sem mandar frame', r['parada'])
+        self.assertEqual(r['processados'], 0)
+
+    def test_leitor_diz_por_que_parou(self):
+        class Cap:
+            def __init__(self, falha=None):
+                self.n, self.falha, self.solto = 0, falha, False
+
+            def read(self):
+                self.n += 1
+                if self.falha and self.n == 3:
+                    raise self.falha
+                return (self.n <= 5), np.zeros((4, 4, 3), np.uint8)
+
+            def release(self):
+                self.solto = True
+        import threading
+        for falha, esperado in ((None, 'terminou'), (RuntimeError('rede'), 'rede')):
+            u, cap = ao_vivo.UltimoQuadro(), Cap(falha)
+            ao_vivo.ler(cap, 30, False, u, threading.Event())
+            self.assertIn(esperado, u.motivo)
+            self.assertTrue(cap.solto)
+
+    def test_gravador_repete_o_ultimo_quadro_nos_buracos(self):
+        escritos, tamanhos = [], []
+
+        class Escritor:
+            def isOpened(self):
+                return True
+
+            def write(self, im):
+                escritos.append(int(im[0, 0, 0]))
+
+            def release(self):
+                pass
+
+        def abrir(tamanho):
+            tamanhos.append(tamanho)
+            return Escritor()
+        g = ao_vivo.Gravador(abrir)
+        q = lambda v, h=4, w=6: np.full((h, w, 3), v, np.uint8)  # noqa: E731
+        g.escrever(0, q(1))
+        g.escrever(3, q(2))
+        g.escrever(4, q(3, h=8, w=12))  # a transmissão mudou de tamanho: redimensiona, não estraga o vídeo
+        self.assertEqual(escritos, [1, 1, 1, 2, 3])
+        self.assertEqual(tamanhos, [(6, 4)])  # aberto com o tamanho do primeiro frame
+
+    def test_gravador_que_nao_abre_desliga_sem_derrubar(self):
+        class Fechado:
+            def isOpened(self):
+                return False
+        g = ao_vivo.Gravador(lambda tamanho: Fechado())
+        g.escrever(0, np.zeros((4, 6, 3), np.uint8))
+        g.escrever(1, np.zeros((4, 6, 3), np.uint8))
+        self.assertIsNotNone(g.falha)
+
+    def test_sem_duplicadas_mantem_o_formato_do_demo(self):
+        ds = [[0, 0, 10, 10, .9, 3], [0, 0, 10, 10.5, .8, 3], [50, 0, 60, 10, .7, 3]]
+        self.assertEqual(ao_vivo.sem_duplicadas(ds, .6), [ds[0], ds[2]])
+        self.assertEqual(ao_vivo.sem_duplicadas(ds, 0), ds)  # 0 desliga
+
+    def test_espera_para_tocar_o_arquivo_em_tempo_real(self):
+        self.assertAlmostEqual(ao_vivo.espera(30, 15, inicio=100.0, agora=101.0), 1.0)
+        self.assertEqual(ao_vivo.espera(10, 15, inicio=100.0, agora=101.0), 0.0)  # atrasado: não espera
+
+    def test_saida_do_ytdlp(self):
+        self.assertEqual(ao_vivo.interpretar_ytdlp('True\nhttps://x/v.m3u8\n'), (True, 'https://x/v.m3u8'))
+        self.assertEqual(ao_vivo.interpretar_ytdlp('False\nhttps://x/v.mp4\nhttps://x/a.m4a\n'),
+                         (False, 'https://x/v.mp4'))
+        self.assertEqual(ao_vivo.interpretar_ytdlp('NA\nhttps://x/v\n'), (None, 'https://x/v'))
+        self.assertEqual(ao_vivo.interpretar_ytdlp('ERROR: nada'), (None, None))
+
+    def test_resumo(self):
+        r = {'processados': 80, 'pegos': 80, 'lidos': 151, 'descartados': 70, 'sobrou': 1, 'duracao_s': 10.0,
+             'atrasos': [.1] * 70 + [.5] * 10, 'parada': 'x'}
+        s = ao_vivo.resumo(r, fps_fonte=15, esperando=2.0)
+        self.assertAlmostEqual(s['fps_na_tela'], 8.0)
+        self.assertAlmostEqual(s['capacidade_fps'], 10.0)  # 80 frames em 8 s de trabalho
+        self.assertAlmostEqual(s['atraso_mediana_s'], .1)
+        self.assertAlmostEqual(s['fps_lidos'], 15.1)
+
+    def test_resumo_p90_com_poucos_frames_e_sem_frames(self):
+        r = {'processados': 3, 'pegos': 3, 'lidos': 3, 'descartados': 0, 'sobrou': 0, 'duracao_s': 1.0,
+             'atrasos': [.1, .2, 5.0], 'parada': 'x'}
+        self.assertLess(ao_vivo.resumo(r, 15, 0.0)['atraso_p90_s'], 5.0)  # p90 interpolado, não o máximo
+        vazio = dict(r, processados=0, pegos=0, atrasos=[])
+        self.assertIsNone(ao_vivo.resumo(vazio, 15, 0.0)['atraso_mediana_s'])
+
+    def test_nada_pesado_importado_dentro_do_laco(self):
+        # importar o classificador de times compila numba (~9,5 s no Mac): no meio da transmissão
+        # isso congelava a tela; tem que acontecer antes de abrir a fonte
+        import ast
+        import inspect
+        import textwrap
+        for fn in (ao_vivo.Analisador.__call__, ao_vivo.Analisador._ajustar, ao_vivo.processar,
+                   ao_vivo.sem_duplicadas):
+            arvore = ast.parse(textwrap.dedent(inspect.getsource(fn)))
+            imports = [n for n in ast.walk(arvore) if isinstance(n, (ast.Import, ast.ImportFrom))]
+            self.assertEqual(imports, [], fn.__qualname__)
+        self.assertIn('TeamClassifierColor', inspect.getsource(ao_vivo.Analisador.__init__))
 
 
 if __name__ == '__main__':
