@@ -155,7 +155,11 @@ class Completo:
         # Cores dos times: um primeiro ajuste rápido e outro com mais recortes, mais espalhados.
         self.clf, self.recortes, self.ultimo_ajuste = None, [], None
         self.ajustes = [AJUSTE_INICIAL, AJUSTE_RECORTES]
-        self.anterior = None  # (i, cinza, caixas, registro válido)
+        self.anterior = None  # (i, imagem em cinza, registro válido) do último frame analisado
+        self.h_ant, self.entrada = None, None  # última homografia válida; frames guardados pelo leitor
+        self.n_intermediarios = self.n_propagadas = 0
+        from geometry import project
+        self.project = project
         self.linhas = []
         self.medidor = {'t': time.perf_counter(), 'n': 0, 'fps': 0.0}
 
@@ -286,6 +290,55 @@ class Completo:
         self.cron.t['registro da câmera'] = self.cron.t.get('registro da câmera', 0.) + time.perf_counter() - t
         return resultado
 
+    def _propagar(self, i_ant, i, base):
+        """Leva pelo fluxo óptico, por cada frame não analisado entre i_ant e i, as atletas que
+        estavam vistas (ideia do StableTrack: rastreio visual barato entre duas detecções).
+        Devolve quantos passos do rastreador foram cobertos e o último quadro usado."""
+        passo = max(1, round(self.fps_fonte / FPS_RASTREADOR))
+        quadros = self.entrada.entre(i_ant, i) if self.entrada is not None else {}
+        estados, feitos, k = self.tracker.states, 0, i_ant + passo
+        while k < i and k in quadros:
+            quadro = cv2.cvtColor(quadros[k], cv2.COLOR_BGR2GRAY)
+            for s in estados:
+                s.missed += 1
+            vistos = [s for s in estados if s.missed == 1]
+            # caixa encostada em outra: o fluxo pode seguir a pessoa errada; essa espera a detecção
+            livres = [not any(q is not s and self.box_iou(s.bbox, q.bbox) > .12 for q in vistos) for s in vistos]
+            for s, f, livre in zip(vistos, self.optical_boxes(base, quadro, [s.bbox for s in vistos]), livres):
+                if f is not None and livre:
+                    self._observar_fluxo(s, np.array(f['bbox'], np.float32))
+            base, feitos, k = quadro, feitos + 1, k + passo
+            self.n_intermediarios += 1
+        return feitos, base
+
+    def _observar_fluxo(self, s, caixa):
+        """Atualiza o estado de uma atleta como o RecoveryTracker faz numa observação, mas só com
+        o que o fluxo dá: posição, velocidade, caixa e filtro de exibição. Aparência, galeria,
+        votos de time e contagem de observações ficam como estavam."""
+        ponto = self.project([[(caixa[0] + caixa[2]) / 2, caixa[3]]], self.h_ant)[0].astype(np.float32)
+        if not self.gc.in_court(ponto):
+            return
+        dt = self.tracker.dt * s.missed
+        velocidade = (ponto - s.position) / dt
+        rapidez = np.linalg.norm(velocidade)
+        if rapidez > 9:
+            velocidade *= 9 / rapidez
+        s.velocity = .45 * velocidade + .55 * s.velocity
+        mundo = getattr(s, 'mundo_bruto', s.display) + (ponto - s.position)
+        F = np.eye(4); F[0, 2] = F[1, 3] = dt
+        C = np.array([[1., 0, 0, 0], [0, 1., 0, 0]])
+        Q = 64 * np.array([[dt**4 / 4, 0, dt**3 / 2, 0], [0, dt**4 / 4, 0, dt**3 / 2],
+                           [dt**3 / 2, 0, dt**2, 0], [0, dt**3 / 2, 0, dt**2]])
+        media, cov = F @ s.filter_mean, F @ s.filter_covariance @ F.T + Q
+        R = np.eye(2) * .15**2
+        K = cov @ C.T @ np.linalg.inv(C @ cov @ C.T + R)
+        s.filter_mean = media + K @ (mundo - C @ media)
+        resto = np.eye(4) - K @ C
+        s.filter_covariance = resto @ cov @ resto.T + K @ R @ K.T
+        s.display = s.filter_mean[:2].copy()
+        s.position, s.bbox, s.mundo_bruto, s.missed = ponto.copy(), caixa, mundo, 0
+        self.n_propagadas += 1
+
     def analisar(self, i, im):
         """Um frame pelo pipeline; devolve a linha do rastreamento (o desenho é à parte)."""
         c = self.cron
@@ -308,24 +361,35 @@ class Completo:
                 self.registro = futuro.result()
         h_reg, info = self.registro
         valido = bool(info['valid']) and h_reg is not None
-        cinza = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
+        atual = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
 
-        # Tempo do rastreador em frames de 15 fps: os descartados contam como frames sem observação.
-        passos = 1
+        # Tempo do rastreador em frames de 15 fps. Entre o último frame analisado e este houve
+        # `passos - 1` frames sem análise: com --fluxo-intermediario, cada atleta que estava vista
+        # é levada por eles pelo fluxo óptico; os que sobrarem contam como frames sem observação.
+        passos, feitos, base, valido_ant = 1, 0, None, False
         if self.anterior is not None:
-            passos = max(1, round((i - self.anterior[0]) * FPS_RASTREADOR / self.fps_fonte))
+            i_ant, base, valido_ant = self.anterior
+            passos = max(1, round((i - i_ant) * FPS_RASTREADOR / self.fps_fonte))
+            if self.args.fluxo_intermediario and passos > 1 and valido_ant and self.h_ant is not None:
+                with c.parte('fluxo intermediário'):
+                    feitos, base = self._propagar(i_ant, i, base)
         for s in self.tracker.states:
-            s.missed += passos - 1
+            s.missed += max(0, passos - 1 - feitos)
 
+        # Termo de fluxo do rastreador: a caixa de cada atleta vista no frame anterior (analisado
+        # ou propagado), levada até este. Só vale de um frame para o seguinte.
         fluxo = []
-        if self.anterior is not None:
-            _, cinza_ant, caixas_ant, valido_ant = self.anterior
-            fluxo = [None] * len(caixas_ant)
-            if passos == 1 and valido and valido_ant and self.params.get('flow_weight'):
-                with c.parte('fluxo óptico'):
-                    fluxo = self.optical_boxes(cinza_ant, cinza, caixas_ant)
-                self.n_fluxo += 1
-        self.anterior = (i, cinza, ds, valido)
+        if (base is not None and valido and valido_ant and self.params.get('flow_weight')
+                and passos - feitos == 1):
+            with c.parte('fluxo óptico'):
+                vistos = [s for s in self.tracker.states if s.missed == 0]
+                fluxo = self.optical_boxes(base, atual, [s.bbox for s in vistos])
+                for s in self.tracker.states:
+                    s.detection_index = -1
+                for k, s in enumerate(vistos):
+                    s.detection_index = k
+            self.n_fluxo += 1
+        self.anterior = (i, atual, valido)
 
         jogadores, h = [], None
         if valido:
@@ -359,6 +423,7 @@ class Completo:
                         p[chave] = np.array(p[chave], np.float32)
                     p['previous_flow'] = fluxo
                 for s, p in self.tracker.update(itens):
+                    s.mundo_bruto = p['world'].copy()
                     j = self.serial(s.tid, p, s.display)
                     j['team'] = s.team  # a cor na tela é a do ID, não a de cada detecção
                     jogadores.append(j)
@@ -368,6 +433,7 @@ class Completo:
                         jogadores.append(self.serial(None, p, p['world']))
         else:
             self.tracker.pause()
+        self.h_ant = h
         linha = {'frame': i, 'valid': valido, 'reason': info['reason'],
                  'camera_to_world': None if h is None else h.tolist(), 'players': jogadores}
         self.linhas.append(linha)
@@ -433,6 +499,11 @@ class Entrada:
     def encerrar(self, motivo=None):
         self.ultimo.encerrar(motivo)
 
+    def entre(self, a, i):
+        """{índice: imagem} dos frames guardados depois de a e antes de i, sem tirá-los daqui."""
+        with self.trava:
+            return {k: v[0] for k, v in self.frames.items() if a < k < i}
+
     def ate(self, i):
         """Tira e devolve, em ordem, os frames guardados até o índice i."""
         with self.trava:
@@ -495,6 +566,8 @@ def main():
                         'do frame seguinte ficar pronta e as marcações serem interpoladas')
     p.add_argument('--registro-a-cada', type=int, default=1, metavar='N',
                    help='registra a câmera em 1 de cada N frames analisados (máquina fraca, câmera fixa)')
+    p.add_argument('--fluxo-intermediario', action=argparse.BooleanOptionalAction, default=True,
+                   help='leva as atletas pelo fluxo óptico nos frames que a análise não alcança')
     p.add_argument('--registro-paralelo', action=argparse.BooleanOptionalAction, default=True,
                    help='registra a câmera numa thread, junto com a pose')
     p.add_argument('--reid', choices=['receita', 'x1_0', 'x0_25', 'nenhum'], default='receita',
@@ -513,6 +586,7 @@ def main():
     entrada, parar, resultados, pronto = Entrada(1), threading.Event(), queue.Queue(), threading.Event()
     analise = threading.Thread(target=analisar_em_segundo_plano,
                                args=(entrada, analisar, resultados, parar, a.timeout, pronto), daemon=True)
+    analisar.entrada = entrada
     analise.start()
     pronto.wait()
     if not analise.is_alive():
@@ -629,6 +703,9 @@ def main():
               f'(--atraso {a.atraso:g}; sem o atraso da própria transmissão)')
     print(f'  rastreamento: {len(linhas)} frames analisados, {len(validas)} com a câmera registrada; '
           f'IDs criados: {len(ids)} {ids}; fluxo óptico em {analisar.n_fluxo} frames')
+    if a.fluxo_intermediario:
+        print(f'  frames intermediários cobertos pelo fluxo: {analisar.n_intermediarios} '
+              f'({analisar.n_propagadas} posições de atleta propagadas)')
     if validas:
         print(f'  por frame registrado: {com_id / len(validas):.1f} atletas com ID, {sem_id / len(validas):.1f} sem ID')
     if analisar.clf is None:
