@@ -22,6 +22,8 @@ data/
 teste/
 *.zip
 *.mp4
+# exceção: clipes curtos que o próprio site exibe
+!frontend/public/**/*.mp4
 *.avi
 *.mov
 *.inprogress.*
