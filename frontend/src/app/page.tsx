@@ -2,10 +2,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { GameCard } from "@/components/game-card";
+import { CourtDivider, HandArrow, MarkerUnderline, PlayMarks } from "@/components/board-marks";
 import { HomographyDemo } from "@/components/homography-demo";
 import { LatestScoreboard } from "@/components/latest-scoreboard";
+import { LiveFrame } from "@/components/live-frame";
 import { PipelinePlay } from "@/components/pipeline-play";
-import { VideoFrame } from "@/components/video-frame";
 import { getGames } from "@/lib/api";
 
 export default function Home() {
@@ -13,11 +14,13 @@ export default function Home() {
     <>
       <section className="mx-auto max-w-6xl px-4 pt-6 pb-16 sm:px-6 sm:pt-10 lg:pb-24">
         <div className="grid items-end gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-          <h1 className="display rise text-[clamp(3.6rem,8.6vw,7.25rem)] text-chalk">O scout que assiste ao jogo</h1>
+          <h1 className="display rise text-[clamp(3.6rem,8.6vw,7.25rem)] text-chalk">
+            O scout que <MarkerUnderline>assiste</MarkerUnderline> ao jogo
+          </h1>
           <div className="rise rise-1 lg:pb-3">
             <p className="max-w-lg text-lg text-chalk sm:text-xl">
-              O SpotAI tira as estatísticas de cada jogador da Liga Paraibana de Basquete 3x3 direto do vídeo da partida,
-              com visão computacional. Ninguém precisa anotar o jogo.
+              O SpotAI tira as estatísticas de cada jogador da Liga Paraibana de Basquete 3x3 direto do vídeo da partida, com visão
+              computacional. Ninguém precisa anotar o jogo.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="/jogos" className="btn btn-primary">
@@ -29,7 +32,7 @@ export default function Home() {
             </div>
           </div>
         </div>
-        <VideoFrame className="rise rise-2 mt-10 sm:mt-12" />
+        <LiveFrame className="rise rise-2 mt-10 sm:mt-12" />
       </section>
 
       <section aria-labelledby="placar" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
@@ -46,14 +49,17 @@ export default function Home() {
         </div>
       </section>
 
+      <CourtDivider />
+
       <section aria-labelledby="homografia" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
           <h2 id="homografia" className="display text-5xl sm:text-7xl">
             Arraste o jogador
+            <HandArrow className="ml-4 hidden h-[0.8em] w-auto translate-y-[0.35em] lg:inline-block" />
           </h2>
           <p className="max-w-xl text-lg text-chalk">
-            A câmera filma a quadra em diagonal. Uma matriz 3×3, a homografia, leva o pé de cada jogador para a quadra vista
-            de cima, em metros. É dela que saem todas as medidas.
+            A câmera filma a quadra em diagonal. Uma matriz 3×3, a homografia, leva o pé de cada jogador para a quadra vista de cima, em
+            metros. É dela que saem todas as medidas.
           </p>
         </div>
         <div className="mt-10">
@@ -61,15 +67,19 @@ export default function Home() {
         </div>
       </section>
 
+      <CourtDivider />
+
       <section aria-labelledby="como-funciona" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
         <h2 id="como-funciona" className="display text-5xl sm:text-7xl">
-          Do vídeo ao número
+          Do vídeo ao número <PlayMarks className="ml-2" />
         </h2>
         <p className="mt-4 mb-10 max-w-2xl text-lg text-mute">
           Oito etapas automáticas, desenhadas como uma jogada. Passe o mouse ou o foco numa etapa para vê-la na quadra.
         </p>
         <PipelinePlay />
       </section>
+
+      <CourtDivider />
 
       <section aria-labelledby="ultimos" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
         <div className="flex flex-wrap items-end justify-between gap-4">

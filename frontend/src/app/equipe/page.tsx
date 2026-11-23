@@ -1,3 +1,4 @@
+import { PlayMarks } from "@/components/board-marks";
 import type { Metadata } from "next";
 import Image from "next/image";
 
@@ -29,10 +30,11 @@ const top = (y: number) => `${((11 - y + MARGIN) / L) * 100}%`;
 export default function TeamPage() {
   return (
     <section className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 sm:pt-12">
-      <h1 className="display text-6xl sm:text-8xl">Quem está em quadra</h1>
+      <h1 className="display text-6xl sm:text-8xl">
+        Quem está em quadra <PlayMarks className="ml-2" />
+      </h1>
       <p className="mt-5 max-w-2xl text-lg text-chalk">
-        Diretoria de Visão Computacional da TAIL (UFPB), rotação 2026.2. Cinco em quadra construindo o SpotAI e dois
-        orientadores no banco.
+        Diretoria de Visão Computacional da TAIL (UFPB), rotação 2026.2. Cinco em quadra construindo o SpotAI e dois orientadores no banco.
       </p>
 
       <div className="mt-12 grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">

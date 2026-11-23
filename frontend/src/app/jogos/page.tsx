@@ -1,3 +1,4 @@
+import { PlayMarks } from "@/components/board-marks";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -10,11 +11,12 @@ export const metadata: Metadata = { title: "Jogos" };
 export default function GamesPage() {
   return (
     <section className="mx-auto max-w-6xl px-4 pt-8 pb-10 sm:px-6 sm:pt-12">
-      <h1 className="display text-6xl sm:text-8xl">Jogos analisados</h1>
+      <h1 className="display text-6xl sm:text-8xl">
+        Jogos analisados <PlayMarks className="ml-2" />
+      </h1>
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
         <p className="max-w-2xl text-lg text-mute">
-          Partidas processadas pelo SpotAI. Abra um jogo para ver as estatísticas de cada jogador, os mapas de calor e os
-          arremessos.
+          Partidas processadas pelo SpotAI. Abra um jogo para ver as estatísticas de cada jogador, os mapas de calor e os arremessos.
         </p>
         <DemoNotice />
       </div>

@@ -1,11 +1,14 @@
 import Link from "next/link";
 
+import { ErasedPlay } from "./board-marks";
+
 const REPO = "https://github.com/TailUFPB/Visao-Computacional-Esportes-2026.2";
 
 export function SiteFooter() {
   return (
-    <footer className="mt-24 bg-board-2 sm:mt-32">
-      <div className="mx-auto max-w-6xl px-4 pt-12 pb-10 sm:px-6 sm:pt-16">
+    <footer className="relative mt-24 overflow-hidden bg-board-2 sm:mt-32">
+      <ErasedPlay className="pointer-events-none absolute top-6 right-[-2rem] hidden h-64 w-auto opacity-[0.07] md:block lg:right-10" />
+      <div className="relative mx-auto max-w-6xl px-4 pt-12 pb-10 sm:px-6 sm:pt-16">
         <p className="display text-[clamp(4.5rem,17vw,12rem)] leading-[0.85] text-chalk" aria-hidden>
           SpotAI
         </p>
