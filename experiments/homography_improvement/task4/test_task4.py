@@ -597,6 +597,13 @@ class TemposDemoTests(unittest.TestCase):
         self.assertAlmostEqual(fps, 450 / 73.0)
         self.assertEqual(pular, 3)  # 15 fps * 0,162 s = 2,4 -> 1 de cada 3
 
+    def test_ao_vivo_ignora_o_primeiro_frame_que_compila_o_detector(self):
+        # rodada B do PC: com --otimizar, o 1º frame leva ~12,8 s compilando; em regime são 0,1 s
+        t = {'primeiro frame': 12.9, 'ler': .3, 'detector': 299 * .077, 'pose': 299 * .021, 'tronco': 299 * .001}
+        por_frame, _, pular = demo_ao_vivo.ao_vivo(t, 300, 15, quadros={'detector': 299, 'pose': 299, 'tronco': 299})
+        self.assertAlmostEqual(por_frame, .3 / 300 + .077 + .021 + .001)
+        self.assertEqual(pular, 2)
+
     def test_ao_vivo_sem_frames(self):
         self.assertEqual(demo_ao_vivo.ao_vivo({}, 0, 15), (0.0, 0.0, 1))
 

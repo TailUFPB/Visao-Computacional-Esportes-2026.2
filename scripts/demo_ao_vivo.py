@@ -60,6 +60,8 @@ CORES = {0: (80, 80, 240), 1: (90, 220, 90), 2: (240, 200, 80), -1: (160, 160, 1
 # aquecimento, ajuste das cores) e a segunda leitura do vídeo, que só existe porque este demo
 # infere tudo primeiro e desenha depois.
 POR_FRAME = ['ler', 'detector', 'pose', 'tronco', 'classificar times', 'desenhar', 'gravar vídeo']
+# O primeiro frame paga a compilação do detector (13 s com --otimizar no PC) e não entra nestas.
+INFERENCIA = ['detector', 'pose', 'tronco']
 
 
 class Cronometro:
@@ -89,23 +91,27 @@ def cronometrado(itens, cron, nome):
         yield item
 
 
-def ao_vivo(tempos, n, fps_fonte):
+def ao_vivo(tempos, n, fps_fonte, quadros=None):
     """Custo por frame de um ao vivo que lê, infere, classifica e desenha cada frame na hora:
-    (segundos por frame, frames por segundo, 1 de cada quantos frames da fonte dá para processar)."""
+    (segundos por frame, frames por segundo, 1 de cada quantos frames da fonte dá para processar).
+    `quadros` diz em quantos frames cada fase foi medida, quando não foram os `n` (a inferência não
+    conta o primeiro, que fica em 'primeiro frame')."""
     if not n:
         return 0.0, 0.0, 1
-    por_frame = sum(tempos.get(f, 0.0) for f in POR_FRAME) / n
+    quadros = quadros or {}
+    por_frame = sum(tempos.get(f, 0.0) / max(quadros.get(f, n), 1) for f in POR_FRAME)
     pular = max(1, int(np.ceil(por_frame * fps_fonte - 1e-9)))
     return por_frame, (1 / por_frame if por_frame else 0.0), pular
 
 
 def relatorio_tempos(cron, n, fps_fonte, destino, extra):
     total = sum(cron.t.values())
+    quadros = {f: n - 1 for f in INFERENCIA} if 'primeiro frame' in cron.t and n > 1 else {}
     print('\nTEMPOS POR FASE  (segundos no total, por frame, % do tempo medido)')
     for nome, s in cron.t.items():
-        por = f'{s / n:.4f}' if n and nome in POR_FRAME + ['ler (desenho)'] else '      '
+        por = f'{s / max(quadros.get(nome, n), 1):.4f}' if n and nome in POR_FRAME + ['ler (desenho)'] else '      '
         print(f'  {nome:<20} {s:8.2f} s  {por}  {100 * s / total if total else 0:5.1f}%')
-    por_frame, fps, pular = ao_vivo(cron.t, n, fps_fonte)
+    por_frame, fps, pular = ao_vivo(cron.t, n, fps_fonte, quadros)
     faltam = [f for f in POR_FRAME if f not in cron.t]
     print(f'AO VIVO, frame a frame: {por_frame:.3f} s/frame = {fps:.1f} fps; fonte a {fps_fonte:.0f} fps -> '
           f'processa 1 de cada {pular} (--pular {pular})'
@@ -240,7 +246,7 @@ def rodar(args):
     for k, (i, im) in enumerate(cronometrado(frames(args.video, limite, args.pular), cron, 'ler')):
         if k == 1:
             t_regime = time.perf_counter()
-        with cron.parte('detector'):
+        with cron.parte('detector' if k else 'primeiro frame'):
             ds = [d for d in detector.detect(im) if int(d[5]) in ids_jogador]
         crops, origens, caixas, indices = [], [], [], []
         for j, d in enumerate(ds):
@@ -253,10 +259,10 @@ def rodar(args):
             crops.append(im[b:e, a:c]); origens.append((a, b))
             caixas.append(np.array(d[:4])); indices.append(j)
         ps = [None] * len(ds)
-        with cron.parte('pose'):
+        with cron.parte('pose' if k else 'primeiro frame'):
             for idx, p in zip(indices, estimador.estimate_on_crops(crops, origens, caixas)):
                 ps[idx] = p
-        with cron.parte('tronco'):
+        with cron.parte('tronco' if k else 'primeiro frame'):
             troncos = [torso_crop(im, d, p) for d, p in zip(ds, ps)]
         deteccoes.append(ds); poses.append(ps); quadros.append(troncos); frames_proc.append(i)
         if k % PASSO_AJUSTE == 0:
