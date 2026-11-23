@@ -28,6 +28,7 @@ import preparar_pc  # noqa: E402
 import diagnostico_pc  # noqa: E402
 import demo_ao_vivo  # noqa: E402
 import medir_gpu  # noqa: E402
+import medir_resolucao  # noqa: E402
 import cache_reid  # noqa: E402
 
 ROOT = HERE.parents[2]
@@ -606,6 +607,47 @@ class TemposDemoTests(unittest.TestCase):
 
     def test_ao_vivo_sem_frames(self):
         self.assertEqual(demo_ao_vivo.ao_vivo({}, 0, 15), (0.0, 0.0, 1))
+
+
+class ResolucaoTests(unittest.TestCase):
+    """Resolução menor no detector: mede quantos jogadores da resolução de referência (576) ainda
+    são achados, separando os pequenos (os de longe, que somem primeiro)."""
+
+    def test_iou(self):
+        self.assertAlmostEqual(medir_resolucao.iou([0, 0, 10, 10], [0, 0, 10, 10]), 1.0)
+        self.assertAlmostEqual(medir_resolucao.iou([0, 0, 10, 10], [5, 0, 15, 10]), 50 / 150)
+        self.assertEqual(medir_resolucao.iou([0, 0, 10, 10], [20, 20, 30, 30]), 0.0)
+
+    def test_casar_um_a_um_pelo_maior_iou(self):
+        ref = [[0, 0, 10, 10], [100, 0, 110, 10]]
+        cand = [[1, 0, 11, 10], [0, 0, 10, 10], [300, 0, 310, 10]]
+        pares = medir_resolucao.casar(ref, cand, .5)
+        self.assertEqual(sorted(pares), [(0, 1, 1.0)])  # a ref 0 fica com o melhor; a 1 não tem par
+
+    def test_comparar_conta_achados_pequenos_e_sobras(self):
+        ref = [[[0, 0, 10, 100], [50, 0, 60, 20]], [[0, 0, 10, 100]]]   # pequenos: altura no terço menor
+        cand = [[[0, 0, 10, 100]], [[0, 0, 10, 100], [500, 500, 510, 600]]]
+        r = medir_resolucao.comparar(ref, cand)
+        self.assertEqual(r['ref'], 3)
+        self.assertAlmostEqual(r['achados'], 2 / 3)
+        self.assertAlmostEqual(r['achados_pequenos'], 0.0)
+        self.assertEqual(r['sobras'], 1)
+
+    def test_comparar_consigo_mesmo(self):
+        ref = [[[0, 0, 10, 100], [50, 0, 60, 20]]]
+        r = medir_resolucao.comparar(ref, ref)
+        self.assertEqual((r['achados'], r['achados_pequenos'], r['sobras']), (1.0, 1.0, 0))
+
+    def test_resolucoes_validas(self):
+        self.assertEqual(medir_resolucao.resolucoes('448,576,384'), [576, 448, 384])  # 576 primeiro: é a referência
+        self.assertEqual(medir_resolucao.resolucoes('448'), [576, 448])
+        with self.assertRaises(SystemExit):
+            medir_resolucao.resolucoes('500')
+
+    def test_demo_aceita_resolucao(self):
+        import inspect
+        self.assertIn("'--resolucao'", inspect.getsource(demo_ao_vivo.main))
+        self.assertIn('resolution=args.resolucao', inspect.getsource(demo_ao_vivo.rodar))
 
 
 if __name__ == '__main__':

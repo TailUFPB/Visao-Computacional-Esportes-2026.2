@@ -225,7 +225,7 @@ def rodar(args):
     cron = Cronometro()
     with cron.parte('carregar detector'):
         detector = RFDETRDetector(weights_path=str(weights.detector_path()), confidence=args.confianca,
-                                  optimize_inference=args.otimizar)
+                                  optimize_inference=args.otimizar, resolution=args.resolucao)
     # Mesmo filtro do pipeline: só `player`. Ver docs/task4-chaves/filtro-de-classe.md.
     nomes = detector.class_names
     pares = nomes.items() if isinstance(nomes, dict) else enumerate(nomes)
@@ -301,7 +301,7 @@ def rodar(args):
               f' (saída a {fps_video / np.ceil(regime * fps_video):.1f} fps)')
     print(f'estimativa: 60 s de transmissão levam ~{60 * fator / 60:.1f} min para processar')
     if args.medir:
-        relatorio_tempos(cron, n, fps_video, out / 'tempos.json', {'otimizar': args.otimizar, 'pular': args.pular, 'dispositivo_pose': estimador.device})
+        relatorio_tempos(cron, n, fps_video, out / 'tempos.json', {'otimizar': args.otimizar, 'resolucao': args.resolucao, 'pular': args.pular, 'dispositivo_pose': estimador.device})
         return
 
     # Sem recortes de tronco suficientes não há como agrupar cor. Isso não justifica perder a
@@ -361,7 +361,7 @@ def rodar(args):
     print(f'pessoas por frame: média {np.mean(por_frame):.1f}  mediana {np.median(por_frame):.0f}  '
           f'mín {min(por_frame)}  máx {max(por_frame)}')
     print(f'vídeo: {destino}')
-    relatorio_tempos(cron, n, fps_video, out / 'tempos.json', {'otimizar': args.otimizar, 'pular': args.pular, 'dispositivo_pose': estimador.device})
+    relatorio_tempos(cron, n, fps_video, out / 'tempos.json', {'otimizar': args.otimizar, 'resolucao': args.resolucao, 'pular': args.pular, 'dispositivo_pose': estimador.device})
 
 
 def main():
@@ -386,6 +386,9 @@ def main():
     r.add_argument('--threads', type=int, default=2)
     r.add_argument('--otimizar', action='store_true',
                    help='otimiza o detector (no Mac ficou MAIS LENTO; na GPU, meça antes de usar)')
+    r.add_argument('--resolucao', type=int, default=576, metavar='PX',
+                   help='lado da imagem do detector, múltiplo de 32 (treinado a 576). Menor é mais rápido '
+                        'e perde jogador de longe: meça com scripts/medir_resolucao.py antes de baixar')
     r.add_argument('--vazio-media', type=float, default=VAZIO_MEDIA, dest='vazio_media',
                    metavar='X', help='desiste se os primeiros frames tiverem menos de X pessoas '
                                      'por frame; 0 desliga a checagem')
@@ -396,6 +399,8 @@ def main():
     r.set_defaults(func=rodar)
 
     args = p.parse_args()
+    if getattr(args, 'resolucao', 576) % 32:
+        p.error(f'--resolucao {args.resolucao} não é múltiplo de 32 (o RF-DETR Medium recusa)')
     args.func(args)
 
 
