@@ -1206,6 +1206,7 @@ class TelaAoVivoCompletoTests(unittest.TestCase):
 
         class Falso:
             def __init__(self, args, cron, fps_fonte=None):
+                modo['args'] = args
                 self.linhas, self.entrada, self.fps_fonte, self.exibidos = [], None, 30, []
                 self.pool, self.clf, self.medidor = ThreadPoolExecutor(1), True, {'fps': 0.}
                 self.n_fluxo = self.n_intermediarios = self.n_propagadas = 0
@@ -1266,6 +1267,14 @@ class TelaAoVivoCompletoTests(unittest.TestCase):
         r = tempos['resumo']
         self.assertEqual(r['exibidos'], r['exibidos_analisados'] + r['exibidos_interpolados'])
         self.assertLessEqual(r['exibidos_analisados'], r['analisados'])
+
+    def test_propagacao_por_fluxo_desligada_por_padrao(self):
+        # 20 rodadas alternadas no PC (E2 e Final): sem ganho de identidade e ~0,5 fps mais lento
+        padrao, ligado = {'analise': .02}, {'analise': .02}
+        self._rodar(padrao, ['--segundos', '1'])
+        self._rodar(ligado, ['--segundos', '1', '--fluxo-intermediario'])
+        self.assertFalse(padrao['args'].fluxo_intermediario)
+        self.assertTrue(ligado['args'].fluxo_intermediario)
 
     def test_interpolar_nao_desliza_entre_caixas_distantes(self):
         j = lambda tid, x: {'id': tid, 'bbox': [x, 0, x + 10, 20], 'foot_px': [x + 5, 20], 'world': [x / 10, 1.], 'team': 'white'}  # noqa: E731

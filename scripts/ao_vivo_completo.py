@@ -585,8 +585,12 @@ def main():
                         'do frame seguinte ficar pronta e as marcações serem interpoladas')
     p.add_argument('--registro-a-cada', type=int, default=1, metavar='N',
                    help='registra a câmera em 1 de cada N frames analisados (máquina fraca, câmera fixa)')
-    p.add_argument('--fluxo-intermediario', action=argparse.BooleanOptionalAction, default=True,
-                   help='leva as atletas pelo fluxo óptico nos frames que a análise não alcança')
+    # Desligado por padrão: em 20 rodadas alternadas no PC (E2_130s e Final_115s, com e sem) a
+    # identidade empatou no E2 (14 certas, 5 trocas) e piorou de leve na Final (2 trocas contra 0),
+    # custando ~0,5 fps de análise. A tela já interpola as marcações entre duas análises.
+    p.add_argument('--fluxo-intermediario', action=argparse.BooleanOptionalAction, default=False,
+                   help='leva as atletas pelo fluxo óptico nos frames que a análise não alcança '
+                        '(experimental: sem ganho de identidade medido; desligado por padrão)')
     p.add_argument('--registro-paralelo', action=argparse.BooleanOptionalAction, default=True,
                    help='registra a câmera numa thread, junto com a pose')
     p.add_argument('--reid', choices=['receita', 'x1_0', 'x0_25', 'nenhum'], default='receita',
