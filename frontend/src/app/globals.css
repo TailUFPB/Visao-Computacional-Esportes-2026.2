@@ -7,14 +7,14 @@
   Superfícies se separam por degrau de tom, não por borda nem sombra.
 */
 :root {
-  --board: #100c0e;   /* fundo da prancheta */
+  --board: #100c0e; /* fundo da prancheta */
   --board-2: #1a1518; /* degrau 1: blocos */
   --board-3: #251f23; /* degrau 2: linhas alternadas, controles */
-  --chalk: #eef3ff;   /* giz: texto e linhas */
-  --mute: #aab3c5;    /* texto secundário (contraste 8:1 no fundo) */
-  --cyan: #1ec8ff;    /* marcador azul da marca: ação e dados */
-  --court: #2563eb;   /* azul TAIL: preenchimentos */
-  --red: #ff5d73;     /* marcador vermelho: anotações da jogada */
+  --chalk: #eef3ff; /* giz: texto e linhas */
+  --mute: #aab3c5; /* texto secundário (contraste 8:1 no fundo) */
+  --cyan: #1ec8ff; /* marcador azul da marca: ação e dados */
+  --court: #2563eb; /* azul TAIL: preenchimentos */
+  --red: #ff5d73; /* marcador vermelho: anotações da jogada */
   --make: #1ec8ff;
   --miss: #ff5d73;
   --line: rgb(238 243 255 / 0.16); /* só para grades de gráficos */
@@ -93,7 +93,9 @@ a {
   border-radius: 999px;
   padding: 0.85rem 1.4rem;
   font-weight: 600;
-  transition: transform 0.18s cubic-bezier(0.2, 0.7, 0.1, 1), background-color 0.18s;
+  transition:
+    transform 0.18s cubic-bezier(0.2, 0.7, 0.1, 1),
+    background-color 0.18s;
 }
 .btn:hover {
   transform: translateY(-2px);
@@ -149,22 +151,19 @@ a {
   }
 }
 
-/* Caixas da detecção aparecendo uma a uma sobre o quadro do vídeo. */
-@keyframes box-in {
+/* Risco de marcador que se desenha embaixo de uma palavra do título. */
+@keyframes marker-draw {
   from {
-    opacity: 0;
-    transform: scale(1.08);
+    stroke-dashoffset: 1;
   }
   to {
-    opacity: 1;
-    transform: none;
+    stroke-dashoffset: 0;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .box-in {
-    animation: box-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
-    transform-box: fill-box;
-    transform-origin: center;
+  .marker-draw {
+    stroke-dasharray: 1;
+    animation: marker-draw 0.7s cubic-bezier(0.6, 0, 0.2, 1) 0.55s both;
   }
 }
 
@@ -189,5 +188,23 @@ a {
   .btn {
     animation: none;
     transition: none;
+  }
+}
+
+/* Troca de página: a folha nova entra na prancheta de leve, levemente torta. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) rotate(-0.35deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page-in {
+    animation: page-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: 50% 0;
   }
 }

@@ -1,69 +1,146 @@
 import Link from "next/link";
 
 import { getGame, getGames } from "@/lib/api";
-import { fmt } from "@/lib/format";
+import { fmt, playerName } from "@/lib/format";
+import type { Player, Team } from "@/lib/types";
 
+import { CountUp } from "./count-up";
 import { DemoNotice } from "./demo-notice";
 
-/** Placar do último jogo analisado: metros corridos por time e os números da partida. */
+const HEX = /^#?[0-9a-f]{6}$/i;
+
+/** Resumo do último jogo analisado: quanto cada time correu e os destaques individuais. */
 export async function LatestScoreboard() {
   const [latest] = await getGames();
   const game = latest ? await getGame(latest.slug) : null;
   if (!game) {
     return <p className="text-mute">Nenhum jogo publicado ainda.</p>;
   }
-  const fastest = game.players.reduce((best, p) => (p.max_speed_kmh > best ? p.max_speed_kmh : best), 0);
   const [home, away] = game.teams;
+  const total = (home?.distance_m ?? 0) + (away?.distance_m ?? 0);
+  const teamOf = (p: Player) => game.teams.find((t) => t.key === p.team_key) ?? null;
+
+  const byDistance = [...game.players].sort((a, b) => b.distance_m - a.distance_m)[0];
+  const bySpeed = [...game.players].sort((a, b) => b.max_speed_kmh - a.max_speed_kmh)[0];
+  const shotsBy = new Map<number, number>();
+  for (const s of game.shots) if (s.track_id != null) shotsBy.set(s.track_id, (shotsBy.get(s.track_id) ?? 0) + 1);
+  const [shooterId, shooterCount] = [...shotsBy].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
+  const shooter = game.players.find((p) => p.track_id === shooterId);
+  const minutes = game.duration_s != null ? Math.round(game.duration_s / 60) : null;
 
   return (
-    <div className="rounded-2xl bg-board-2 px-5 py-7 sm:px-10 sm:py-10">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-mute">
-        <span>
-          Último jogo · {fmt.date(game.played_at)} · {fmt.duration(game.duration_s)} de vídeo
+    <div className="overflow-hidden rounded-2xl bg-board-2">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 bg-board-3 px-5 py-3 sm:px-10">
+        <span className="display text-2xl">{game.title}</span>
+        <span className="text-mute">
+          {fmt.date(game.played_at)}
+          {minutes != null ? ` · ${minutes} min de vídeo` : ""}
         </span>
-        <DemoNotice />
+        <DemoNotice className="sm:ml-auto" />
       </div>
-      <div className="mt-6 grid grid-cols-2 items-end gap-6 md:grid-cols-[1fr_auto_1fr]">
-        {home ? <TeamScore name={home.name} color={home.color} meters={home.distance_m} /> : null}
-        <p className="hidden pb-3 text-center text-mute md:block">
-          metros
-          <br />
-          corridos
+
+      <div className="px-5 py-7 sm:px-10 sm:py-10">
+        <h3 className="text-lg font-semibold">Quanto cada time correu</h3>
+        <div className="mt-4 grid grid-cols-2 items-end gap-6">
+          {home ? <TeamDistance team={home} /> : null}
+          {away ? <TeamDistance team={away} alignEnd /> : null}
+        </div>
+        {home && away && total > 0 ? (
+          <div
+            className="mt-5 flex h-4 gap-1"
+            role="img"
+            aria-label={`${home.name} correu ${Math.round((home.distance_m / total) * 100)}% do total`}
+          >
+            <span className="rounded-full" style={{ width: `${(home.distance_m / total) * 100}%`, background: barColor(home) }} />
+            <span className="flex-1 rounded-full" style={{ background: barColor(away) }} />
+          </div>
+        ) : null}
+        <p className="mt-4 max-w-2xl text-mute">
+          A soma do caminho de todos os jogadores do time. A IA acompanhou {game.players_count} jogadores e encontrou {game.shots_count}{" "}
+          arremessos neste vídeo.
         </p>
-        {away ? <TeamScore name={away.name} color={away.color} meters={away.distance_m} alignEnd /> : null}
+
+        <h3 className="mt-10 text-lg font-semibold">Destaques do jogo</h3>
+        <ul className="mt-4 grid gap-3 md:grid-cols-3">
+          {byDistance ? (
+            <Highlight slug={game.slug} title="Quem mais correu" player={byDistance} team={teamOf(byDistance)}>
+              <CountUp value={byDistance.distance_m} /> m
+            </Highlight>
+          ) : null}
+          {bySpeed ? (
+            <Highlight slug={game.slug} title="Pique mais rápido" player={bySpeed} team={teamOf(bySpeed)}>
+              <CountUp value={bySpeed.max_speed_kmh} digits={1} /> km/h
+            </Highlight>
+          ) : null}
+          {shooter ? (
+            <Highlight slug={game.slug} title="Quem mais arremessou" player={shooter} team={teamOf(shooter)}>
+              <CountUp value={shooterCount} /> arremessos
+            </Highlight>
+          ) : null}
+        </ul>
+
+        <Link href={`/jogos/${game.slug}`} className="btn btn-primary mt-8">
+          Abrir o jogo completo
+        </Link>
       </div>
-      <dl className="mt-8 grid grid-cols-3 gap-6 sm:max-w-2xl">
-        <Figure label="arremessos detectados" value={String(game.shots_count)} />
-        <Figure label="jogadores rastreados" value={String(game.players_count)} />
-        <Figure label="km/h, o pique mais rápido" value={fmt.num(fastest, 1)} />
-      </dl>
-      <Link href={`/jogos/${game.slug}`} className="btn btn-primary mt-8">
-        Abrir o jogo completo
-      </Link>
     </div>
   );
 }
 
-function TeamScore({ name, color, meters, alignEnd }: { name: string; color: string | null; meters: number; alignEnd?: boolean }) {
+/** Texto escuro ou claro, o que ler melhor sobre a cor do time. */
+function inkOn(hex: string) {
+  const n = parseInt(hex.replace("#", ""), 16);
+  const lum = (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  return lum > 0.45 ? "#100c0e" : "#eef3ff";
+}
+
+const barColor = (team: Team) => (team.color && HEX.test(team.color) ? team.color : "var(--mute)");
+
+function TeamDistance({ team, alignEnd }: { team: Team; alignEnd?: boolean }) {
+  const valid = team.color && HEX.test(team.color);
   return (
     <div className={alignEnd ? "text-right" : ""}>
-      <p className={`flex items-center gap-2 text-lg font-semibold ${alignEnd ? "justify-end" : ""}`}>
-        <span className="h-3 w-3 rounded-full" style={{ background: color ?? "var(--mute)" }} aria-hidden />
-        {name}
+      <p
+        className="display inline-block rounded-md px-3 py-1.5 text-xl sm:text-2xl"
+        style={valid ? { background: team.color!, color: inkOn(team.color!) } : { background: "var(--board-3)" }}
+      >
+        {team.name}
       </p>
-      <p className="display mt-1 text-[clamp(3.5rem,10vw,8rem)] leading-[0.85]">
-        {fmt.num(meters, 0)}
-        <span className="sr-only"> metros corridos</span>
+      <p className="display mt-3 text-[clamp(3rem,9vw,7rem)] leading-[0.85] whitespace-nowrap">
+        <CountUp value={team.distance_m} />
+        <span className="text-[0.45em] text-mute"> m</span>
       </p>
     </div>
   );
 }
 
-function Figure({ label, value }: { label: string; value: string }) {
+function Highlight({
+  slug,
+  title,
+  player,
+  team,
+  children,
+}: {
+  slug: string;
+  title: string;
+  player: Player;
+  team: Team | null;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex flex-col-reverse">
-      <dt className="mt-1 text-[0.9375rem] text-mute">{label}</dt>
-      <dd className="display text-4xl text-cyan sm:text-5xl">{value}</dd>
-    </div>
+    <li>
+      <Link
+        href={`/jogos/${slug}/jogadores/${player.track_id}`}
+        className="block h-full rounded-xl bg-board-3 p-5 transition-colors hover:bg-[#2f282d]"
+      >
+        <p className="text-mute">{title}</p>
+        <p className="display mt-2 text-4xl text-cyan">{children}</p>
+        <p className="mt-3 flex items-center gap-2 font-semibold">
+          <span className="h-3 w-3 rounded-full" style={{ background: team ? barColor(team) : "var(--mute)" }} aria-hidden />
+          {playerName(player)}
+          {team ? <span className="font-normal text-mute">· {team.name}</span> : null}
+        </p>
+      </Link>
+    </li>
   );
 }

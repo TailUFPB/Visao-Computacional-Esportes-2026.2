@@ -1,6 +1,8 @@
+import { PlayMarks } from "@/components/board-marks";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { MarkerTrail } from "@/components/marker-trail";
 import { HomographyDemo } from "@/components/homography-demo";
 import { PipelinePlay } from "@/components/pipeline-play";
 
@@ -47,10 +49,12 @@ const DECISIONS = [
 export default function TechnologyPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 sm:pt-12">
-      <h1 className="display text-6xl sm:text-8xl">Como funciona</h1>
+      <h1 className="display text-6xl sm:text-8xl">
+        Como funciona <PlayMarks className="ml-2" />
+      </h1>
       <p className="mt-5 max-w-2xl text-lg text-chalk">
-        O projeto tem quatro partes independentes. A parte pesada, a IA, roda uma vez por jogo na máquina da equipe; o
-        resto é leve e fica no ar de graça.
+        O projeto tem quatro partes independentes. A parte pesada, a IA, roda uma vez por jogo na máquina da equipe; o resto é leve e fica
+        no ar de graça.
       </p>
 
       <ol className="mt-12 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Caminho de um vídeo até o site">
@@ -60,7 +64,14 @@ export default function TechnologyPage() {
               <span className="display text-5xl text-cyan">{l.name}</span>
               {i < LAYERS.length - 1 ? (
                 <svg viewBox="0 0 24 12" className="hidden h-3 w-6 text-mute lg:block" aria-hidden>
-                  <path d="M0 6h20M15 1l6 5-6 5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                  <path
+                    d="M0 6h20M15 1l6 5-6 5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
                 </svg>
               ) : null}
             </p>
@@ -75,7 +86,9 @@ export default function TechnologyPage() {
         <h2 id="etapas" className="display mb-10 text-5xl sm:text-7xl">
           As oito etapas da IA
         </h2>
-        <PipelinePlay />
+        <MarkerTrail>
+          <PipelinePlay />
+        </MarkerTrail>
       </section>
 
       <section aria-labelledby="homografia" className="mt-24 sm:mt-32">
@@ -85,14 +98,13 @@ export default function TechnologyPage() {
           </h2>
           <div className="space-y-4 text-lg">
             <p>
-              O piso da quadra é um plano. Qualquer imagem de um plano se liga à vista de cima dele por uma matriz 3×3, a
-              homografia. Com ela, o ponto onde o pé do jogador toca o chão vira uma posição em metros, e daí saem
-              distância, velocidade e mapas de calor.
+              O piso da quadra é um plano. Qualquer imagem de um plano se liga à vista de cima dele por uma matriz 3×3, a homografia. Com
+              ela, o ponto onde o pé do jogador toca o chão vira uma posição em metros, e daí saem distância, velocidade e mapas de calor.
             </p>
             <p className="text-mute">
-              A equipe testou quatro formas de calcular essa matriz. A escolhida usa pontos, linhas e arcos da quadra e
-              errou em média 5 a 7 cm em pontos de conferência. Tudo virou uma biblioteca aberta, independente do resto do
-              projeto, que serve para qualquer esporte de quadra.
+              A equipe testou quatro formas de calcular essa matriz. A escolhida usa pontos, linhas e arcos da quadra e errou em média 5 a 7
+              cm em pontos de conferência. Tudo virou uma biblioteca aberta, independente do resto do projeto, que serve para qualquer
+              esporte de quadra.
             </p>
             <Link href={`${REPO}/tree/main/libs/homography`} className="inline-block text-cyan underline">
               Ler a documentação da biblioteca court-homography
@@ -100,7 +112,9 @@ export default function TechnologyPage() {
           </div>
         </div>
         <div className="mt-10">
-          <HomographyDemo />
+          <MarkerTrail>
+            <HomographyDemo />
+          </MarkerTrail>
         </div>
       </section>
 

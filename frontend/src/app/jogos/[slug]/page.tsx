@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { DemoNotice } from "@/components/demo-notice";
 import { GameExplorer } from "@/components/game-explorer";
+import { ShotTimeline } from "@/components/shot-timeline";
 import { getGame, getGames } from "@/lib/api";
 import { fmt } from "@/lib/format";
 
@@ -63,6 +64,7 @@ async function GameView({ params }: { params: Promise<{ slug: string }> }) {
           ))}
         </div>
       </header>
+      <ShotTimeline game={game} />
       <GameExplorer game={game} />
     </>
   );

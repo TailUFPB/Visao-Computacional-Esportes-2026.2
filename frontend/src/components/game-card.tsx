@@ -1,15 +1,27 @@
 import Link from "next/link";
 
+import { getGame } from "@/lib/api";
 import { fmt } from "@/lib/format";
 import type { GameSummary } from "@/lib/types";
 
-/** Uma linha da lista de jogos: título grande à esquerda, os três números à direita. */
-export function GameCard({ game }: { game: GameSummary }) {
+import { Court } from "./court";
+
+/** Uma linha da lista de jogos: a quadra com o mapa de calor, o título e os três números. */
+export async function GameCard({ game }: { game: GameSummary }) {
+  const detail = await getGame(game.slug);
   return (
     <Link
       href={`/jogos/${game.slug}`}
-      className="group grid grid-cols-1 gap-4 rounded-xl bg-board-2 px-5 py-5 transition-colors hover:bg-board-3 sm:px-7 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+      className="group grid grid-cols-1 gap-x-6 gap-y-4 rounded-xl bg-board-2 px-5 py-5 transition-colors hover:bg-board-3 sm:px-7 md:grid-cols-[7.5rem_minmax(0,1fr)_auto] md:items-center"
     >
+      <Court
+        template={game.court_template}
+        width={game.court_width_m}
+        length={game.court_length_m}
+        heatmap={detail?.heatmap}
+        title={`Mapa de calor de ${game.title}`}
+        className="hidden w-full transition-transform duration-300 group-hover:scale-110 md:block"
+      />
       <div className="min-w-0">
         <p className="text-[0.9375rem] text-mute">
           {game.league ?? "Liga não informada"} · <time dateTime={game.played_at ?? undefined}>{fmt.date(game.played_at)}</time>
