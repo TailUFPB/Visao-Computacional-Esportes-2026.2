@@ -48,10 +48,8 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 
 from src.actions.learned_shooting_classifier import (
     DEFAULT_SHOOTING_MODEL_PATH,
-    LearnedShootingClassifier,
     ShootingModelBundle,
 )
-from src.actions.shooting_state_manager import ShootingStateManager
 from src.actions.shot_dataset import (
     LABEL_SHOT,
     LABEL_UNSURE,
@@ -63,9 +61,14 @@ from src.actions.shot_dataset import (
     load_clips,
     load_rims,
     match_events,
-    replay_game,
 )
 from src.actions.shot_dataset.events import ShotEvent
+from src.actions.shot_dataset.window_cache import (
+    WindowScores,
+    load_or_build_game_windows,
+    prebuild_game_windows,
+    score_shots,
+)
 from src.actions.shot_dataset.training import (
     EVENT_SWEEP,
     EXIT_TO_ENTER_RATIO,
@@ -98,6 +101,8 @@ def parse_args() -> argparse.Namespace:
                         help="Com que jogos treinar o detector: todos os do dataset ou só os reanotados.")
     parser.add_argument("--window", type=int, default=30)
     parser.add_argument("--min-crop-height", type=int, default=64)
+    parser.add_argument("--workers", type=int, default=4,
+                        help="Processos para montar o cache de janelas dos jogos que ainda não têm.")
     parser.add_argument("--tolerance", type=float, default=1.0)
     parser.add_argument("--refractory", type=int, default=45)
     parser.add_argument("--prod-model", type=Path, default=Path(DEFAULT_SHOOTING_MODEL_PATH))
@@ -241,6 +246,15 @@ def wilson(k: int, n: int, z: float = 1.96) -> Tuple[float, float]:
     return (round(max(0.0, c - h), 3), round(min(1.0, c + h), 3))
 
 
+def pose_scores(layout: ShotDatasetLayout, game_id: str, model, window: int, min_crop_height: int) -> WindowScores:
+    """Scores do detector de pose por detecção, lidos do cache de janelas.
+
+    Dá o mesmo que o replay_game com LearnedShootingClassifier(model, min_window_frames=window),
+    mas o replay roda uma vez por jogo (window_cache.py) e cada modelo é só uma previsão em lote.
+    """
+    return score_shots(load_or_build_game_windows(layout, game_id, window, min_crop_height), model)
+
+
 def main() -> int:
     args = parse_args()
     layout = ShotDatasetLayout(args.dataset_dir)
@@ -333,6 +347,7 @@ def main() -> int:
         "type_given_shot": {"per_type": type_only, "confusion": confusion.tolist(), "labels": TYPES},
         "pools": {},
     }
+    prebuild_game_windows(layout, eval_games, args.window, args.min_crop_height, workers=args.workers)
     for pool_name in args.pools:
         pool = set(all_games) if pool_name == "todos" else set(typed)
         print(f"\n[*] detector treinado com: {pool_name} ({len(pool)} jogos)", flush=True)
@@ -341,11 +356,9 @@ def main() -> int:
             train = np.isin(windows.groups, sorted(pool - {g}))
             model = make_gbm(0).fit(windows.X[train], windows.y[train])
             tracks, _ = load(g)
-            manager = ShootingStateManager(
-                LearnedShootingClassifier(model, min_window_frames=args.window), window_size=args.window)
-            replay = replay_game(tracks, manager, min_crop_height_px=args.min_crop_height)
-            runs.append(GameRun(g, tracks, replay))
-            print(f"    {g}: reprocessado", flush=True)
+            scores = pose_scores(layout, g, model, args.window, args.min_crop_height)
+            runs.append(GameRun(g, tracks, scores))
+            print(f"    {g}: pontuado", flush=True)
 
         def score(enter: float):
             total = Counter()

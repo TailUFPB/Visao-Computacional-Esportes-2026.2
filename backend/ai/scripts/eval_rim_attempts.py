@@ -41,8 +41,6 @@ silence_library_noise()
 import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
 
-from src.actions.learned_shooting_classifier import LearnedShootingClassifier
-from src.actions.shooting_state_manager import ShootingStateManager
 from src.actions.shot_dataset import (
     LABEL_SHOT,
     LABEL_UNSURE,
@@ -54,16 +52,16 @@ from src.actions.shot_dataset import (
     load_rims,
     match_events,
     merge_new_clips,
-    replay_game,
     save_clips,
 )
 from src.actions.shot_dataset.events import ShotEvent
 from src.actions.shot_dataset.training import EVENT_SWEEP, EXIT_TO_ENTER_RATIO, make_gbm
+from src.actions.shot_dataset.window_cache import prebuild_game_windows
 from src.detectors.players.classes import BALL, PLAYER_BOX_OUT, PLAYER_CLASS_IDS
 
 from eval_shot_types import (
     TYPE_FEATURES, TYPE_PT, TYPES, assign_events, group_totals, parse_groups, prf, rim_at, type_features,
-    typed_games, wilson,
+    pose_scores, typed_games, wilson,
 )
 
 PLAYERS = PLAYER_CLASS_IDS | {PLAYER_BOX_OUT}
@@ -82,6 +80,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--top", type=int, default=2, help="Candidatos a arremessador por episódio.")
     p.add_argument("--window", type=int, default=30)
     p.add_argument("--min-crop-height", type=int, default=64)
+    p.add_argument("--workers", type=int, default=4,
+                   help="Processos para montar o cache de janelas dos jogos que ainda não têm.")
     p.add_argument("--refractory", type=int, default=45)
     p.add_argument("--tolerance", type=float, default=1.0)
     p.add_argument("--export-unlabeled", action="store_true",
@@ -280,14 +280,13 @@ def main() -> int:
     z = np.load(cache)
     WX, Wy, Wg = z["X"], z["y"], z["groups"]
     pose_scored = {}
+    prebuild_game_windows(layout, games, args.window, args.min_crop_height, workers=args.workers)
     for g in games:
         train = Wg != g
         model = make_gbm(0).fit(WX[train], Wy[train])
         tracks = GameTracks.load(layout.tracks_path(g))
-        manager = ShootingStateManager(LearnedShootingClassifier(model, min_window_frames=args.window),
-                                       window_size=args.window)
-        pose_scored[g] = (tracks, replay_game(tracks, manager, min_crop_height_px=args.min_crop_height))
-        print(f"    pose {g}: reprocessado", flush=True)
+        pose_scored[g] = (tracks, pose_scores(layout, g, model, args.window, args.min_crop_height))
+        print(f"    pose {g}: pontuado", flush=True)
 
     def pose_events(enter):
         return {g: detect_events(t, rp, enter, enter * EXIT_TO_ENTER_RATIO, refractory_frames=args.refractory)
