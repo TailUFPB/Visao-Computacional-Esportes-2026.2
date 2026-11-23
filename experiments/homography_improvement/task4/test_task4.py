@@ -1217,8 +1217,9 @@ class TelaAoVivoCompletoTests(unittest.TestCase):
 
             def analisar(self, i, im):
                 time.sleep(modo.get('analise', .1))
-                linha = {'frame': i, 'valid': True, 'reason': 'ok', 'camera_to_world': np.eye(3).tolist(),
-                         'players': [{'id': 1, 'bbox': [i, 0, i + 10, 20], 'foot_px': [i, 20], 'world': [i / 10, 1.], 'team': 'white'}]}
+                linha = {'frame': i, 'valid': True, 'reason': 'ok', 'camera_to_world': np.eye(3).tolist(), 'items': [],
+                         'players': [{'id': 1, 'detection_index': 0, 'bbox': [i, 0, i + 10, 20], 'foot_px': [i, 20],
+                                      'world': [i / 10, 1.], 'team': 'white', 'projectable': True}]}
                 self.linhas.append(linha)
                 return linha
 
@@ -1250,7 +1251,7 @@ class TelaAoVivoCompletoTests(unittest.TestCase):
 
     def test_erro_na_tela_entrega_relatorio_e_rastreamento(self):
         out, tempos, saida = self._rodar({'erro_desenho': 5})
-        self.assertIn('erro na tela: KeyError', tempos['resumo']['parada'])
+        self.assertIn("erro na tela: KeyError: 'foot_px'", tempos['resumo']['parada'])  # o erro plantado, não outro
         self.assertTrue((saida / 'ao_vivo.jsonl').exists())
 
     def test_fonte_que_demora_a_abrir_nao_vira_fonte_parada(self):
@@ -1259,8 +1260,11 @@ class TelaAoVivoCompletoTests(unittest.TestCase):
         self.assertGreater(tempos['resumo']['analisados'], 5)
 
     def test_tela_lenta_nao_acumula_atraso(self):
-        out, tempos, _ = self._rodar({'desenho': .15, 'analise': .12})
+        # sem a segunda passada, que acrescenta a própria espera ao atraso (--preencher)
+        out, tempos, _ = self._rodar({'desenho': .15, 'analise': .12}, ['--preencher', '0'])
         self.assertLess(tempos['resumo']['atraso_p90_s'], 1.)
+        _, tempos, _ = self._rodar({'desenho': .15, 'analise': .12}, ['--preencher', '1'])
+        self.assertLess(tempos['resumo']['atraso_p90_s'], 1. + 1.)
 
     def test_conta_interpoladas_pelo_que_foi_exibido(self):
         out, tempos, _ = self._rodar({}, ['--segundos', '3'])
@@ -1329,6 +1333,62 @@ class RunGameWindowsTests(unittest.TestCase):
         self.assertGreaterEqual(len(chamadas), 3)
         for c in chamadas:
             self.assertIn('newline', {k.arg for k in c.keywords}, ast.unparse(c)[:80])
+
+
+class PreenchedorTests(unittest.TestCase):
+    """A segunda passada em janela (Preenchedor) é a rodada 4 congelada (offline_refine.fill):
+    com a janela cobrindo as lacunas, dá o mesmo resultado do trecho inteiro, frame a frame."""
+
+    def _rodar(self, trecho, espera):
+        import copy
+        import r4_eval
+        import offline_refine
+        if not (ROOT / 'outputs/task4' / trecho / 'tracking_v2_r2pose/features.jsonl').exists():
+            self.skipTest(f'sem as features de {trecho} nesta máquina')
+        clip = r4_eval.load(trecho)
+        params = json.loads((HERE / 'r4_frozen.json').read_text())['parameters']['fill']
+        offline = offline_refine.fill(clip['rows'], clip['features'], **params)
+        pre = ao_vivo_completo.Preenchedor(espera, 15, params)
+        saida = []
+        for r, f in zip(clip['rows'], clip['features']):
+            linha = copy.deepcopy(r)
+            linha['items'] = f['items']
+            saida += pre.entrar(linha)
+        saida += pre.terminar()
+
+        def chave(p):
+            return (-1 if p['id'] is None else p['id'], p['detection_index'], bool(p.get('interpolated')), round(p['bbox'][0], 3))
+        self.assertEqual([l['frame'] for l in saida], [r['frame'] for r in offline])
+        return sum(sorted(map(chave, a['players'])) == sorted(map(chave, b['players'])) for a, b in zip(saida, offline)), len(offline)
+
+    def test_janela_de_3s_igual_a_rodada_4_em_arquivo(self):
+        # partindo das jogadoras já preenchidas, a janela preenchia por cima de si mesma: 854/900
+        iguais, total = self._rodar('Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_130s', 45)
+        self.assertEqual(iguais, total)
+
+    def test_janela_de_1s_so_perde_lacuna_que_fecha_depois(self):
+        iguais, total = self._rodar('Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_130s', 15)
+        self.assertGreaterEqual(iguais, total - 3)
+
+    def test_sem_espera_nao_mexe(self):
+        pre = ao_vivo_completo.Preenchedor(0, 15, {'max_gap': 15})
+        linhas = [{'frame': k, 'valid': True, 'items': [], 'players': [{'id': 1, 'detection_index': 0, 'bbox': [0, 0, 1, 1]}]}
+                  for k in (0, 5)]
+        antes = [list(l['players']) for l in linhas]
+        saida = pre.entrar(linhas[0]) + pre.entrar(linhas[1]) + pre.terminar()
+        self.assertEqual([l['players'] for l in saida], antes)
+
+    def test_tela_nao_desenha_duas_vezes_a_mesma_atleta(self):
+        estimada = {'id': 4, 'bbox': [100, 100, 160, 300], 'interpolated': True}
+        cobre = {'id': None, 'bbox': [105, 102, 165, 302]}
+        longe = {'id': None, 'bbox': [500, 100, 560, 300]}
+        vista = {'id': 2, 'bbox': [102, 101, 162, 301]}
+        linha = {'frame': 7, 'players': [estimada, cobre, longe, vista]}
+        tela = ao_vivo_completo.sem_duplicata_na_tela(linha)
+        self.assertEqual(tela['players'], [estimada, longe, vista])
+        self.assertEqual(linha['players'], [estimada, cobre, longe, vista])  # o rastreamento gravado não muda
+        sem_estimada = {'frame': 8, 'players': [cobre, longe]}
+        self.assertIs(ao_vivo_completo.sem_duplicata_na_tela(sem_estimada), sem_estimada)
 
 
 if __name__ == '__main__':

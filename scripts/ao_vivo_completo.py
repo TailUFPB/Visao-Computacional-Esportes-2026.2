@@ -547,11 +547,15 @@ class Preenchedor:
                 self.opcoes[chave] = round(self.opcoes[chave] * escala)
         self.contexto = max(self.opcoes.get('detect_gap') or 0, self.opcoes.get('max_gap', 15))
         self.linhas, self.soltas = [], 0  # janela (contexto já solto + pendentes) e quantas já saíram
+        # jogadoras como o rastreador entregou, por linha: o fill sempre parte delas, como em arquivo.
+        # Partir das já preenchidas (as linhas de contexto) preenchia por cima do próprio preenchimento.
+        self.crus = {}
         self.religadas = self.estimadas = self.cheias_antes = self.cheias_depois = self.validas = 0
 
     def entrar(self, linha):
         """Guarda a linha e devolve as que já esperaram o bastante, em ordem, preenchidas."""
         self.linhas.append(linha)
+        self.crus[id(linha)] = list(linha['players'])
         return self._soltar(linha['frame'] - self.espera)
 
     def terminar(self):
@@ -570,11 +574,11 @@ class Preenchedor:
             itens = [{'items': []} for _ in range(n)]
             for l in self.linhas:
                 k = l['frame'] - base
-                densas[k] = {'frame': k, 'valid': l['valid'], 'players': l['players']}
-                itens[k] = {'items': l['items']}
+                densas[k] = {'frame': k, 'valid': l['valid'], 'players': self.crus[id(l)]}
+                itens[k] = {'items': l.get('items', [])}
             cheias = self.fill(densas, itens, **self.opcoes)
             for l in prontas:
-                antes = l['players']
+                antes = self.crus[id(l)]
                 l['players'] = cheias[l['frame'] - base]['players']
                 if l['valid']:
                     self.validas += 1
@@ -587,6 +591,8 @@ class Preenchedor:
         # fica na janela só o contexto que uma lacuna ainda aberta pode precisar
         pendente = self.linhas[self.soltas]['frame'] if self.soltas < len(self.linhas) else self.linhas[-1]['frame']
         fora = sum(l['frame'] < pendente - self.contexto for l in self.linhas[:self.soltas])
+        for l in self.linhas[:fora]:
+            del self.crus[id(l)]
         self.linhas, self.soltas = self.linhas[fora:], self.soltas - fora
         return prontas
 
