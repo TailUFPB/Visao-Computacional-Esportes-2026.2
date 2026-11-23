@@ -28,6 +28,9 @@ import shutil
 import subprocess
 import sys
 import time
+
+T_INICIO = time.perf_counter()  # antes das importações pesadas: fecha a conta do processo inteiro
+from contextlib import contextmanager
 from pathlib import Path
 
 import cv2
@@ -51,6 +54,73 @@ def programa(nome, pasta=None, procurar=shutil.which):
     return procurar(nome)
 VAZIO_MEDIA = 1.0  # pessoas por frame abaixo das quais não é jogo
 CORES = {0: (80, 80, 240), 1: (90, 220, 90), 2: (240, 200, 80), -1: (160, 160, 160)}
+
+
+# Fases que um ao vivo de verdade paga a cada frame. Ficam de fora a carga inicial (modelos,
+# aquecimento, ajuste das cores) e a segunda leitura do vídeo, que só existe porque este demo
+# infere tudo primeiro e desenha depois.
+POR_FRAME = ['ler', 'detector', 'pose', 'tronco', 'classificar times', 'desenhar', 'gravar vídeo']
+
+
+class Cronometro:
+    """Soma o tempo gasto em cada fase."""
+
+    def __init__(self, relogio=time.perf_counter):
+        self.relogio, self.t = relogio, {}
+
+    @contextmanager
+    def parte(self, nome):
+        t0 = self.relogio()
+        try:
+            yield
+        finally:
+            self.t[nome] = self.t.get(nome, 0.0) + self.relogio() - t0
+
+
+def cronometrado(itens, cron, nome):
+    """Repassa os itens de um gerador contando o tempo de produzir cada um (ler e decodificar o frame)."""
+    it = iter(itens)
+    while True:
+        with cron.parte(nome):
+            try:
+                item = next(it)
+            except StopIteration:
+                return
+        yield item
+
+
+def ao_vivo(tempos, n, fps_fonte):
+    """Custo por frame de um ao vivo que lê, infere, classifica e desenha cada frame na hora:
+    (segundos por frame, frames por segundo, 1 de cada quantos frames da fonte dá para processar)."""
+    if not n:
+        return 0.0, 0.0, 1
+    por_frame = sum(tempos.get(f, 0.0) for f in POR_FRAME) / n
+    pular = max(1, int(np.ceil(por_frame * fps_fonte - 1e-9)))
+    return por_frame, (1 / por_frame if por_frame else 0.0), pular
+
+
+def relatorio_tempos(cron, n, fps_fonte, destino, extra):
+    total = sum(cron.t.values())
+    print('\nTEMPOS POR FASE  (segundos no total, por frame, % do tempo medido)')
+    for nome, s in cron.t.items():
+        por = f'{s / n:.4f}' if n and nome in POR_FRAME + ['ler (desenho)'] else '      '
+        print(f'  {nome:<20} {s:8.2f} s  {por}  {100 * s / total if total else 0:5.1f}%')
+    por_frame, fps, pular = ao_vivo(cron.t, n, fps_fonte)
+    faltam = [f for f in POR_FRAME if f not in cron.t]
+    print(f'AO VIVO, frame a frame: {por_frame:.3f} s/frame = {fps:.1f} fps; fonte a {fps_fonte:.0f} fps -> '
+          f'processa 1 de cada {pular} (--pular {pular})'
+          + (f'  [sem {", ".join(faltam)}: só a inferência]' if faltam else ''))
+    destino.write_text(json.dumps({'fases_s': cron.t, 'frames': n, 'fps_fonte': fps_fonte,
+                                   'ao_vivo_s_por_frame': por_frame, 'ao_vivo_fps': fps,
+                                   'pular_para_acompanhar': pular, 'fora_da_conta': faltam, **extra},
+                                  indent=2, ensure_ascii=False), encoding='utf-8')
+    processo = time.perf_counter() - T_INICIO
+    print(f'processo inteiro até aqui: {processo:.1f} s; fora das fases acima: {processo - total:.1f} s '
+          '(importar bibliotecas, abrir o vídeo, gravar os caches)')
+    dados = json.loads(destino.read_text(encoding='utf-8'))
+    dados['processo_s'] = processo
+    destino.write_text(json.dumps(dados, indent=2, ensure_ascii=False), encoding='utf-8')
+    print(f'tempos: {destino}')
 
 
 def aquecer_pose(estimador, ate=16):
@@ -146,27 +216,32 @@ def rodar(args):
 
     # O pipeline da Task 4 roda sem otimizar, para o cache ficar bit-a-bit reprodutível. Numa
     # demo isso não importa e a otimização vale: meça com --medir antes e depois.
-    detector = RFDETRDetector(weights_path=str(weights.detector_path()), confidence=args.confianca,
-                              optimize_inference=args.otimizar)
+    cron = Cronometro()
+    with cron.parte('carregar detector'):
+        detector = RFDETRDetector(weights_path=str(weights.detector_path()), confidence=args.confianca,
+                                  optimize_inference=args.otimizar)
     # Mesmo filtro do pipeline: só `player`. Ver docs/task4-chaves/filtro-de-classe.md.
     nomes = detector.class_names
     pares = nomes.items() if isinstance(nomes, dict) else enumerate(nomes)
     ids_jogador = {int(k) for k, v in pares if str(v).lower() == 'player'}
     from devices import torch_device
-    estimador = PoseEstimator(weights_path=str(weights.pose_path()), image_size=256,
-                              keypoint_conf_threshold=.4, device=torch_device('pose'))
+    with cron.parte('carregar pose'):
+        estimador = PoseEstimator(weights_path=str(weights.pose_path()), image_size=256,
+                                  keypoint_conf_threshold=.4, device=torch_device('pose'))
     if estimador.device != 'cpu':  # na CPU não há esse custo
         print('aquecendo a pose para lotes de 1 a 16 jogadores...', flush=True)
-        aquecer_pose(estimador)
+        with cron.parte('aquecer pose'):
+            aquecer_pose(estimador)
 
     limite = args.medir or None
     t0 = time.perf_counter()
     t_regime = None  # tempo após o primeiro frame, que carrega o warm-up dos modelos
     quadros, deteccoes, poses, recortes_ajuste, frames_proc = [], [], [], [], []
-    for k, (i, im) in enumerate(frames(args.video, limite, args.pular)):
+    for k, (i, im) in enumerate(cronometrado(frames(args.video, limite, args.pular), cron, 'ler')):
         if k == 1:
             t_regime = time.perf_counter()
-        ds = [d for d in detector.detect(im) if int(d[5]) in ids_jogador]
+        with cron.parte('detector'):
+            ds = [d for d in detector.detect(im) if int(d[5]) in ids_jogador]
         crops, origens, caixas, indices = [], [], [], []
         for j, d in enumerate(ds):
             x1, y1, x2, y2 = d[:4]
@@ -178,9 +253,11 @@ def rodar(args):
             crops.append(im[b:e, a:c]); origens.append((a, b))
             caixas.append(np.array(d[:4])); indices.append(j)
         ps = [None] * len(ds)
-        for idx, p in zip(indices, estimador.estimate_on_crops(crops, origens, caixas)):
-            ps[idx] = p
-        troncos = [torso_crop(im, d, p) for d, p in zip(ds, ps)]
+        with cron.parte('pose'):
+            for idx, p in zip(indices, estimador.estimate_on_crops(crops, origens, caixas)):
+                ps[idx] = p
+        with cron.parte('tronco'):
+            troncos = [torso_crop(im, d, p) for d, p in zip(ds, ps)]
         deteccoes.append(ds); poses.append(ps); quadros.append(troncos); frames_proc.append(i)
         if k % PASSO_AJUSTE == 0:
             recortes_ajuste += [t for d, t in zip(ds, troncos) if d[4] >= .6 and t.size]
@@ -218,6 +295,7 @@ def rodar(args):
               f' (saída a {fps_video / np.ceil(regime * fps_video):.1f} fps)')
     print(f'estimativa: 60 s de transmissão levam ~{60 * fator / 60:.1f} min para processar')
     if args.medir:
+        relatorio_tempos(cron, n, fps_video, out / 'tempos.json', {'otimizar': args.otimizar, 'pular': args.pular, 'dispositivo_pose': estimador.device})
         return
 
     # Sem recortes de tronco suficientes não há como agrupar cor. Isso não justifica perder a
@@ -226,7 +304,8 @@ def rodar(args):
     if len(recortes_ajuste) >= args.grupos:
         clf = TeamClassifierColor(n_groups=args.grupos, torso_band=(0., 1.))
         try:
-            clf.fit(recortes_ajuste)
+            with cron.parte('ajustar times'):
+                clf.fit(recortes_ajuste)
             print(f'times ajustados em {len(recortes_ajuste)} recortes')
         except ValueError as e:
             clf = None
@@ -241,7 +320,8 @@ def rodar(args):
             rotulos.append([-1] * len(troncos))
             continue
         validos = [t for t in troncos if t.size]
-        times, _ = clf.predict_with_confidence(validos) if validos else ([], [])
+        with cron.parte('classificar times'):
+            times, _ = clf.predict_with_confidence(validos) if validos else ([], [])
         it = iter(times)
         rotulos.append([int(next(it)) if t.size else -1 for t in troncos])
 
@@ -255,23 +335,27 @@ def rodar(args):
 
     destino = str(out / 'videos/demo.mp4')
     escritor = None
-    for k, (i, im) in enumerate(frames(args.video, n, args.pular)):
+    for k, (i, im) in enumerate(cronometrado(frames(args.video, n, args.pular), cron, 'ler (desenho)')):
         if escritor is None:
             escritor = cv2.VideoWriter(destino, cv2.VideoWriter_fourcc(*'mp4v'), fps_saida,
                                        (im.shape[1], im.shape[0]))
-        for d, g in zip(deteccoes[k], rotulos[k]):
-            x1, y1, x2, y2 = (int(round(v)) for v in d[:4])
-            cor = CORES.get(g, CORES[-1])
-            cv2.rectangle(im, (x1, y1), (x2, y2), cor, 2)
-            cv2.putText(im, f'g{g}', (x1, y1 - 4), 0, .5, cor, 2)
-        escritor.write(im)
+        with cron.parte('desenhar'):
+            for d, g in zip(deteccoes[k], rotulos[k]):
+                x1, y1, x2, y2 = (int(round(v)) for v in d[:4])
+                cor = CORES.get(g, CORES[-1])
+                cv2.rectangle(im, (x1, y1), (x2, y2), cor, 2)
+                cv2.putText(im, f'g{g}', (x1, y1 - 4), 0, .5, cor, 2)
+        with cron.parte('gravar vídeo'):
+            escritor.write(im)
     if escritor:
-        escritor.release()
+        with cron.parte('gravar vídeo'):
+            escritor.release()
 
     por_frame = [len(d) for d in deteccoes]
     print(f'pessoas por frame: média {np.mean(por_frame):.1f}  mediana {np.median(por_frame):.0f}  '
           f'mín {min(por_frame)}  máx {max(por_frame)}')
     print(f'vídeo: {destino}')
+    relatorio_tempos(cron, n, fps_video, out / 'tempos.json', {'otimizar': args.otimizar, 'pular': args.pular, 'dispositivo_pose': estimador.device})
 
 
 def main():
@@ -295,7 +379,7 @@ def main():
     r.add_argument('--confianca', type=float, default=.2)
     r.add_argument('--threads', type=int, default=2)
     r.add_argument('--otimizar', action='store_true',
-                   help='otimiza o detector (medido MAIS LENTO nesta máquina; meça antes de usar)')
+                   help='otimiza o detector (no Mac ficou MAIS LENTO; na GPU, meça antes de usar)')
     r.add_argument('--vazio-media', type=float, default=VAZIO_MEDIA, dest='vazio_media',
                    metavar='X', help='desiste se os primeiros frames tiverem menos de X pessoas '
                                      'por frame; 0 desliga a checagem')

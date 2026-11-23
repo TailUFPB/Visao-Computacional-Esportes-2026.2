@@ -558,5 +558,48 @@ class AquecimentoTests(unittest.TestCase):
         self.assertLess(diagnostico_pc.cronometrar(fn, imagens, 3), .01)
 
 
+class TemposDemoTests(unittest.TestCase):
+    """O demo separa o tempo de cada fase e estima o custo frame a frame de um ao vivo de verdade,
+    sem a carga inicial nem a segunda leitura do vídeo que só existe no modo gravado."""
+
+    def _relogio(self, passos):
+        it = iter(passos)
+        return lambda: next(it)
+
+    def test_cronometro_soma_por_fase(self):
+        c = demo_ao_vivo.Cronometro(self._relogio([0, 1, 10, 13, 20, 22]))
+        with c.parte('detector'):
+            pass
+        with c.parte('pose'):
+            pass
+        with c.parte('detector'):
+            pass
+        self.assertEqual(c.t, {'detector': 3, 'pose': 3})
+
+    def test_cronometro_registra_mesmo_com_erro(self):
+        c = demo_ao_vivo.Cronometro(self._relogio([0, 5]))
+        with self.assertRaises(ValueError):
+            with c.parte('ajuste'):
+                raise ValueError
+        self.assertEqual(c.t['ajuste'], 5)
+
+    def test_leitura_cronometrada_conta_cada_frame(self):
+        c = demo_ao_vivo.Cronometro()
+        self.assertEqual(list(demo_ao_vivo.cronometrado(iter([1, 2, 3]), c, 'ler')), [1, 2, 3])
+        self.assertIn('ler', c.t)
+
+    def test_ao_vivo_soma_so_o_custo_por_frame(self):
+        t = {'carregar detector': 30.0, 'aquecer pose': 16.0, 'ajustar times': 4.0, 'ler (desenho)': 9.0,
+             'ler': 9.0, 'detector': 36.0, 'pose': 9.0, 'tronco': 1.0, 'classificar times': 4.5,
+             'desenhar': 4.5, 'gravar vídeo': 9.0}
+        por_frame, fps, pular = demo_ao_vivo.ao_vivo(t, 450, 15)
+        self.assertAlmostEqual(por_frame, 73.0 / 450)
+        self.assertAlmostEqual(fps, 450 / 73.0)
+        self.assertEqual(pular, 3)  # 15 fps * 0,162 s = 2,4 -> 1 de cada 3
+
+    def test_ao_vivo_sem_frames(self):
+        self.assertEqual(demo_ao_vivo.ao_vivo({}, 0, 15), (0.0, 0.0, 1))
+
+
 if __name__ == '__main__':
     unittest.main()
