@@ -848,5 +848,82 @@ class AoVivoTests(unittest.TestCase):
         self.assertIn('TeamClassifierColor', inspect.getsource(ao_vivo.Analisador.__init__))
 
 
+def _optical_boxes_antigo(previous, current, boxes):
+    """Cópia da versão original de tracking_v2.optical_boxes (até o b4251de), a referência da equivalência."""
+    result = []
+    for box in boxes:
+        x1, y1, x2, y2 = np.asarray(box[:4], int); w = x2 - x1; h = y2 - y1
+        mask = np.zeros(previous.shape, np.uint8)
+        a, b = max(0, int(x1 + .15 * w)), min(previous.shape[1], int(x2 - .15 * w))
+        c, d = max(0, int(y1 + .08 * h)), min(previous.shape[0], int(y1 + .70 * h))
+        mask[c:d, a:b] = 255
+        points = cv2.goodFeaturesToTrack(previous, 40, .015, 4, mask=mask)
+        output = None
+        if points is not None and len(points) >= 5:
+            moved, status, _ = cv2.calcOpticalFlowPyrLK(previous, current, points, None, winSize=(21, 21), maxLevel=3)
+            back, back_status, _ = cv2.calcOpticalFlowPyrLK(current, previous, moved, None, winSize=(21, 21), maxLevel=3)
+            good = (status.ravel() == 1) & (back_status.ravel() == 1) & (np.linalg.norm(back - points, axis=2).ravel() < 1.5)
+            if good.sum() >= 5:
+                delta = (moved - points)[good, 0]; shift = np.median(delta, axis=0)
+                residual = np.linalg.norm(delta - shift, axis=1)
+                if np.median(residual) < max(7, .08 * h) and np.linalg.norm(shift) < max(80, .7 * h):
+                    output = {'bbox': (np.asarray(box[:4]) + np.tile(shift, 2)).tolist(), 'points': int(good.sum()),
+                              'spread_px': float(np.median(residual))}
+        result.append(output)
+    return result
+
+
+class FluxoOpticoTests(unittest.TestCase):
+    """optical_boxes rápido (cantos só no recorte da caixa, um Lucas-Kanade para todas as caixas)
+    tem de dar exatamente o mesmo resultado da versão original."""
+
+    TRECHOS = ['Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_130s', 'Paulista_Final_Jogo_00h25_BRANCO_vs_AZUL_115s']
+
+    def _pares(self, trecho, n=12, passo=7):
+        video = ROOT / 'videos/paulista/trechos' / f'{trecho}.mp4'
+        cache = ROOT / 'outputs/task4' / trecho / 'cache/detections.jsonl'
+        if not video.is_file() or not cache.is_file():
+            self.skipTest(f'sem {trecho} nesta máquina')
+        dets = [json.loads(l)['detections'] for l in cache.read_text().splitlines()]
+        cap = cv2.VideoCapture(str(video))
+        cinzas = [cv2.cvtColor(cap.read()[1], cv2.COLOR_BGR2GRAY) for _ in range(n * passo + 1)]
+        return [(cinzas[k - 1], cinzas[k], dets[k - 1]) for k in range(1, n * passo + 1, passo)]
+
+    def test_igual_a_versao_original_em_frames_reais(self):
+        from tracking_v2 import optical_boxes
+        caixas = 0
+        for trecho in self.TRECHOS:
+            for anterior, atual, ds in self._pares(trecho):
+                self.assertEqual(optical_boxes(anterior, atual, ds), _optical_boxes_antigo(anterior, atual, ds))
+                caixas += len(ds)
+        self.assertGreater(caixas, 100)
+
+    def test_caixas_na_borda_e_degeneradas(self):
+        from tracking_v2 import optical_boxes
+        anterior, atual, _ = self._pares(self.TRECHOS[0], n=1)[0]
+        h, w = anterior.shape
+        ds = [[-20, -10, 40, 90, .9, 3], [w - 30, h - 50, w + 20, h + 10, .9, 3], [10, 10, 10, 10, .9, 3],
+              [100, 100, 101, 400, .9, 3], [300, 200, 380, 420, .9, 3]]
+        self.assertEqual(optical_boxes(anterior, atual, ds), _optical_boxes_antigo(anterior, atual, ds))
+        self.assertEqual(optical_boxes(anterior, atual, []), [])
+
+    def test_um_lucas_kanade_de_ida_e_um_de_volta_por_par_de_frames(self):
+        import tracking_v2
+        anterior, atual, ds = self._pares(self.TRECHOS[0], n=1)[0]
+        chamadas = []
+        original = cv2.calcOpticalFlowPyrLK
+
+        def contar(*a, **k):
+            chamadas.append(1)
+            return original(*a, **k)
+        cv2.calcOpticalFlowPyrLK = contar
+        try:
+            tracking_v2.optical_boxes(anterior, atual, ds)
+        finally:
+            cv2.calcOpticalFlowPyrLK = original
+        self.assertGreater(len(ds), 3)
+        self.assertEqual(len(chamadas), 2)
+
+
 if __name__ == '__main__':
     unittest.main()
