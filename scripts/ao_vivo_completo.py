@@ -156,6 +156,7 @@ class Completo:
         self.clf, self.recortes, self.ultimo_ajuste = None, [], None
         self.ajustes = [AJUSTE_INICIAL, AJUSTE_RECORTES]
         self.anterior = None  # (i, imagem em cinza, registro válido) do último frame analisado
+        self.passo_ant = 0     # passo do rastreador (relógio de 15 fps) do último frame analisado
         self.h_ant, self.entrada = None, None  # última homografia válida; frames guardados pelo leitor
         self.n_intermediarios = self.n_propagadas = 0
         from geometry import project
@@ -290,53 +291,57 @@ class Completo:
         self.cron.t['registro da câmera'] = self.cron.t.get('registro da câmera', 0.) + time.perf_counter() - t
         return resultado
 
-    def _propagar(self, i_ant, i, base):
-        """Leva pelo fluxo óptico, por cada frame não analisado entre i_ant e i, as atletas que
-        estavam vistas (ideia do StableTrack: rastreio visual barato entre duas detecções).
-        Devolve quantos passos do rastreador foram cobertos e o último quadro usado."""
-        passo = max(1, round(self.fps_fonte / FPS_RASTREADOR))
+    def _passo(self, i):
+        """Passo do rastreador (relógio de 15 fps) do frame i da fonte, contado desde o começo:
+        somar diferenças arredondadas acumularia erro em fontes de 20, 25 ou 60 fps."""
+        return int(i * FPS_RASTREADOR / self.fps_fonte + .5)
+
+    def _propagar(self, i, passos, base):
+        """Leva pelo fluxo óptico, frame a frame entre o último analisado e i, as atletas que
+        estavam vistas (ideia do StableTrack: rastreio visual barato entre duas detecções). Só
+        os frames que caem num passo novo do rastreador entram, para o tempo ficar certo.
+
+        Nunca propaga quem está encostado em outra atleta vista há pouco, mesmo coberta, nem
+        aceita uma caixa levada para cima de outra: num cruzamento o fluxo segue quem está na
+        frente e levaria o número da coberta junto (reproduzido em cena sintética; ver testes).
+        Essas esperam a próxima detecção, com a predição do rastreador.
+        Devolve quantos passos foram cobertos e o último quadro usado."""
+        i_ant = self.anterior[0]
         quadros = self.entrada.entre(i_ant, i) if self.entrada is not None else {}
-        estados, feitos, k = self.tracker.states, 0, i_ant + passo
-        while k < i and k in quadros:
+        estados, feitos = self.tracker.states, 0
+        for k in sorted(quadros):
+            delta = self._passo(k) - (self.passo_ant + feitos)
+            if delta <= 0:
+                continue
+            if feitos + delta >= passos:
+                break
             quadro = cv2.cvtColor(quadros[k], cv2.COLOR_BGR2GRAY)
-            for s in estados:
-                s.missed += 1
-            vistos = [s for s in estados if s.missed == 1]
-            # caixa encostada em outra: o fluxo pode seguir a pessoa errada; essa espera a detecção
-            livres = [not any(q is not s and self.box_iou(s.bbox, q.bbox) > .12 for q in vistos) for s in vistos]
-            for s, f, livre in zip(vistos, self.optical_boxes(base, quadro, [s.bbox for s in vistos]), livres):
-                if f is not None and livre:
-                    self._observar_fluxo(s, np.array(f['bbox'], np.float32))
-            base, feitos, k = quadro, feitos + 1, k + passo
+            self.tracker.skip(delta)
+            feitos += delta
+            vistos = [s for s in estados if s.missed == delta]
+            recentes = [s for s in estados if s.missed <= 5 + delta]
+            livres = [s for s in vistos
+                      if not any(q is not s and self.box_iou(s.bbox, q.bbox) > 0 for q in recentes)]
+            movidos = []
+            for s, f in zip(livres, self.optical_boxes(base, quadro, [s.bbox for s in livres])):
+                if f is not None:
+                    movidos.append((s, np.array(f['bbox'], np.float32)))
+            for s, caixa in movidos:
+                if not any(q is not s and self.box_iou(caixa, q.bbox) > 0 for q in recentes):
+                    self._observar_fluxo(s, caixa)
+            base = quadro
             self.n_intermediarios += 1
         return feitos, base
 
     def _observar_fluxo(self, s, caixa):
-        """Atualiza o estado de uma atleta como o RecoveryTracker faz numa observação, mas só com
-        o que o fluxo dá: posição, velocidade, caixa e filtro de exibição. Aparência, galeria,
-        votos de time e contagem de observações ficam como estavam."""
+        """Leva a atleta para onde o fluxo óptico pôs a caixa. A posição em metros sai da base da
+        caixa pela última homografia válida; a do pé, do último pé medido mais o mesmo
+        deslocamento. A conta de movimento e exibição é a do RecoveryTracker (observe_flow)."""
         ponto = self.project([[(caixa[0] + caixa[2]) / 2, caixa[3]]], self.h_ant)[0].astype(np.float32)
         if not self.gc.in_court(ponto):
             return
-        dt = self.tracker.dt * s.missed
-        velocidade = (ponto - s.position) / dt
-        rapidez = np.linalg.norm(velocidade)
-        if rapidez > 9:
-            velocidade *= 9 / rapidez
-        s.velocity = .45 * velocidade + .55 * s.velocity
-        mundo = getattr(s, 'mundo_bruto', s.display) + (ponto - s.position)
-        F = np.eye(4); F[0, 2] = F[1, 3] = dt
-        C = np.array([[1., 0, 0, 0], [0, 1., 0, 0]])
-        Q = 64 * np.array([[dt**4 / 4, 0, dt**3 / 2, 0], [0, dt**4 / 4, 0, dt**3 / 2],
-                           [dt**3 / 2, 0, dt**2, 0], [0, dt**3 / 2, 0, dt**2]])
-        media, cov = F @ s.filter_mean, F @ s.filter_covariance @ F.T + Q
-        R = np.eye(2) * .15**2
-        K = cov @ C.T @ np.linalg.inv(C @ cov @ C.T + R)
-        s.filter_mean = media + K @ (mundo - C @ media)
-        resto = np.eye(4) - K @ C
-        s.filter_covariance = resto @ cov @ resto.T + K @ R @ K.T
-        s.display = s.filter_mean[:2].copy()
-        s.position, s.bbox, s.mundo_bruto, s.missed = ponto.copy(), caixa, mundo, 0
+        base = s.raw_world if s.raw_world is not None else s.display
+        self.tracker.observe_flow(s, ponto, (base + (ponto - s.position)).astype(np.float32), caixa)
         self.n_propagadas += 1
 
     def analisar(self, i, im):
@@ -368,13 +373,14 @@ class Completo:
         # é levada por eles pelo fluxo óptico; os que sobrarem contam como frames sem observação.
         passos, feitos, base, valido_ant = 1, 0, None, False
         if self.anterior is not None:
-            i_ant, base, valido_ant = self.anterior
-            passos = max(1, round((i - i_ant) * FPS_RASTREADOR / self.fps_fonte))
+            _, base, valido_ant = self.anterior
+            # análise acima de 15 fps: o update anda 1 passo mesmo assim (o rastreador não tem meio passo)
+            passos = max(1, self._passo(i) - self.passo_ant)
             if self.args.fluxo_intermediario and passos > 1 and valido_ant and self.h_ant is not None:
                 with c.parte('fluxo intermediário'):
-                    feitos, base = self._propagar(i_ant, i, base)
-        for s in self.tracker.states:
-            s.missed += max(0, passos - 1 - feitos)
+                    feitos, base = self._propagar(i, passos, base)
+        self.tracker.skip(max(0, passos - 1 - feitos))
+        self.passo_ant = self.passo_ant + passos if self.anterior is not None else self._passo(i)
 
         # Termo de fluxo do rastreador: a caixa de cada atleta vista no frame anterior (analisado
         # ou propagado), levada até este. Só vale de um frame para o seguinte.
@@ -423,7 +429,6 @@ class Completo:
                         p[chave] = np.array(p[chave], np.float32)
                     p['previous_flow'] = fluxo
                 for s, p in self.tracker.update(itens):
-                    s.mundo_bruto = p['world'].copy()
                     j = self.serial(s.tid, p, s.display)
                     j['team'] = s.team  # a cor na tela é a do ID, não a de cada detecção
                     jogadores.append(j)
@@ -453,9 +458,15 @@ class Completo:
         return tela
 
 
+def _encostam(a, b):
+    return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
+
+
 def interpolar(a, b, f):
     """Linha do frame f, entre duas linhas analisadas a (antes) e b (depois): quem tem o mesmo ID
-    nas duas fica no meio do caminho; quem só aparece numa entra na metade mais próxima dela."""
+    nas duas fica no meio do caminho; quem só aparece numa entra na metade mais próxima dela.
+    Se a caixa do mesmo ID não encosta na anterior, o ID pulou de pessoa: em vez de deslizar o
+    rótulo por cima das outras, ele fica na posição mais próxima no tempo."""
     if a is None or f >= b['frame']:
         return b
     t = (f - a['frame']) / (b['frame'] - a['frame'])
@@ -469,6 +480,9 @@ def interpolar(a, b, f):
         if q is None:
             if t >= .5:
                 jogadores.append(p)
+            continue
+        if not _encostam(q['bbox'], p['bbox']):
+            jogadores.append(p if t >= .5 else q)
             continue
         misto = dict(p)
         for chave in ('bbox', 'foot_px', 'world'):
@@ -511,15 +525,20 @@ class Entrada:
             return [(k, *self.frames.pop(k)) for k in chaves]
 
 
-def analisar_em_segundo_plano(entrada, analisador, saida, parar, timeout, pronto):
-    """Thread da análise: aquece os modelos, avisa em `pronto` e passa a analisar sempre o frame
-    mais recente. Avisa o fim pondo o motivo (um texto) na saída."""
+def analisar_em_segundo_plano(entrada, analisador, saida, parar, timeout, pronto, fonte_aberta=None):
+    """Thread da análise: aquece os modelos, avisa em `pronto`, espera a fonte abrir e passa a
+    analisar sempre o frame mais recente. Avisa o fim pondo o motivo (um texto) na saída.
+    O timeout de 'fonte parada' só conta depois que a fonte abriu: o yt-dlp e a abertura do
+    stream podem levar mais que ele, e isso não é a transmissão travada."""
     motivo = 'parada pedida'
     try:
         try:
             analisador.aquecer()
         finally:
             pronto.set()
+        while fonte_aberta is not None and not fonte_aberta.wait(.1):
+            if parar.is_set():
+                return
         while not parar.is_set():
             try:
                 item = entrada.ultimo.pegar(timeout)
@@ -584,8 +603,9 @@ def main():
     analisar = Completo(a, cron)
     # A análise roda numa thread própria e é ela que aquece os modelos; a fonte só abre depois.
     entrada, parar, resultados, pronto = Entrada(1), threading.Event(), queue.Queue(), threading.Event()
+    fonte_aberta = threading.Event()
     analise = threading.Thread(target=analisar_em_segundo_plano,
-                               args=(entrada, analisar, resultados, parar, a.timeout, pronto), daemon=True)
+                               args=(entrada, analisar, resultados, parar, a.timeout, pronto, fonte_aberta), daemon=True)
     analisar.entrada = entrada
     analise.start()
     pronto.wait()
@@ -614,9 +634,10 @@ def main():
     # análise anterior e a seguinte, --atraso segundos depois de ele chegar.
     leitor = threading.Thread(target=ler, args=(cap, fps, relogio, entrada, parar), daemon=True)
     leitor.start()
+    fonte_aberta.set()
     inicio = time.perf_counter()
-    fila, anterior, parada, fim_analise = deque(), None, None, None
-    exibidos = pulados = 0
+    fila, anterior, parada, fim_analise, t_fim_analise = deque(), None, None, None, None
+    exibidos = pulados = exibidos_analisados = 0
     atrasos, fps_tela, marca = [], 0., [inicio, 0]
     try:
         while parada is None:
@@ -624,18 +645,23 @@ def main():
             if a.segundos is not None and agora - inicio >= a.segundos:
                 parada = f'--segundos {a.segundos:g}'
                 break
-            r = None
+            # Esvazia todas as análises prontas, não só uma: com a tela mais lenta que a análise,
+            # pegar uma por volta deixava a fila de resultados crescer e o atraso subir sem fim.
+            novos = []
             if fim_analise is None:
                 espera = min(.02, max(.001, fila[0][2] + a.atraso - agora)) if fila else .005
                 try:
-                    r = resultados.get(timeout=espera)
+                    novos.append(resultados.get(timeout=espera))
+                    while True:
+                        novos.append(resultados.get_nowait())
                 except queue.Empty:
                     pass
-            if isinstance(r, str):
-                fim_analise = r
-            elif r is not None:
+            for r in novos:
+                if isinstance(r, str):
+                    fim_analise, t_fim_analise = r, time.perf_counter()
+                    continue
                 for f, im, chegada in entrada.ate(r['frame']):
-                    fila.append((f, im, chegada, interpolar(anterior, r, f)))
+                    fila.append((f, im, chegada, interpolar(anterior, r, f), f == r['frame']))
                 anterior = r
             if fim_analise is not None and not fila:
                 parada = fim_analise
@@ -643,7 +669,7 @@ def main():
             mostrou = False
             agora = time.perf_counter()
             while fila and (agora >= fila[0][2] + a.atraso or fim_analise is not None):
-                f, im, chegada, linha = fila.popleft()
+                f, im, chegada, linha, analisada = fila.popleft()
                 if fila and agora - (chegada + a.atraso) > .25:  # ficou para trás: pula para o mais novo
                     pulados += 1
                     continue
@@ -653,6 +679,7 @@ def main():
                     seguir = mostrar(tela)
                 atrasos.append(time.perf_counter() - chegada)
                 exibidos += 1
+                exibidos_analisados += analisada
                 mostrou = True
                 marca[1] += 1
                 if time.perf_counter() - marca[0] >= 1:
@@ -668,8 +695,13 @@ def main():
                 cv2.waitKey(1)  # mantém a janela respondendo enquanto espera
     except KeyboardInterrupt:
         parada = 'Ctrl+C'
+    except Exception as e:  # erro no desenho, na janela ou na gravação: o que foi medido não se perde
+        import traceback
+        traceback.print_exc()
+        parada = f'erro na tela: {type(e).__name__}: {e}'
     finally:
-        duracao = time.perf_counter() - inicio
+        fim = time.perf_counter()
+        duracao = fim - inicio
         parar.set()
         entrada.encerrar()
         leitor.join(timeout=2)
@@ -680,24 +712,35 @@ def main():
         if not a.sem_janela:
             cv2.destroyAllWindows()
 
-    linhas = analisar.linhas
+    # A análise pode seguir viva se o join esgotou (frame lento): cópias, para ninguém mudar
+    # o que está sendo contado e gravado.
+    analise_viva = analise.is_alive()
+    linhas, fases = list(analisar.linhas), dict(cron.t)
+    # fps da fonte e da análise contados até a análise acabar, sem o tempo de escoar a tela depois
+    ativa = (t_fim_analise or fim) - inicio
     lidos = entrada.ultimo.fotografia()[0]
     validas = [l for l in linhas if l['valid']]
     ids = sorted({j['id'] for l in linhas for j in l['players'] if j['id'] is not None})
     com_id = sum(j['id'] is not None for l in validas for j in l['players'])
     sem_id = sum(j['id'] is None for l in validas for j in l['players'])
-    s = {'parada': parada, 'duracao_s': duracao, 'fps_fonte': fps, 'lidos': lidos, 'analisados': len(linhas),
-         'exibidos': exibidos, 'pulados_na_tela': pulados, 'sem_exibir_buffer_cheio': entrada.perdidos,
-         'fps_analise': len(linhas) / duracao if duracao else 0., 'fps_na_tela': exibidos / duracao if duracao else 0.,
+    s = {'parada': parada, 'duracao_s': duracao, 'duracao_analise_s': ativa, 'fps_fonte': fps, 'lidos': lidos,
+         'analisados': len(linhas), 'exibidos': exibidos, 'exibidos_analisados': exibidos_analisados,
+         'exibidos_interpolados': exibidos - exibidos_analisados, 'pulados_na_tela': pulados,
+         'sem_exibir_buffer_cheio': entrada.perdidos,
+         'fps_analise': len(linhas) / ativa if ativa else 0., 'fps_na_tela': exibidos / duracao if duracao else 0.,
          'atraso_mediana_s': float(np.median(atrasos)) if atrasos else None,
          'atraso_p90_s': float(np.percentile(atrasos, 90)) if atrasos else None,
          'atraso_pedido_s': a.atraso, 'meia_precisao': analisar.meia_precisao}
     print(f'\nAO VIVO COMPLETO: parou por: {parada}')
-    print(f'  fonte: {lidos} frames lidos em {duracao:.1f} s ({lidos / duracao:.1f} fps; a fonte informa {fps:.0f})')
+    print(f'  fonte: {lidos} frames lidos em {ativa:.1f} s ({lidos / ativa if ativa else 0:.1f} fps; a fonte informa {fps:.0f})'
+          + (f'; a tela levou mais {duracao - ativa:.1f} s para escoar' if duracao - ativa > .5 else ''))
     print(f'  análise: {len(linhas)} frames = {s["fps_analise"]:.1f} fps (1 de cada {lidos / max(len(linhas), 1):.1f})'
           + ('  [detector em meia precisão]' if analisar.meia_precisao else ''))
-    print(f'  tela: {exibidos} frames = {s["fps_na_tela"]:.1f} fps, dos quais {max(exibidos - len(linhas), 0)} com '
-          f'marcação interpolada; pulados por atraso {pulados}, perdidos por fila cheia {entrada.perdidos}')
+    print(f'  tela: {exibidos} frames = {s["fps_na_tela"]:.1f} fps: {exibidos_analisados} analisados e '
+          f'{s["exibidos_interpolados"]} com marcação interpolada; pulados por atraso {pulados}, '
+          f'perdidos por fila cheia {entrada.perdidos}')
+    if analise_viva:
+        print('  AVISO: a análise não terminou a tempo; os números param no último frame que ela entregou')
     if atrasos:
         print(f'  atraso da chegada à tela: mediana {s["atraso_mediana_s"]:.3f} s, p90 {s["atraso_p90_s"]:.3f} s '
               f'(--atraso {a.atraso:g}; sem o atraso da própria transmissão)')
@@ -717,21 +760,21 @@ def main():
     n = max(len(linhas), 1)
     print('\nPREPARO (uma vez, antes de abrir a fonte)')
     for nome in PREPARO:
-        if nome in cron.t:
-            print(f'  {nome:<22} {cron.t[nome]:8.2f} s')
+        if nome in fases:
+            print(f'  {nome:<22} {fases[nome]:8.2f} s')
     print(f'ANÁLISE  ({s["duracao_s"]:.1f} s)  segundos no total, por frame analisado')
-    for nome, v in cron.t.items():
+    for nome, v in fases.items():
         if nome not in PREPARO and nome not in TELA:
             print(f'  {nome:<22} {v:8.2f} s  {v / n:.4f}')
     print('TELA  segundos no total, por frame exibido')
     for nome in TELA:
-        if nome in cron.t:
-            print(f'  {nome:<22} {cron.t[nome]:8.2f} s  {cron.t[nome] / max(exibidos, 1):.4f}')
+        if nome in fases:
+            print(f'  {nome:<22} {fases[nome]:8.2f} s  {fases[nome] / max(exibidos, 1):.4f}')
     saida = Path(a.saida)
     saida.mkdir(parents=True, exist_ok=True)
     (saida / 'ao_vivo.jsonl').write_text(''.join(json.dumps(l) + '\n' for l in linhas), encoding='utf-8')
     (saida / 'tempos.json').write_text(json.dumps(
-        {'resumo': s, 'fases_s': cron.t, 'resolucao': a.resolucao, 'janela': not a.sem_janela,
+        {'resumo': s, 'fases_s': fases, 'resolucao': a.resolucao, 'janela': not a.sem_janela,
          'params': analisar.params, 'ids': ids, 'frames_analisados': len(linhas), 'frames_registrados': len(validas),
          'fonte': a.fonte if not a.fonte.startswith('http') else 'url'}, indent=2, ensure_ascii=False), encoding='utf-8')
     print(f'rastreamento: {saida / "ao_vivo.jsonl"}\ntempos: {saida / "tempos.json"}'

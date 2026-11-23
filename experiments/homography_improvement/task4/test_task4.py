@@ -30,6 +30,7 @@ import demo_ao_vivo  # noqa: E402
 import medir_gpu  # noqa: E402
 import medir_resolucao  # noqa: E402
 import ao_vivo  # noqa: E402
+import ao_vivo_completo  # noqa: E402
 import cache_reid  # noqa: E402
 
 ROOT = HERE.parents[2]
@@ -943,6 +944,332 @@ class DiagnosticoOpenCVTests(unittest.TestCase):
 
     def test_nenhum(self):
         self.assertEqual(diagnostico_pc.opencv_resumo([], None)[0], 'falha')
+
+
+class RastreadorAoVivoTests(unittest.TestCase):
+    """O ao vivo avança o tempo do RecoveryTracker pelos frames que não analisou (skip) e leva as
+    atletas pelo fluxo óptico (observe_flow) usando a mesma conta do update, sem mexer no estado
+    por fora. O rastreamento em arquivo tem de continuar idêntico ao congelado."""
+
+    def _tracker(self):
+        import game_config
+        game_config.activate(game_config.load(str(HERE.parent / 'configs/paulista_e2.json')))
+        from recovery_tracking import RecoveryTracker
+        tr = RecoveryTracker(smooth=True, max_per_team={'white': 3, 'black': 3})
+
+        def item(x, y, k=0):
+            return {'bbox': np.array([100. + k, 200., 160. + k, 400.], np.float32), 'confidence': .95, 'index': k,
+                    'foot': np.array([130. + k, 400.], np.float32), 'world': np.array([x + .05, y + .02], np.float32),
+                    'association_world': np.array([x, y], np.float32), 'appearance': np.ones(48, np.float32) / 48,
+                    'team': 'white', 'overlap': False}
+        tr.update([item(5., 5.)])
+        tr.update([item(5.2, 5.1)])
+        return tr, item
+
+    def test_skip_avanca_o_tempo_sem_zerar_velocidade(self):
+        tr, _ = self._tracker()
+        s = tr.states[0]
+        v, quadro = s.velocity.copy(), tr.frame
+        tr.skip(3)
+        self.assertEqual(s.missed, 3)
+        self.assertEqual(tr.frame, quadro + 3)
+        np.testing.assert_array_equal(s.velocity, v)
+        tr.skip(0)
+        self.assertEqual(s.missed, 3)
+
+    def test_update_guarda_o_mundo_bruto(self):
+        tr, _ = self._tracker()
+        np.testing.assert_allclose(tr.states[0].raw_world, [5.25, 5.12], atol=1e-6)
+
+    def test_observe_flow_usa_a_conta_do_update_e_nao_toca_na_aparencia(self):
+        import copy
+        tr, item = self._tracker()
+        s = tr.states[0]
+        tr.skip(1)
+        gemeo = copy.deepcopy(tr)
+        hist, galeria, observado, time_ = s.histogram.copy(), list(s.descriptor_gallery), s.observed, s.team
+        ponto, mundo = np.array([5.4, 5.2], np.float32), np.array([5.45, 5.22], np.float32)
+        caixa = np.array([110, 200, 170, 400], np.float32)
+        tr.observe_flow(s, ponto, mundo, caixa)
+        # o mesmo estado, atualizado pelo update com uma detecção no mesmo lugar
+        d = item(5.4, 5.2)
+        d['world'], d['bbox'] = mundo, caixa
+        gemeo.states[0].missed -= 1  # o update soma 1 ao missed antes de casar
+        gemeo.update([d])
+        g = gemeo.states[0]
+        for campo in ('position', 'velocity', 'display', 'filter_mean', 'filter_covariance', 'bbox', 'raw_world'):
+            np.testing.assert_allclose(getattr(s, campo), getattr(g, campo), rtol=1e-6, err_msg=campo)
+        self.assertEqual(s.missed, 0)
+        np.testing.assert_array_equal(s.histogram, hist)
+        self.assertEqual((s.descriptor_gallery, s.observed, s.team), (galeria, observado, time_))
+
+    def test_observe_flow_limita_a_velocidade(self):
+        tr, _ = self._tracker()
+        s = tr.states[0]
+        tr.skip(1)
+        tr.observe_flow(s, s.position + np.array([5., 0], np.float32), s.raw_world + np.array([5., 0], np.float32), s.bbox)
+        self.assertLessEqual(np.linalg.norm(s.velocity), 9 + 1e-6)
+
+    def test_ao_vivo_completo_nao_mexe_no_estado_por_fora(self):
+        texto = (ROOT / 'scripts/ao_vivo_completo.py').read_text(encoding='utf-8')
+        for proibido in ('.missed +=', '.missed=', 's.velocity =', 's.filter_mean', 's.display =', 'mundo_bruto'):
+            self.assertNotIn(proibido, texto)
+        self.assertIn('tracker.skip(', texto)
+        self.assertIn('tracker.observe_flow(', texto)
+
+    def test_rastreamento_em_arquivo_continua_identico_ao_congelado(self):
+        trecho = 'Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_130s'
+        pasta = ROOT / 'outputs/task4' / trecho / 'tracking_v2_r2pose'
+        if not (pasta / 'features.jsonl').exists() or not (pasta / 'frozen.jsonl').exists():
+            self.skipTest('sem as features do trecho nesta máquina')
+        nome = 'regressao_teste'
+        try:
+            r = subprocess.run([sys.executable, str(HERE.parent / 'run_game.py'), '--config', str(HERE.parent / 'configs/paulista_e2.json'),
+                                '--video', str(ROOT / 'videos/paulista/trechos' / f'{trecho}.mp4'), '--team-model', 'pose',
+                                '--team-min-confidence', '0.05', '--variant', 'r2pose',
+                                '--params', str(HERE / 'r2_params/frozen.json'), 'track', '--name', nome],
+                               capture_output=True, text=True, cwd=ROOT)
+            self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+            self.assertEqual((pasta / f'{nome}.jsonl').read_bytes(), (pasta / 'frozen.jsonl').read_bytes())
+        finally:
+            (pasta / f'{nome}.jsonl').unlink(missing_ok=True)
+
+
+class AoVivoCompletoTests(unittest.TestCase):
+    """Tela do ao vivo completo: marcações interpoladas entre duas análises e a fila dos frames."""
+
+    def _linha(self, f, jogadores, valido=True):
+        return {'frame': f, 'valid': valido, 'reason': 'registered', 'camera_to_world': [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                'players': jogadores}
+
+    def _j(self, tid, x):  # caixa de 60 px, como uma atleta; anda menos que a largura entre duas análises
+        return {'id': tid, 'bbox': [x, 0, x + 60, 120], 'foot_px': [x + 30, 120], 'world': [x / 10, 1.], 'team': 'white'}
+
+    def test_interpolar_leva_o_mesmo_id_pelo_meio_do_caminho(self):
+        a = self._linha(10, [self._j(1, 0)])
+        b = self._linha(14, [self._j(1, 40)])
+        m = ao_vivo_completo.interpolar(a, b, 11)
+        self.assertEqual(m['frame'], 11)
+        self.assertEqual(m['players'][0]['bbox'], [10., 0., 70., 120.])
+        self.assertEqual(m['players'][0]['world'], [1., 1.])
+        self.assertIs(ao_vivo_completo.interpolar(None, b, 11), b)
+        self.assertIs(ao_vivo_completo.interpolar(a, b, 14), b)
+
+    def test_interpolar_quem_so_aparece_numa_entra_na_metade_mais_proxima(self):
+        a = self._linha(10, [self._j(1, 0), self._j(2, 100)])
+        b = self._linha(14, [self._j(1, 40), self._j(3, 200), self._j(None, 300)])
+        cedo = {p['id'] for p in ao_vivo_completo.interpolar(a, b, 11)['players']}
+        tarde = {p['id'] for p in ao_vivo_completo.interpolar(a, b, 13)['players']}
+        self.assertEqual(cedo, {1, 2})
+        self.assertEqual(tarde, {1, 3, None})
+
+    def test_interpolar_com_camera_sem_registro_usa_a_linha_mais_proxima(self):
+        a = self._linha(10, [self._j(1, 0)], valido=False)
+        b = self._linha(14, [self._j(1, 40)])
+        self.assertFalse(ao_vivo_completo.interpolar(a, b, 11)['valid'])
+        self.assertTrue(ao_vivo_completo.interpolar(a, b, 13)['valid'])
+
+    def test_entrada_guarda_por_um_tempo_e_entrega_em_ordem(self):
+        e = ao_vivo_completo.Entrada(limite=3)
+        for i in range(5):
+            e.por(i, f'im{i}', float(i))
+        self.assertEqual(e.perdidos, 2)                      # 0 e 1 saíram sem ser exibidos
+        self.assertEqual(e.entre(1, 4), {2: 'im2', 3: 'im3'})  # sem tirar
+        self.assertEqual([k for k, *_ in e.ate(3)], [2, 3])
+        self.assertEqual([k for k, *_ in e.ate(10)], [4])
+        self.assertEqual(e.ultimo.pegar(.1)[0], 4)
+
+
+def _completo_sem_modelos(fps, fluxo=True, flow_weight=.5):
+    """Completo com detector, pose, times e registro falsos; rastreador, _propagar e optical_boxes reais."""
+    import types
+    import game_config
+    game_config.activate(game_config.load(str(HERE.parent / 'configs/paulista_e2.json')))
+    from recovery_tracking import RecoveryTracker
+    from tracking import deduplicate
+    from tracking_v2 import box_iou, optical_boxes
+    from geometry import project
+    from broadcast_replay import serial
+    c = ao_vivo_completo.Completo.__new__(ao_vivo_completo.Completo)
+    caixas = {}
+    c.cron, c.ids, c.gc, c.G = demo_ao_vivo.Cronometro(), {0}, game_config, np.diag([.01, .01, 1.])
+    c.detector = types.SimpleNamespace(detect=lambda im: caixas[id(im)])
+    c.args = types.SimpleNamespace(registro_a_cada=1, registro_paralelo=False, fluxo_intermediario=fluxo)
+    c.registro, c.n_analise, c.n_fluxo, c.params = None, 0, 0, {'flow_weight': flow_weight}
+    c.tracker = RecoveryTracker(smooth=True, max_per_team=3, flow_weight=flow_weight)
+    c.anterior = c.h_ant = c.entrada = None
+    c.n_intermediarios = c.n_propagadas = 0
+    c.project, c.linhas, c.medidor, c.fps_fonte = project, [], {'t': 0., 'n': 0, 'fps': 0.}, fps
+    c.box_iou, c.optical_boxes, c.deduplicate, c.serial = box_iou, optical_boxes, deduplicate, serial
+    c.descriptor, c.neural = (lambda im, d: np.ones(4, np.float32)), False
+    c._referencia = lambda i, im, ds: None
+    c._registrar = lambda im, ds: (np.eye(3), {'valid': True, 'reason': 'ok'})
+    c._poses = lambda im, ds: [None] * len(ds)
+    c._times = lambda i, im, ds, ps, itens, h: None
+
+    def item(im, d, p, h, j, m):
+        x1, y1, x2, y2 = d[:4]
+        w = project([[(x1 + x2) / 2, y2]], h)[0].astype(float)
+        return {'bbox': np.array(d[:4], float), 'confidence': d[4], 'index': j, 'foot': np.array([(x1 + x2) / 2, y2], float),
+                'world': w, 'source': 'pose', 'association_world': w.copy(), 'appearance': np.ones(48, np.float32) / 48,
+                'team': 'white', 'projectable': True}
+    c.item = item
+    return c, caixas
+
+
+class PropagacaoTests(unittest.TestCase):
+    """A propagação por fluxo nunca põe o número de uma atleta em outra, e o relógio do rastreador
+    anda 15 passos por segundo qualquer que seja o fps da fonte."""
+
+    def _cruzar(self, vel, dy, fluxo, d=5, n=120):
+        rng = np.random.default_rng(0)
+        fundo = rng.integers(60, 120, (720, 1280), dtype=np.uint8)
+        textura = [rng.integers(0, 255, (200, 60), dtype=np.uint8) for _ in range(2)]
+        c, caixas = _completo_sem_modelos(30, fluxo=fluxo)
+
+        class Guardados:
+            frames = {}
+
+            def entre(self, a, i):
+                return {k: v for k, v in self.frames.items() if a < k < i}
+        c.entrada = Guardados()
+        x0, ys = [300, 700], [450, 450 + dy]
+        for k in range(n):
+            im = fundo.copy()
+            cx = []
+            for p in range(2):
+                x = int(x0[p] + vel[p] * k)
+                im[ys[p] - 200:ys[p], x - 30:x + 30] = textura[p]
+                cx.append([float(x - 30), float(ys[p] - 200), float(x + 30), float(ys[p]), .9, 0])
+            im = cv2.cvtColor(im, cv2.COLOR_GRAY2BGR)
+            c.entrada.frames[k] = im
+            caixas[id(im)] = cx
+        erradas = 0
+        for k in range(0, n, d):
+            for j in c.analisar(k, c.entrada.frames[k])['players']:
+                if j['id'] is None:
+                    continue
+                esperado = x0[0] + vel[0] * k if j['id'] == 1 else x0[1] + vel[1] * k
+                erradas += abs(j['bbox'][0] + 30 - esperado) > 25
+        return erradas, c
+
+    def test_cruzamento_nao_troca_ids_com_propagacao(self):
+        for vel, dy in (([4, -4], 10), ([3, -5], 0), ([5, -3], 40), ([4, -4], 20)):
+            sem, _ = self._cruzar(vel, dy, fluxo=False)
+            com, c = self._cruzar(vel, dy, fluxo=True)
+            self.assertEqual(sem, 0, (vel, dy))
+            self.assertEqual(com, 0, (vel, dy))
+
+    def test_propagacao_continua_agindo_longe_de_cruzamento(self):
+        _, c = self._cruzar([4, -4], 120, fluxo=True)
+        self.assertGreater(c.n_propagadas, 20)
+
+    def test_relogio_do_rastreador_em_varios_fps(self):
+        for fps in (20, 25, 30, 60):
+            for d in (1, 3, 5, 9, 13):
+                if d * 15 / fps < 1:  # análise acima de 15 fps: o update sempre anda 1 passo (limite conhecido)
+                    continue
+                c, caixas = _completo_sem_modelos(fps, fluxo=False)
+                im = np.zeros((720, 1280, 3), np.uint8)
+                caixas[id(im)] = [[100., 100., 160., 300., .9, 0]]
+                for i in range(0, 300 + 1, d):
+                    c.analisar(i, im)
+                esperado = 300 // d * d * 15 / fps + 1  # passos desde o 1º frame, mais o update do 1º
+                self.assertLessEqual(abs(c.tracker.frame - esperado), 1, (fps, d, c.tracker.frame, esperado))
+
+
+class TelaAoVivoCompletoTests(unittest.TestCase):
+    """Laço da tela do ao vivo completo com um analisador falso: qualquer parada entrega relatório,
+    a abertura lenta da fonte não vira 'fonte parada', a tela não acumula atraso e as contagens batem."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls.tmp.name)
+        cls.video = cls.dir / 'fonte.mp4'
+        w = cv2.VideoWriter(str(cls.video), cv2.VideoWriter_fourcc(*'mp4v'), 30, (320, 240))
+        for k in range(150):
+            w.write(np.full((240, 320, 3), k % 255, np.uint8))
+        w.release()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def _rodar(self, modo, extra=(), abrir_lento=0.):
+        import contextlib
+        import io
+        from concurrent.futures import ThreadPoolExecutor
+
+        class Falso:
+            def __init__(self, args, cron, fps_fonte=None):
+                self.linhas, self.entrada, self.fps_fonte, self.exibidos = [], None, 30, []
+                self.pool, self.clf, self.medidor = ThreadPoolExecutor(1), True, {'fps': 0.}
+                self.n_fluxo = self.n_intermediarios = self.n_propagadas = 0
+                self.meia_precisao, self.params = False, {}
+
+            def aquecer(self):
+                pass
+
+            def analisar(self, i, im):
+                time.sleep(modo.get('analise', .1))
+                linha = {'frame': i, 'valid': True, 'reason': 'ok', 'camera_to_world': np.eye(3).tolist(),
+                         'players': [{'id': 1, 'bbox': [i, 0, i + 10, 20], 'foot_px': [i, 20], 'world': [i / 10, 1.], 'team': 'white'}]}
+                self.linhas.append(linha)
+                return linha
+
+            def desenhar(self, im, linha, fps_tela):
+                time.sleep(modo.get('desenho', 0))
+                if modo.get('erro_desenho') and len(self.exibidos) >= modo['erro_desenho']:
+                    raise KeyError('foot_px')
+                self.exibidos.append(any(linha is l for l in self.linhas))
+                return im
+        original, abrir = ao_vivo_completo.Completo, ao_vivo_completo.abrir
+
+        def abrir_devagar(fonte, formato):
+            time.sleep(abrir_lento)
+            return abrir(fonte, formato)
+        ao_vivo_completo.Completo, ao_vivo_completo.abrir = Falso, abrir_devagar
+        saida = self.dir / f'saida{time.perf_counter_ns()}'
+        argv = sys.argv
+        sys.argv = ['x', str(self.video), '--config', 'c.json', '--sem-janela', '--gravar', str(saida / 'v.mp4'),
+                    '--saida', str(saida), *extra]
+        buf, falso = io.StringIO(), {}
+        try:
+            with contextlib.redirect_stdout(buf):
+                ao_vivo_completo.main()
+        finally:
+            sys.argv = argv
+            ao_vivo_completo.Completo, ao_vivo_completo.abrir = original, abrir
+        tempos = json.loads((saida / 'tempos.json').read_text(encoding='utf-8'))
+        return buf.getvalue(), tempos, saida
+
+    def test_erro_na_tela_entrega_relatorio_e_rastreamento(self):
+        out, tempos, saida = self._rodar({'erro_desenho': 5})
+        self.assertIn('erro na tela: KeyError', tempos['resumo']['parada'])
+        self.assertTrue((saida / 'ao_vivo.jsonl').exists())
+
+    def test_fonte_que_demora_a_abrir_nao_vira_fonte_parada(self):
+        out, tempos, _ = self._rodar({}, ['--timeout', '1'], abrir_lento=2.)
+        self.assertNotIn('sem mandar frame', tempos['resumo']['parada'])
+        self.assertGreater(tempos['resumo']['analisados'], 5)
+
+    def test_tela_lenta_nao_acumula_atraso(self):
+        out, tempos, _ = self._rodar({'desenho': .15, 'analise': .12})
+        self.assertLess(tempos['resumo']['atraso_p90_s'], 1.)
+
+    def test_conta_interpoladas_pelo_que_foi_exibido(self):
+        out, tempos, _ = self._rodar({}, ['--segundos', '3'])
+        r = tempos['resumo']
+        self.assertEqual(r['exibidos'], r['exibidos_analisados'] + r['exibidos_interpolados'])
+        self.assertLessEqual(r['exibidos_analisados'], r['analisados'])
+
+    def test_interpolar_nao_desliza_entre_caixas_distantes(self):
+        j = lambda tid, x: {'id': tid, 'bbox': [x, 0, x + 10, 20], 'foot_px': [x + 5, 20], 'world': [x / 10, 1.], 'team': 'white'}  # noqa: E731
+        a = {'frame': 10, 'valid': True, 'reason': 'ok', 'camera_to_world': None, 'players': [j(1, 0)]}
+        b = {'frame': 14, 'valid': True, 'reason': 'ok', 'camera_to_world': None, 'players': [j(1, 300)]}
+        self.assertEqual(ao_vivo_completo.interpolar(a, b, 11)['players'][0]['bbox'], [0, 0, 10, 20])
+        self.assertEqual(ao_vivo_completo.interpolar(a, b, 13)['players'][0]['bbox'], [300, 0, 310, 20])
 
 
 if __name__ == '__main__':

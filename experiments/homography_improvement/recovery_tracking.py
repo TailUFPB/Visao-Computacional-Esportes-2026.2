@@ -24,6 +24,7 @@ class Athlete:
     observed:int=1
     descriptor_gallery:list=field(default_factory=list)
     detection_index:int=-1
+    raw_world:object=None  # last measured foot position (world), for flow-only observations
 
 class RecoveryTracker:
     def __init__(self,fps=15,smooth=True,max_per_team=3,descriptor_weight=0.,flow_weight=0.,cascade=False,descriptor_gate=None,long_gap_motion_weight=1.,active_quota_frames=None,team_mismatch_cost=None,team_vote_decay=None,swap_check=None):
@@ -63,6 +64,40 @@ class RecoveryTracker:
         # Emenda do vídeo limpo: as pessoas reaparecem em outro lugar. Sem velocidade e com
         # o gate de posição aberto, a religação fica por conta da aparência.
         for s in self.states:s.velocity[:]=0;s.missed=max(s.missed,gap)
+    def skip(self,n):
+        # Live mode: n source frames went by without analysis. Advance time without touching
+        # velocities (unlike pause, which is for camera cuts).
+        for s in self.states:s.missed+=n
+        self.frame+=n
+    def observe_flow(self,s,point,world,bbox):
+        # Live mode: position carried by optical flow between two analysed frames. Same motion
+        # and display update as a matched detection; appearance, gallery, team votes and the
+        # observation count stay untouched (there is no detection to learn from).
+        self._observe(s,point,world,s.missed)
+        s.bbox=np.asarray(bbox,np.float32).copy();s.missed=0
+    def _observe(self,s,point,world,gap):
+        measured_velocity=(point-s.position)/max(self.dt,gap*self.dt)
+        speed=np.linalg.norm(measured_velocity)
+        if speed>9:measured_velocity*=9/speed
+        s.velocity=.45*measured_velocity+.55*s.velocity if gap<=4 else np.zeros(2)
+        s.position=point.copy();s.raw_world=world.copy()
+        if gap>4 or not self.smooth:
+            s.display=world.copy()
+            s.filter_mean=np.r_[world,0.,0.]
+            s.filter_covariance=np.diag([.04,.04,2.,2.])
+        else:
+            dt=gap*self.dt
+            F=np.eye(4);F[0,2]=F[1,3]=dt
+            C=np.array([[1.,0,0,0],[0,1.,0,0]])
+            Q=64*np.array([[dt**4/4,0,dt**3/2,0],[0,dt**4/4,0,dt**3/2],
+                          [dt**3/2,0,dt**2,0],[0,dt**3/2,0,dt**2]])
+            mean=F@s.filter_mean;cov=F@s.filter_covariance@F.T+Q
+            R=np.eye(2)*.15**2
+            K=cov@C.T@np.linalg.inv(C@cov@C.T+R)
+            s.filter_mean=mean+K@(world-C@mean)
+            I=np.eye(4)-K@C
+            s.filter_covariance=I@cov@I.T+K@R@K.T
+            s.display=s.filter_mean[:2].copy()
     def pause(self):
         # Across a camera cut there is no justified velocity continuation.
         for s in self.states:s.velocity[:]=0;s.missed+=1
@@ -118,29 +153,7 @@ class RecoveryTracker:
                 if cost[i,j]>=1e5:continue
                 s,d=self.states[i],candidates[j];used.add(j)
                 gap=s.missed
-                point=d['association_world']
-                measured_velocity=(point-s.position)/max(self.dt,gap*self.dt)
-                speed=np.linalg.norm(measured_velocity)
-                if speed>9:measured_velocity*=9/speed
-                s.velocity=.45*measured_velocity+.55*s.velocity if gap<=4 else np.zeros(2)
-                s.position=point.copy()
-                if gap>4 or not self.smooth:
-                    s.display=d['world'].copy()
-                    s.filter_mean=np.r_[d['world'],0.,0.]
-                    s.filter_covariance=np.diag([.04,.04,2.,2.])
-                else:
-                    dt=gap*self.dt
-                    F=np.eye(4);F[0,2]=F[1,3]=dt
-                    C=np.array([[1.,0,0,0],[0,1.,0,0]])
-                    Q=64*np.array([[dt**4/4,0,dt**3/2,0],[0,dt**4/4,0,dt**3/2],
-                                  [dt**3/2,0,dt**2,0],[0,dt**3/2,0,dt**2]])
-                    mean=F@s.filter_mean;cov=F@s.filter_covariance@F.T+Q
-                    R=np.eye(2)*.15**2
-                    K=cov@C.T@np.linalg.inv(C@cov@C.T+R)
-                    s.filter_mean=mean+K@(d['world']-C@mean)
-                    I=np.eye(4)-K@C
-                    s.filter_covariance=I@cov@I.T+K@R@K.T
-                    s.display=s.filter_mean[:2].copy()
+                self._observe(s,d['association_world'],d['world'],gap)
                 # Keep appearance stable through overlaps and uncertain detections.
                 if d['confidence']>.8 and gap<=2 and not d.get('overlap',False):
                     s.histogram=.99*s.histogram+.01*d['appearance']
@@ -165,6 +178,7 @@ class RecoveryTracker:
             if limit is not None and sum(s.team==d['team'] and (window is None or s.missed<=window) for s in self.states)>=limit:continue
             if any(np.linalg.norm(d['association_world']-s.position)<.7 and s.missed<3 for s in self.states):continue
             s=Athlete(self.next_id,d['team'],d['association_world'].copy(),np.zeros(2),d['world'].copy(),d['appearance'].copy(),d['bbox'].copy(),np.r_[d['world'],0.,0.],np.diag([.04,.04,2.,2.]))
+            s.raw_world=d['world'].copy()
             self.next_id+=1;self.states.append(s);result.append((s,d))
             s.detection_index=d.get('index',-1)
             if 'descriptor' in d:s.descriptor_gallery=[d['descriptor'].copy()]
