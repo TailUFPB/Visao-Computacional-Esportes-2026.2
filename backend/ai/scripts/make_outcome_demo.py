@@ -188,7 +188,7 @@ def main() -> int:
         if clip.game_id not in games:
             games[clip.game_id] = GameTracks.load(layout.tracks_path(clip.game_id))
         tracks = games[clip.game_id]
-        rim = rims[clip.game_id]
+        rim = rims[clip.game_id].at(clip.center_frame)
         fh = tracks.frame_size[0]
         scale = RIM_WIDTH_FRAC * fh
         k = W / tracks.frame_size[1]

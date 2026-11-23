@@ -112,7 +112,7 @@ def ball_check_cut(layout, clips, rims, train_games, keep: float = 97.0) -> floa
         cache = BallDetections.load(layout.ball_path(g))
         for c in clips:
             if c.game_id == g and c.label == LABEL_SHOT:
-                dists.append(outcome_features(ball_track(c, cache, rims[g], meta.frame_size[0], meta.fps))[MIN_DIST])
+                dists.append(outcome_features(ball_track(c, cache, rims[g].at(c.center_frame), meta.frame_size[0], meta.fps))[MIN_DIST])
     return float(np.percentile(dists, keep))
 
 
@@ -191,7 +191,7 @@ def main() -> int:
         if ran:
             cache.save(cache_path)
 
-        balls = [outcome_features(ball_track(p, cache, rims[g], height, fps)) for p in pseudo]
+        balls = [outcome_features(ball_track(p, cache, rims[g].at(p.center_frame), height, fps)) for p in pseudo]
         n_raw = len(events)
         if max_dist is not None:
             keep = [i for i, b in enumerate(balls) if b[MIN_DIST] <= max_dist]
@@ -199,7 +199,7 @@ def main() -> int:
             matched = match(events, shots, int(round(args.tolerance * fps)))
         rows = []
         for p, ball in zip(pseudo, balls):
-            net = compute_outcome_features(tracks.video_path, p, rims[g], fps)
+            net = compute_outcome_features(tracks.video_path, p, rims[g].at(p.center_frame), fps)
             rows.append(np.concatenate([ball, [getattr(net, n) for n in NET_FEATURE_NAMES]]))
         prob = outcome["model"].predict_proba(np.array(rows))[:, 1] if rows else np.zeros(0)
         pred_make = prob >= outcome["threshold"]

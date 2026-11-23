@@ -124,7 +124,7 @@ def load_tracks(layout: ShotDatasetLayout, clips, games):
             meta = GameTracks.load(layout.tracks_path(clip.game_id))
             cache[clip.game_id] = (BallDetections.load(layout.ball_path(clip.game_id)), meta.frame_size[0], meta.fps)
         balls, height, fps = cache[clip.game_id]
-        tracks.append(ball_track(clip, balls, rims[clip.game_id], height, fps))
+        tracks.append(ball_track(clip, balls, rims[clip.game_id].at(clip.center_frame), height, fps))
     return chosen, tracks, skipped
 
 
