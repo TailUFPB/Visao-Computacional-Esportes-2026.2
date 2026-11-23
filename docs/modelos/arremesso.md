@@ -481,6 +481,23 @@ dataset em que foi treinado (`dataset_fingerprint` no `.json` ao lado do
   `opencv-python-headless`, que brigam com o `opencv-contrib-python` pelo
   mesmo `import cv2` e quebravam o import. O `pyproject.toml` agora exclui
   os dois. O pacote `trackers`, usado pelo `RFDETRDetector`, foi adicionado.
+- **Filtro de quadra (medido em 2026-11-22, ainda não integrado).** O cache
+  do arremesso guarda todo mundo que o detector vê; o `main_3x3.py` descarta
+  quem tem o pé fora da área de jogo (`CourtFilterStep`).
+  `scripts/measure_court_filter.py` mede o efeito nos 3 jogos com calibração
+  (modelo `shot_atual`, margem 0,5 m):
+
+  | Jogo | Detecções fora | Rotulados fora | FP do modelo fora | Acertos fora |
+  |---|---|---|---|---|
+  | LPB3_Jogo8 (treino) | 46% | 0/33 | 5/22 | 0/29 |
+  | PAU3x3_Etapa2 (teste) | 3,5% | 0/35 | 0/45 | 0/12 |
+  | PAU3x3_Final (teste) | 0,2% | 0/15 | 0/27 | 0/6 |
+
+  Nenhum lance rotulado cai fora, então o filtro não corta arremesso. Nas
+  câmeras da LPB (aberta, com torcida e a outra meia quadra) quase metade das
+  detecções está fora e um quarto dos falsos positivos também; nas do
+  Paulista (fechada) não muda nada. Falta medir nos jogos de validação da
+  LPB, que ainda não têm calibração.
 
 ## Próximos passos e alternativas
 
