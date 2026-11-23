@@ -46,7 +46,6 @@ import numpy as np
 from src.actions.learned_shooting_classifier import (
     DEFAULT_SHOOTING_MODEL_PATH,
     ShootingModelBundle,
-    create_shooting_state_manager,
 )
 from src.actions.shot_dataset import (
     LABEL_SHOT,
@@ -60,10 +59,11 @@ from src.actions.shot_dataset import (
     detect_events,
     load_clips,
     load_rims,
-    replay_game,
     shot_window,
 )
 from src.actions.shot_dataset.ball import detect_frames
+from src.actions.shot_dataset.videos import find_video
+from src.actions.shot_dataset.window_cache import load_or_build_game_windows, score_shots
 from src.actions.shot_dataset.outcome import OUTCOME_FEATURE_NAMES, ball_track, outcome_clips, outcome_features
 from src.actions.shot_outcome import OutcomeParams
 from src.core.console import console, info, step
@@ -96,10 +96,11 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def model_events(layout, game_id, shot_model, bundle, refractory, min_crop):
+def model_events(layout, game_id, bundle, refractory, min_crop):
+    """Eventos do detector de arremesso; scores pelo cache de janelas (o mesmo que o replay, sem refazê-lo)."""
     tracks = GameTracks.load(layout.tracks_path(game_id))
-    replay = replay_game(tracks, create_shooting_state_manager(shot_model), min_crop_height_px=min_crop)
-    return tracks, detect_events(tracks, replay, bundle.enter_score, bundle.exit_score, refractory_frames=refractory)
+    scores = score_shots(load_or_build_game_windows(layout, game_id, bundle.window_size, min_crop), bundle.model)
+    return tracks, detect_events(tracks, scores, bundle.enter_score, bundle.exit_score, refractory_frames=refractory)
 
 
 def ball_check_cut(layout, clips, rims, train_games, keep: float = 97.0) -> float:
@@ -154,7 +155,7 @@ def main() -> int:
         offsets = []
         with step(f"Medindo release - evento em {len(train_games)} jogos de treino"):
             for g in train_games:
-                tracks, events = model_events(layout, g, args.shot_model, bundle, args.refractory, args.min_crop_height)
+                tracks, events = model_events(layout, g, bundle, args.refractory, args.min_crop_height)
                 shots = [c for c in clips if c.game_id == g and c.label == LABEL_SHOT]
                 for i, s in match(events, shots, int(round(args.tolerance * tracks.fps))).items():
                     offsets.append(s.center_frame - events[i].frame_id)
@@ -176,7 +177,11 @@ def main() -> int:
     totals = {"real_shots": 0, "real_makes": 0, "events": 0, "matched": 0, "pred_makes": 0,
               "matched_outcome_right": 0, "matched_labeled": 0}
     for g in games:
-        tracks, events = model_events(layout, g, args.shot_model, bundle, args.refractory, args.min_crop_height)
+        tracks, events = model_events(layout, g, bundle, args.refractory, args.min_crop_height)
+        video = find_video(tracks)
+        if video is None:
+            print(f"[!] {g}: vídeo não encontrado ({tracks.video_path}); pulando")
+            continue
         fps, height = tracks.fps, tracks.frame_size[0]
         labeled = outcome_clips(clips, [g])                    # make/miss, sem unsure, sem duplicatas
         shots = [c for c in clips if c.game_id == g and c.label == LABEL_SHOT]
@@ -187,7 +192,7 @@ def main() -> int:
         cache_path = layout.ball_path(g)
         cache = BallDetections.load(cache_path) if cache_path.exists() else BallDetections.empty(g, 0.05, str(args.weights))
         needed = set().union(*(set(shot_window(p, fps)) for p in pseudo)) if pseudo else set()
-        ran = detect_frames(detector, tracks.video_path, needed, cache)
+        ran = detect_frames(detector, str(video), needed, cache)
         if ran:
             cache.save(cache_path)
 
@@ -199,7 +204,7 @@ def main() -> int:
             matched = match(events, shots, int(round(args.tolerance * fps)))
         rows = []
         for p, ball in zip(pseudo, balls):
-            net = compute_outcome_features(tracks.video_path, p, rims[g].at(p.center_frame), fps)
+            net = compute_outcome_features(video, p, rims[g].at(p.center_frame), fps)
             rows.append(np.concatenate([ball, [getattr(net, n) for n in NET_FEATURE_NAMES]]))
         prob = outcome["model"].predict_proba(np.array(rows))[:, 1] if rows else np.zeros(0)
         pred_make = prob >= outcome["threshold"]
