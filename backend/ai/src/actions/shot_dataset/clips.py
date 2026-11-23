@@ -263,6 +263,19 @@ class LabelMergeReport:
     conflicts: List[str] = field(default_factory=list)    # rótulos diferentes: fica o daqui
 
 
+def take_games(target: Sequence[Clip], source: Sequence[Clip], games: Sequence[str]) -> Tuple[List[Clip], Dict[str, Tuple[int, int]]]:
+    """Troca os clipes dos `games` pelos da outra cópia, inteiros; os demais jogos ficam como estão.
+
+    Serve para um jogo reanotado lá do zero (critério novo), em que o merge_labels
+    manteria o rótulo antigo daqui. Devolve a lista nova e, por jogo, (saíram, entraram).
+    """
+    games = set(games)
+    kept = [c for c in target if c.game_id not in games]
+    taken = [replace(c) for c in source if c.game_id in games]
+    counts = {g: (sum(c.game_id == g for c in target), sum(c.game_id == g for c in taken)) for g in sorted(games)}
+    return kept + taken, counts
+
+
 def merge_labels(target: List[Clip], source: Sequence[Clip], tolerance_frames: int = 15) -> LabelMergeReport:
     """Copia para target os clipes e rótulos de outra cópia do clips.csv, sem sobrescrever rótulos.
 

@@ -332,3 +332,23 @@ def test_cache_from_windows_has_posix_video_path(tmp_path):
     tracks.video_path = "videos\\Jogo14_A_vs_B.mp4"
     tracks.save(tmp_path / "g.npz")
     assert GameTracks.load(tmp_path / "g.npz").video_path == "videos/Jogo14_A_vs_B.mp4"
+
+
+def test_take_games_replaces_only_the_listed_games():
+    from src.actions.shot_dataset import take_games
+
+    ours = [
+        Clip("A", 1, 100, 70, 130, "rule", label=LABEL_NO_SHOT),   # critério antigo: bandeja como "não"
+        Clip("A", 2, 300, 270, 330, "rule", label=LABEL_NO_SHOT),
+        Clip("B", 1, 100, 70, 130, "manual", label=LABEL_SHOT),
+    ]
+    theirs = [
+        Clip("A", 1, 105, 70, 130, "manual", label=LABEL_SHOT),    # reanotado lá
+        Clip("B", 1, 100, 70, 130, "manual", label=LABEL_NO_SHOT),  # B fica o daqui
+        Clip("C", 4, 50, 20, 80, "manual", label=LABEL_SHOT),       # jogo só de lá
+    ]
+    clips, counts = take_games(ours, theirs, ["A", "C"])
+    by_game = {g: [(c.track_id, c.label) for c in clips if c.game_id == g] for g in "ABC"}
+    assert by_game == {"A": [(1, LABEL_SHOT)], "B": [(1, LABEL_SHOT)], "C": [(4, LABEL_SHOT)]}
+    assert counts == {"A": (2, 1), "C": (0, 1)}
+    assert clips[-1] is not theirs[-1]   # cópia, não o mesmo objeto

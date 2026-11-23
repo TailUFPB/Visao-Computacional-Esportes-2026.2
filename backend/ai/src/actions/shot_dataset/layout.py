@@ -61,6 +61,11 @@ class ShotDatasetLayout:
         return self.root / "duplicates_reviewed.json"
 
     @property
+    def ball_dir(self) -> Path:
+        """Cache de bola por jogo (acerto/erro): data/shooting/ball/<jogo>.npz."""
+        return self.root / "ball"
+
+    @property
     def manifest_json(self) -> Path:
         return self.root / "MANIFEST.json"
 
@@ -146,10 +151,16 @@ def extend_game_split(split: GameSplit, game_ids: Sequence[str], val_games: Sequ
 
 def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
     """Congela uma versão do dataset: sha256 de cada arquivo + contagens de rótulos."""
-    files = sorted(layout.tracks_dir.glob("*.npz")) + [
-        p for p in (layout.clips_csv, layout.splits_json, layout.rims_json, layout.camera_cuts_json,
-                  layout.sweeps_json, layout.duplicates_json) if p.exists()
-    ]
+    # ball/ (cache de bola do acerto/erro), outcome_features.csv e emendas_*.json também sobem
+    # para o Drive com a pasta: sem eles no manifesto, a cópia não tem como ser conferida
+    files = (
+        sorted(layout.tracks_dir.glob("*.npz"))
+        + sorted(layout.ball_dir.glob("*.npz"))
+        + sorted(layout.root.glob("emendas_*.json"))
+        + [p for p in (layout.clips_csv, layout.splits_json, layout.rims_json, layout.camera_cuts_json,
+                       layout.sweeps_json, layout.duplicates_json, layout.root / "outcome_features.csv")
+           if p.exists()]
+    )
     clips = load_clips(layout.clips_csv)
     by_game: Dict[str, Counter] = {}
     for clip in clips:

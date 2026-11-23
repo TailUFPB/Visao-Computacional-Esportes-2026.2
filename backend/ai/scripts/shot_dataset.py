@@ -10,6 +10,7 @@ Subcomandos:
     status  contagens de rótulos por jogo/origem e o que falta anotar
     freeze  congela uma versão (MANIFEST.json com sha256) para subir ao Drive
     merge-outcomes  junta clipes, rótulos, resultados, tipos, aros e caches de outra cópia do dataset
+    take-games      troca jogos inteiros pelos de outra cópia (reanotados lá): clipes, caches e aro
 
 Uso:
     uv run python scripts/shot_dataset.py mine
@@ -32,11 +33,14 @@ A única exceção é no_shot aqui e rebound lá, que vira rebound. Rode com
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import shutil
 import sys
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
+from typing import Dict, List, Sequence
 
 # scripts/ esta fora do PYTHONPATH default — adiciona a raiz do projeto.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -61,6 +65,7 @@ from src.actions.shot_dataset import (
     replay_game,
     save_clips,
     save_rims,
+    take_games,
     update_clips,
     write_manifest,
 )
@@ -434,6 +439,81 @@ def cmd_merge_outcomes(args: argparse.Namespace, layout: ShotDatasetLayout) -> i
     return 0
 
 
+def cmd_take_games(args: argparse.Namespace, layout: ShotDatasetLayout) -> int:
+    """Traz jogos inteiros de outra cópia: clipes, cache de tracks, cache de bola e aro."""
+    other = ShotDatasetLayout(args.source)
+    if not other.clips_csv.exists():
+        print(f"ERROR: {other.clips_csv} não existe.", file=sys.stderr)
+        return 1
+    # o cache pode faltar lá (download parcial) se aqui já existe: os clipes casam se for o mesmo cache
+    missing = [g for g in args.games if not other.tracks_path(g).exists() and not layout.tracks_path(g).exists()]
+    if missing:
+        print(f"ERROR: cache de {missing} não existe nem lá nem aqui; baixe tracks/<jogo>.npz.", file=sys.stderr)
+        return 1
+    different = _caches_differ(layout, other, args.games)
+    if different:
+        print(f"ERROR: cache daqui de {different} não é o do manifesto de lá; traga o tracks/<jogo>.npz de lá.",
+              file=sys.stderr)
+        return 1
+    clips, counts = take_games(load_clips(layout.clips_csv), load_clips(other.clips_csv), args.games)
+    for game_id, (removed, added) in counts.items():
+        new = "" if layout.tracks_path(game_id).exists() else "  (jogo novo)"
+        print(f"    {game_id:<16} {removed:>4} clipes saem, {added:>4} entram{new}")
+    split_changes = _splits_for_new_games(layout, other, args.games)
+    for game_id, side in split_changes.items():
+        print(f"    {game_id:<16} entra no split '{side}' (como na outra cópia)")
+    if args.dry_run:
+        print("[*] --dry-run: nada foi gravado.")
+        return 0
+
+    backup = _backup_path(layout.clips_csv)
+    shutil.copy2(layout.clips_csv, backup)
+    save_clips(layout.clips_csv, clips)
+    for game_id in args.games:
+        _copy_if_exists(other.tracks_path(game_id), layout.tracks_path(game_id))
+        _copy_if_exists(other.ball_dir / f"{game_id}.npz", layout.ball_dir / f"{game_id}.npz")
+    rims, their_rims = load_rims(layout.rims_json), load_rims(other.rims_json)
+    rims.update({g: their_rims[g] for g in args.games if g in their_rims})
+    save_rims(layout.rims_json, rims)
+    if split_changes:
+        split = GameSplit.load(layout.splits_json)
+        sides = {side: getattr(split, side) + [g for g, s in split_changes.items() if s == side]
+                 for side in ("train", "val", "test")}
+        GameSplit(**{side: sorted(games) for side, games in sides.items()}).save(layout.splits_json)
+    print(f"[*] {len(args.games)} jogos trazidos. Backup do clips.csv em {backup}")
+    return 0
+
+
+def _splits_for_new_games(layout: ShotDatasetLayout, other: ShotDatasetLayout, games: Sequence[str]) -> Dict[str, str]:
+    """Jogos sem split aqui recebem o lado que têm na outra cópia."""
+    if not layout.splits_json.exists() or not other.splits_json.exists():
+        return {}
+    ours, theirs = GameSplit.load(layout.splits_json), GameSplit.load(other.splits_json)
+    assigned = set(ours.train) | set(ours.val) | set(ours.test)
+    return {g: side for g in games if g not in assigned
+            for side in ("train", "val", "test") if g in getattr(theirs, side)}
+
+
+def _caches_differ(layout: ShotDatasetLayout, other: ShotDatasetLayout, games: Sequence[str]) -> List[str]:
+    """Jogos sem cache lá cujo cache daqui não tem o sha256 do MANIFEST.json de lá (os track_id mudariam)."""
+    if not other.manifest_json.exists():
+        return []
+    expected = json.loads(other.manifest_json.read_text(encoding="utf-8")).get("files", {})
+    out = []
+    for g in games:
+        ours, key = layout.tracks_path(g), f"tracks/{g}.npz"
+        if not other.tracks_path(g).exists() and key in expected:
+            if hashlib.sha256(ours.read_bytes()).hexdigest() != expected[key]:
+                out.append(g)
+    return out
+
+
+def _copy_if_exists(source: Path, target: Path) -> None:
+    if source.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset-dir", type=Path, default=ShotDatasetLayout().root)
@@ -487,12 +567,18 @@ def main() -> int:
                        help="Pasta da outra cópia (com clips.csv, rims.json e tracks/).")
     merge.add_argument("--dry-run", action="store_true", help="Só mostra o que faria.")
 
+    take = sub.add_parser("take-games", help="traz jogos inteiros de outra cópia (reanotados lá)")
+    take.add_argument("--from", dest="source", type=Path, required=True,
+                      help="Pasta da outra cópia (com clips.csv, rims.json, tracks/ e ball/).")
+    take.add_argument("--games", nargs="+", required=True)
+    take.add_argument("--dry-run", action="store_true", help="Só mostra o que faria.")
+
     args = parser.parse_args()
     layout = ShotDatasetLayout(args.dataset_dir)
     handlers = {"mine": cmd_mine, "mine-rebounds": cmd_mine_rebounds, "audit-rebounds": cmd_audit_rebounds,
                 "audit-duplicates": cmd_audit_duplicates, "remove-clips": cmd_remove_clips,
                 "split": cmd_split, "status": cmd_status, "freeze": cmd_freeze,
-                "merge-outcomes": cmd_merge_outcomes}
+                "merge-outcomes": cmd_merge_outcomes, "take-games": cmd_take_games}
     return handlers[args.command](args, layout)
 
 
