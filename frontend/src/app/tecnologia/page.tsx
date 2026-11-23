@@ -2,6 +2,7 @@ import { PlayMarks } from "@/components/board-marks";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { MarkerTrail } from "@/components/marker-trail";
 import { HomographyDemo } from "@/components/homography-demo";
 import { PipelinePlay } from "@/components/pipeline-play";
 
@@ -85,7 +86,9 @@ export default function TechnologyPage() {
         <h2 id="etapas" className="display mb-10 text-5xl sm:text-7xl">
           As oito etapas da IA
         </h2>
-        <PipelinePlay />
+        <MarkerTrail>
+          <PipelinePlay />
+        </MarkerTrail>
       </section>
 
       <section aria-labelledby="homografia" className="mt-24 sm:mt-32">
@@ -109,7 +112,9 @@ export default function TechnologyPage() {
           </div>
         </div>
         <div className="mt-10">
-          <HomographyDemo />
+          <MarkerTrail>
+            <HomographyDemo />
+          </MarkerTrail>
         </div>
       </section>
 

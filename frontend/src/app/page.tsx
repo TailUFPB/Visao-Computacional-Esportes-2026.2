@@ -6,7 +6,9 @@ import { CourtDivider, HandArrow, MarkerUnderline, PlayMarks } from "@/component
 import { HomographyDemo } from "@/components/homography-demo";
 import { LatestScoreboard } from "@/components/latest-scoreboard";
 import { LiveFrame } from "@/components/live-frame";
+import { MarkerTrail } from "@/components/marker-trail";
 import { PipelinePlay } from "@/components/pipeline-play";
+import { TeamCourt } from "@/components/team-court";
 import { getGames } from "@/lib/api";
 
 export default function Home() {
@@ -37,10 +39,10 @@ export default function Home() {
 
       <section aria-labelledby="placar" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
         <h2 id="placar" className="display text-5xl sm:text-7xl">
-          O jogo em números
+          O último jogo, medido
         </h2>
         <p className="mt-4 max-w-2xl text-lg text-mute">
-          Distância, velocidade, área de movimentação e arremessos de cada jogador e de cada time, por partida.
+          Isto não é o placar. É o que a IA mediu assistindo ao vídeo: quanto cada time correu e quem se destacou.
         </p>
         <div className="mt-10">
           <Suspense fallback={<p className="text-mute">Carregando o último jogo…</p>}>
@@ -63,7 +65,9 @@ export default function Home() {
           </p>
         </div>
         <div className="mt-10">
-          <HomographyDemo />
+          <MarkerTrail>
+            <HomographyDemo />
+          </MarkerTrail>
         </div>
       </section>
 
@@ -76,7 +80,9 @@ export default function Home() {
         <p className="mt-4 mb-10 max-w-2xl text-lg text-mute">
           Oito etapas automáticas, desenhadas como uma jogada. Passe o mouse ou o foco numa etapa para vê-la na quadra.
         </p>
-        <PipelinePlay />
+        <MarkerTrail>
+          <PipelinePlay />
+        </MarkerTrail>
       </section>
 
       <CourtDivider />
@@ -95,6 +101,17 @@ export default function Home() {
             <LatestGames />
           </Suspense>
         </div>
+      </section>
+      <CourtDivider />
+
+      <section aria-labelledby="equipe" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+        <h2 id="equipe" className="display text-5xl sm:text-7xl">
+          Quem está em quadra
+        </h2>
+        <p className="mt-4 mb-10 max-w-2xl text-lg text-mute">
+          A Diretoria de Visão Computacional da TAIL, escalada na meia quadra. Toque num jogador para ver a ficha.
+        </p>
+        <TeamCourt />
       </section>
     </>
   );

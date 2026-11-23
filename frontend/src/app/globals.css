@@ -190,3 +190,21 @@ a {
     transition: none;
   }
 }
+
+/* Troca de página: a folha nova entra na prancheta de leve, levemente torta. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) rotate(-0.35deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page-in {
+    animation: page-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: 50% 0;
+  }
+}
