@@ -34,6 +34,7 @@ import argparse
 import itertools
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Dict
 
@@ -117,6 +118,13 @@ def load_tracks(layout: ShotDatasetLayout, clips, games):
     usable = [g for g in games if g in rims and layout.ball_path(g).exists()]
     skipped = sorted(set(games) - set(usable))
     chosen = outcome_clips(clips, usable)
+    # Sem o vídeo na máquina não há como medir a rede: o arremesso sai de todos os métodos (mesmo conjunto)
+    features = load_outcome_features(layout.outcome_features_csv)
+    no_net = Counter(c.game_id for c in chosen if needs_update(c, features.get(c.clip_id)))
+    if no_net:
+        print(f"[!] {sum(no_net.values())} arremessos sem movimento da rede, fora da avaliação: {dict(no_net)} "
+              "(rode `shot_dataset.py outcome-features` com o vídeo)")
+        chosen = [c for c in chosen if not needs_update(c, features.get(c.clip_id))]
     tracks = []
     cache = {}
     for clip in chosen:
