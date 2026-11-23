@@ -925,5 +925,25 @@ class FluxoOpticoTests(unittest.TestCase):
         self.assertEqual(len(chamadas), 2)
 
 
+class DiagnosticoOpenCVTests(unittest.TestCase):
+    """Com mais de um pacote do OpenCV, o diagnóstico mostra o cv2 que o Python carrega e avisa."""
+
+    def test_um_pacote(self):
+        estado, texto = diagnostico_pc.opencv_resumo([('opencv-python', '4.10.0.84')], '4.10.0')
+        self.assertEqual(estado, 'ok')
+        self.assertIn('4.10.0', texto)
+
+    def test_varios_pacotes_avisa_e_mostra_o_carregado(self):
+        estado, texto = diagnostico_pc.opencv_resumo(
+            [('opencv-python', '4.10.0.84'), ('opencv-contrib-python', '5.0.0.93')], '5.0.0')
+        self.assertEqual(estado, 'aviso')
+        self.assertIn('carrega o cv2 5.0.0', texto)
+        self.assertIn('opencv-python 4.10.0.84', texto)
+        self.assertIn('opencv-contrib-python 5.0.0.93', texto)
+
+    def test_nenhum(self):
+        self.assertEqual(diagnostico_pc.opencv_resumo([], None)[0], 'falha')
+
+
 if __name__ == '__main__':
     unittest.main()

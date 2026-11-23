@@ -207,16 +207,39 @@ def repositorio(root):
         aviso('cache_reid.py', 'Re-ID só roda em CPU; não usa a GPU')
 
 
+def opencv_resumo(distribuicoes, versao_cv2):
+    """(ok|aviso|falha, texto) dos pacotes do OpenCV. Vários deles (opencv-python, -contrib, -headless)
+    instalam o mesmo módulo cv2 e um sobrescreve o outro: vale o que o Python carrega, não o nome."""
+    if not distribuicoes or versao_cv2 is None:
+        return 'falha', 'não instalado' if not distribuicoes else 'instalado, mas o cv2 não importa'
+    if len(distribuicoes) == 1:
+        return 'ok', f'{distribuicoes[0][0]} {distribuicoes[0][1]} (cv2 {versao_cv2})'
+    lista = ', '.join(f'{n} {v}' for n, v in distribuicoes)
+    return 'aviso', (f'o Python carrega o cv2 {versao_cv2}; há {len(distribuicoes)} pacotes do OpenCV ({lista}) '
+                     'e um sobrescreve o outro')
+
+
 def pacotes():
     say('\nPACOTES')
     faltando = []
-    for p in ['torch', 'torchvision', 'rfdetr', 'ultralytics', 'opencv-python', 'supervision', 'trackers']:
-        v = versao(p) or (versao('opencv-python-headless') if p == 'opencv-python' else None)
+    for p in ['torch', 'torchvision', 'rfdetr', 'ultralytics', 'supervision', 'trackers']:
+        v = versao(p)
         if v:
             ok(p, v)
         else:
             faltando.append(p)
             falha(p, 'não instalado')
+    distribuicoes = sorted({(d.metadata['Name'], d.version) for d in md.distributions()
+                            if (d.metadata['Name'] or '').lower().startswith('opencv')})
+    try:
+        import cv2
+        versao_cv2 = cv2.__version__
+    except ImportError:
+        versao_cv2 = None
+    estado, texto = opencv_resumo(distribuicoes, versao_cv2)
+    {'ok': ok, 'aviso': aviso, 'falha': falha}[estado]('opencv', texto)
+    if estado == 'falha':
+        faltando.append('opencv')
     return not faltando or 'torch' not in faltando
 
 
