@@ -93,8 +93,22 @@ def dest(pipeline, args):
     for name in ['reid_embeddings.jsonl', 'reid_embeddings_x1.jsonl']:
         shared = pipeline.OUT / 'tracking_v2' / name
         if args.variant and shared.exists() and not (folder / name).exists():
-            (folder / name).symlink_to(shared)
+            link(shared, folder / name)
     return folder
+
+
+def link(alvo, caminho):
+    """Link simbólico; no Windows sem privilégio (WinError 1314), link físico; sem nem isso
+    (outro disco), cópia. Os embeddings só são lidos, então as três dão o mesmo resultado."""
+    import os
+    import shutil
+    try:
+        caminho.symlink_to(alvo)
+    except OSError:
+        try:
+            os.link(alvo, caminho)
+        except OSError:
+            shutil.copy2(alvo, caminho)
 
 
 def calibrate(cfg, out):

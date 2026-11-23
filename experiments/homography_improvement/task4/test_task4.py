@@ -407,9 +407,12 @@ class PrepararPcTests(unittest.TestCase):
             self.assertFalse(preparar_pc.tem_pip(preparar_pc.python_do_venv(Path(d))))
 
     def test_plano_mostra_comando_que_da_para_colar(self):
-        texto = preparar_pc.mostrar(['pip', 'install', 'numpy>=2.0.0'])
-        self.assertNotIn(' numpy>=2.0.0', texto)  # sem aspas o >= vira redirecionamento
-        self.assertIn('numpy>=2.0.0', texto)
+        # sem aspas o >= vira redirecionamento, no zsh e também no PowerShell e no cmd
+        for plataforma, esperado in (('darwin', "pip install 'numpy>=2.0.0'"), ('linux', "pip install 'numpy>=2.0.0'"),
+                                     ('win32', 'pip install "numpy>=2.0.0"')):
+            self.assertEqual(preparar_pc.mostrar(['pip', 'install', 'numpy>=2.0.0'], plataforma), esperado)
+        self.assertEqual(preparar_pc.mostrar([r'C:\a b\python.exe', '-m', 'pip'], 'win32'), r'"C:\a b\python.exe" -m pip')
+        self.assertEqual(preparar_pc.mostrar(['pip', 'install', 'rfdetr'], 'win32'), 'pip install rfdetr')
 
     def test_simular_nao_instala_e_recusa_torch_sem_indice(self):
         with tempfile.TemporaryDirectory() as d:
@@ -1270,6 +1273,39 @@ class TelaAoVivoCompletoTests(unittest.TestCase):
         b = {'frame': 14, 'valid': True, 'reason': 'ok', 'camera_to_world': None, 'players': [j(1, 300)]}
         self.assertEqual(ao_vivo_completo.interpolar(a, b, 11)['players'][0]['bbox'], [0, 0, 10, 20])
         self.assertEqual(ao_vivo_completo.interpolar(a, b, 13)['players'][0]['bbox'], [300, 0, 310, 20])
+
+
+class RunGameWindowsTests(unittest.TestCase):
+    """No Windows, criar link simbólico exige privilégio (WinError 1314): a pasta da variante
+    reaproveita os embeddings por link físico, ou por cópia se nem isso der."""
+
+    def _dest(self, falha_symlink, falha_link=False):
+        import types
+        import run_game
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            (out / 'tracking_v2').mkdir()
+            (out / 'tracking_v2/reid_embeddings_x1.jsonl').write_text('{"frame": 0}\n')
+            pipeline = types.SimpleNamespace(OUT=out)
+            args = types.SimpleNamespace(variant='r2pose')
+            erro = OSError(1314, 'O cliente não tem o privilégio necessário')
+            with mock.patch.object(Path, 'symlink_to', side_effect=erro if falha_symlink else None, autospec=True) as sl, \
+                    mock.patch('os.link', side_effect=OSError('sem link físico') if falha_link else os.link):
+                if not falha_symlink:
+                    sl.side_effect = lambda self, alvo: os.symlink(alvo, self)
+                pasta = run_game.dest(pipeline, args)
+            alvo = pasta / 'reid_embeddings_x1.jsonl'
+            return alvo.read_text(), alvo.is_symlink()
+
+    def test_sem_privilegio_de_symlink_usa_link_fisico(self):
+        self.assertEqual(self._dest(falha_symlink=True), ('{"frame": 0}\n', False))
+
+    def test_sem_link_fisico_copia(self):
+        self.assertEqual(self._dest(falha_symlink=True, falha_link=True), ('{"frame": 0}\n', False))
+
+    def test_com_privilegio_continua_symlink(self):
+        self.assertEqual(self._dest(falha_symlink=False), ('{"frame": 0}\n', True))
 
 
 if __name__ == '__main__':

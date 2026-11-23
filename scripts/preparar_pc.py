@@ -60,10 +60,16 @@ def tem_pip(py):
     return py.exists() and subprocess.run([str(py), '-m', 'pip', '--version'], capture_output=True).returncode == 0
 
 
-def mostrar(cmd):
-    """O comando como se digita: com aspas onde o shell precisaria (o ``>=`` viraria redirecionamento)."""
+def mostrar(cmd, plataforma=sys.platform):
+    """O comando como se digita: com aspas onde o shell precisaria (o ``>=`` viraria redirecionamento).
+    No Windows, aspas duplas em todo argumento com espaço ou símbolo do PowerShell ou do cmd: o
+    list2cmdline só põe aspas por causa de espaço, e ``pip install numpy>=2.0.0`` colado no
+    PowerShell instala qualquer numpy e grava um arquivo chamado ``=2.0.0``."""
     partes = [str(c) for c in cmd]
-    return subprocess.list2cmdline(partes) if sys.platform == 'win32' else shlex.join(partes)
+    if plataforma != 'win32':
+        return shlex.join(partes)
+    especiais = set(' \t<>|&^()%!;,=`$@{}\'')
+    return ' '.join(f'"{p}"' if not p or especiais & set(p) else p for p in partes)
 
 
 def python_do_venv(venv):
