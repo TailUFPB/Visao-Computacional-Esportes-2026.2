@@ -1546,5 +1546,77 @@ class SegundaPassadaRevisaoTests(unittest.TestCase):
         self.assertEqual(caminho.read_bytes(), antes)
 
 
+class ReidParaleloTests(unittest.TestCase):
+    """Re-ID numa thread junto com a pose e o registro (f74da96): mesmos vetores, nas mesmas
+    detecções, e o mesmo rastreamento que o Re-ID depois do filtro, frame a frame."""
+
+    def _cena(self, n=40):
+        rng = np.random.default_rng(1)
+        fundo = rng.integers(40, 200, (720, 1280, 3), dtype=np.uint8)
+        frames, caixas = [], []
+        for k in range(n):
+            im = fundo.copy()
+            cx = []
+            for p in range(15):  # mais de 12: dois lotes
+                x, y = 60 + 80 * p + 2 * k, 250 + 20 * (p % 3)
+                im[y:y + 200, x:x + 60] = rng.integers(0, 255, (200, 60, 3), dtype=np.uint8) if k == 0 else im[y:y + 200, x:x + 60]
+                conf = .27 if p == 4 else .9 - .03 * p  # 0,27: fica fora do Re-ID e do rastreador
+                cx.append([float(x), float(y), float(x + 60), float(y + 200), conf, 0])
+            cx.append([cx[7][0] + 1, cx[7][1] + 1, cx[7][2] + 1, cx[7][3] + 1, .95, 0])  # duplicata mais confiante
+            cx.append([3000., 250., 3060., 450., .9, 0])  # fora da quadra: o filtro tira depois do Re-ID
+            frames.append(im)
+            caixas.append(cx)
+        return frames, caixas
+
+    def _rodar(self, paralelo, reid=None):
+        import torch
+        import cache_reid
+        from concurrent.futures import ThreadPoolExecutor
+        frames, lista = self._cena()
+        c, caixas = _completo_sem_modelos(30, fluxo=False)
+        lotes, vistos = [], []
+
+        def rede(lote):  # depende só de cada recorte: média por canal em 4 faixas
+            lotes.append(lote.shape[0])
+            return torch.cat([lote[:, :, 64 * k:64 * (k + 1)].mean(dim=(2, 3)) for k in range(4)], 1) + .01
+        c.torch, c.crop_tensor, c.reid, c.reid_device, c.neural = torch, cache_reid.crop_tensor, reid or rede, 'cpu', True
+        c.guard = object()
+        c.pool_reid = ThreadPoolExecutor(1) if paralelo else None
+        if paralelo:
+            self.addCleanup(c.pool_reid.shutdown)
+        original = c.tracker.update
+
+        def update(itens):
+            vistos.append(sorted((int(p['index']), p['descriptor'].tobytes()) for p in itens))
+            return original(itens)
+        c.tracker.update = update
+        linhas = []
+        for k, (im, cx) in enumerate(zip(frames, lista)):
+            caixas[id(im)] = cx
+            linhas.append(c.analisar(k * 2, im))
+        return linhas, vistos, lotes, c
+
+    def test_mesmos_vetores_e_mesmo_rastreamento(self):
+        antes, vetores_antes, _, _ = self._rodar(False)
+        depois, vetores_depois, lotes, c = self._rodar(True)
+        self.assertEqual(vetores_depois, vetores_antes)  # mesmo vetor em cada detecção que chega ao rastreador
+        self.assertEqual([l['players'] for l in depois], [l['players'] for l in antes])
+        self.assertTrue(any(len(v) >= 12 for v in vetores_antes))  # a cena chega a encher um lote
+        self.assertIn('esperar reid', c.cron.t)
+
+    def test_lote_sempre_de_12_tambem_acima_de_12_caixas(self):
+        _, _, lotes, _ = self._rodar(True)
+        self.assertEqual(set(lotes), {12})
+        self.assertEqual(len(lotes), 2 * 40)  # 16 caixas com confiança >= 0,3 por frame: dois lotes
+        _, _, lotes, _ = self._rodar(False)
+        self.assertEqual(set(lotes), {12})
+
+    def test_falha_do_reid_chega_a_analise(self):
+        def quebra(lote):
+            raise RuntimeError('reid plantado')
+        with self.assertRaisesRegex(RuntimeError, 'reid plantado'):
+            self._rodar(True, reid=quebra)
+
+
 if __name__ == '__main__':
     unittest.main()
