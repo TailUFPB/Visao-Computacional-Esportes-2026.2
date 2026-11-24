@@ -90,6 +90,22 @@ class OfflineRefineTests(unittest.TestCase):
         without_second = fill(rows, feats, max_gap=10, detect_gap=45)
         self.assertEqual(without_second[16]['players'], [])
 
+    def test_fill_with_long_gaps_interpolates_each_frame_once(self):
+        # detect_gap > max_gap faz uma segunda passada curta; a primeira não pode interpolar também,
+        # senão a mesma lacuna curta recebia a posição estimada duas vezes (o mesmo ID duas vezes na linha)
+        rows = [frame(0, [player(1, 0, 100, self.white)])] + [frame(k, []) for k in range(1, 5)] + \
+               [frame(5, [player(1, 0, 150, self.white)])] + [frame(k, []) for k in range(6, 26)] + \
+               [frame(26, [player(1, 0, 360, self.white)])]
+        feats = [{'valid': True, 'items': []} for _ in range(27)]
+        feats[16]['items'] = [item(7, 255, self.white)]  # no meio da lacuna longa, perto da posição esperada
+        out = fill(rows, feats, max_gap=15, detect_gap=45, world_gate=1.2, gate_speed=2.)
+        for r in out:
+            ids = [p['id'] for p in r['players'] if p['id'] is not None]
+            self.assertEqual(len(ids), len(set(ids)), (r['frame'], r['players']))
+        self.assertEqual(out[16]['players'][0]['detection_index'], 7)  # a lacuna longa ganhou a detecção
+        self.assertTrue(all(len(out[k]['players']) == 1 for k in range(1, 26)))  # e o resto foi interpolado, uma vez
+        self.assertTrue(all(out[k]['players'][0].get('interpolated') for k in list(range(1, 5)) + list(range(6, 16))))
+
     def test_fill_gives_one_detection_to_one_id(self):
         rows = [frame(0, [player(1, 0, 100), player(2, 1, 104)]), frame(1, []), frame(2, [player(1, 0, 100), player(2, 1, 104)])]
         feats = [{'valid': True, 'items': []}, {'valid': True, 'items': [item(7, 102)]}, {'valid': True, 'items': []}]

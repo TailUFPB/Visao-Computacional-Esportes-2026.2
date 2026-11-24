@@ -1392,6 +1392,19 @@ class PreenchedorTests(unittest.TestCase):
         self.assertEqual(self._pares_errados(final, 45), 0)
         self.assertEqual(self._pares_errados(e2, 15), 0)
 
+    def test_rodada_4_nao_repete_id_na_mesma_linha(self):
+        import r4_eval
+        import offline_refine
+        from collections import Counter
+        trecho = 'Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_130s'
+        if not (ROOT / 'outputs/task4' / trecho / 'tracking_v2_r2pose/features.jsonl').exists():
+            self.skipTest(f'sem as features de {trecho} nesta máquina')
+        clip = r4_eval.load(trecho)
+        params = json.loads((HERE / 'r4_frozen.json').read_text())['parameters']['fill']
+        repetidas = [r['frame'] for r in offline_refine.fill(clip['rows'], clip['features'], **params)
+                     if any(n > 1 for n in Counter(p['id'] for p in r['players'] if p['id'] is not None).values())]
+        self.assertEqual(repetidas, [])  # antes da correção: 356 linhas
+
     def test_janela_de_3s_igual_a_rodada_4_em_arquivo(self):
         # partindo das jogadoras já preenchidas, a janela preenchia por cima de si mesma: 854/900
         iguais, total = self._rodar('Paulista_E2_DRIBLE_CERTO_IFC_vs_UNIMED_COHAB_130s', 45)

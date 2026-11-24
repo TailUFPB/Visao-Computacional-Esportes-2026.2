@@ -125,7 +125,10 @@ def fill(rows, features, max_gap=15, min_iou=.3, interpolate=True, detect_gap=No
                                            'foot_px': list(d['foot']), 'world': list(d['world']), 'raw_world': list(d['world']),
                                            'source': d['source'], 'team': d['team'], 'projectable': bool(d['projectable']),
                                            'filled': True})
-        if not interpolate:
+        # Com a segunda passada (detect_gap > max_gap) a interpolação fica só para ela: a primeira
+        # interpolava as lacunas curtas e a segunda, que não vê interpoladas como observação,
+        # interpolava as mesmas de novo (o mesmo ID duas vezes na linha). As detecções não mudam.
+        if not interpolate or detect_gap > max_gap:
             continue
         for i, (tid, pa, pb, t, short, _) in enumerate(needs):
             if i in matched or not short:
