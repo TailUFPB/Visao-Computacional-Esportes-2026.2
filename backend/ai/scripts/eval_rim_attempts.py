@@ -7,9 +7,12 @@ tracks já tem a bola (conf 0.5, ~12% dos frames).
 
 1. Episódio: frames com bola a até --rim-k larguras de aro do aro, juntando
    buracos de até 1 s.
-2. Arremessador candidato: os jogadores com o punho mais perto do aro no
-   segundo antes do episódio. O evento fica no frame em que o punho dele
-   está mais alto (o release aproximado).
+2. Arremessador candidato: os --top jogadores com o punho mais perto do
+   aro no segundo antes do episódio, mais os --top mais perto da bola
+   antes de ela chegar ao aro (posse: pega o lance livre, arremessado de
+   longe). O evento fica no frame em que o punho dele está mais alto (o
+   release aproximado). Com lance livre, use --rim-k 3: a bola detectada
+   costuma passar a 1,5–3 larguras do aro.
 3. Um GBM (validação deixando um jogo de fora) decide se o par
    (episódio, jogador) é arremesso desse jogador. Positivo = há arremesso
    rotulado desse track perto do episódio.
@@ -67,7 +70,7 @@ from eval_shot_types import (
 PLAYERS = PLAYER_CLASS_IDS | {PLAYER_BOX_OUT}
 WRISTS = (9, 10)
 EP_FEATURES = ["ep_len", "ep_ball_frames", "ep_ball_min_dist", "ep_ball_dy", "rank", "wrist_rim",
-               "wrist_rim_gap", "n_near_rim"] + TYPE_FEATURES
+               "wrist_rim_gap", "n_near_rim", "holder_rank", "holder_dist"] + TYPE_FEATURES
 
 
 def parse_args() -> argparse.Namespace:
@@ -88,6 +91,10 @@ def parse_args() -> argparse.Namespace:
                    help="Grava em clips.csv os eventos da melhor combinação que não caem em clipe rotulado.")
     p.add_argument("--save-model", type=Path, default=None,
                    help="Treina o GBM do aro em todos os jogos avaliados, salva aqui e encerra (sem a avaliação).")
+    p.add_argument("--rim-threshold", type=float, default=0.5,
+                   help="Com --save-model: limiar do GBM do aro gravado junto ao modelo.")
+    p.add_argument("--pose-enter", type=float, default=None,
+                   help="Com --save-model: limiar de entrada da pose com que o aro foi combinado.")
     p.add_argument("--output-json", type=Path, default=Path("outputs/shooting/eval_rim_attempts.json"))
     return p.parse_args()
 
@@ -159,12 +166,55 @@ def candidates(tracks, bt, rim, ep, top):
     bx_ = (tracks.boxes[ball_idx, 0] + tracks.boxes[ball_idx, 2]) / 2
     ball_d = np.hypot(bx_ - rim["x"], by_ - rim["y"]) / rw
     n_near = sum(d < 4 for d, _, _ in scored)
+    holder = ball_holders(tracks, bt, rim, s)
+    holder_rank = {tid: r for r, (_, tid) in enumerate(holder)}
+    holder_dist = {tid: d for d, tid in holder}
+    # punho perto do aro acha bandeja e enterrada; posse acha quem arremessa de longe (lance livre)
+    chosen = [i for i, (_, tid, _) in enumerate(scored) if i < top or holder_rank.get(tid, top) < top]
     out = []
-    for rank, (d, tid, frame) in enumerate(scored[:top]):
+    for rank in chosen:
+        d, tid, frame = scored[rank]
         gap = (scored[1][0] - d) if rank == 0 and len(scored) > 1 else (d - scored[0][0])
-        ep_f = [e - s, len(ball_idx), float(ball_d.min()), float((by_[-1] - by_[0]) / rw), rank, d, gap, n_near]
+        ep_f = [e - s, len(ball_idx), float(ball_d.min()), float((by_[-1] - by_[0]) / rw), rank, d, gap, n_near,
+                holder_rank.get(tid, np.nan), holder_dist.get(tid, np.nan)]
         out.append((tid, frame, np.concatenate([ep_f, type_features(tracks, bt, tid, frame, rim)])))
     return out
+
+
+def ball_holders(tracks: GameTracks, bt: Dict[int, np.ndarray], rim: dict, start: int,
+                 before: int = 45, far_k: float = 2.0) -> List[Tuple[float, int]]:
+    """[(distância, track)] dos jogadores mais perto da bola antes do episódio, a bola longe do aro.
+
+    Distância da bola ao box do jogador (0 se dentro dele), em larguras de aro, a menor no
+    trecho. É quem estava com a bola antes de ela subir: o arremessador de lance livre e de
+    média distância, que o ranking pelo punho perto do aro não pega.
+    """
+    rw = rim["width"]
+    ball = np.flatnonzero((tracks.class_ids == BALL) & (tracks.frame_ids >= start - before)
+                          & (tracks.frame_ids < start))
+    if len(ball) == 0:
+        return []
+    bx = (tracks.boxes[ball, 0] + tracks.boxes[ball, 2]) / 2
+    by = (tracks.boxes[ball, 1] + tracks.boxes[ball, 3]) / 2
+    far = np.hypot(bx - rim["x"], by - rim["y"]) / rw > far_k
+    ball_at = {int(f): (x, y) for f, x, y in zip(tracks.frame_ids[ball[far]], bx[far], by[far])}
+    if not ball_at:
+        return []
+    out = []
+    for tid, idx in bt.items():
+        fr = tracks.frame_ids[idx]
+        best = np.inf
+        for j in idx[(fr >= start - before) & (fr < start)].tolist():
+            xy = ball_at.get(int(tracks.frame_ids[j]))
+            if xy is None:
+                continue
+            b = tracks.boxes[j]
+            dx = max(b[0] - xy[0], 0.0, xy[0] - b[2])
+            dy = max(b[1] - xy[1], 0.0, xy[1] - b[3])
+            best = min(best, float(np.hypot(dx, dy)) / rw)
+        if np.isfinite(best):
+            out.append((best, tid))
+    return sorted(out)
 
 
 def make_ep_model():
@@ -249,8 +299,8 @@ def main() -> int:
     if args.save_model:
         import joblib
         args.save_model.parent.mkdir(parents=True, exist_ok=True)
-        joblib.dump({"model": make_ep_model().fit(X, y), "feature_names": EP_FEATURES, "threshold": 0.5,
-                     "rim_k": args.rim_k, "top": args.top, "games": games}, args.save_model)
+        joblib.dump({"model": make_ep_model().fit(X, y), "feature_names": EP_FEATURES,
+                     "threshold": args.rim_threshold, "pose_enter": args.pose_enter, "rim_k": args.rim_k, "top": args.top, "games": games}, args.save_model)
         print(f"[*] modelo do aro salvo em {args.save_model} ({len(y)} pares, {int(y.sum())} positivos)")
         return 0
 

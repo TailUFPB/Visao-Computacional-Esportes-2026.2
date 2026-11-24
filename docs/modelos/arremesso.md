@@ -897,6 +897,50 @@ uv run python scripts/eval_rim_attempts.py --save-model models/shooting/rim_atte
   aro do jogo em produção. Para separar enterrada, faltam exemplos (6) e
   resolução (720p).
 
+### Dataset v12: 21 jogos com tipo, lance livre no detector do aro
+
+A v12 soma os jogos da #34 (Carlos) e o LPB1_Jogo14. São 21 jogos com tipo
+em todo arremesso: 485 arremessos de média/longa distância, 203 bandejas,
+106 lances livres e 14 enterradas. Validação deixando um jogo de fora.
+
+```bash
+uv run python scripts/eval_shot_types.py --pools todos
+uv run python scripts/eval_rim_attempts.py --rim-k 3
+uv run python scripts/eval_rim_attempts.py --rim-k 3 --rim-threshold 0.7 --pose-enter 0.97 \
+    --save-model models/shooting/rim_attempt_gbm.joblib
+```
+
+| Detector (21 jogos) | Precisão | Recall | F1 | Lances livres | Enterradas | Bandejas |
+|---|---|---|---|---|---|---|
+| Pose (enter 0,95) | 0,50 | 0,35 | 0,41 | 54/106 | 1/14 | 30/203 |
+| Pose + aro da #33 (k 1,5, punho) | 0,48 | 0,44 | 0,46 | 54/106 | 9/14 | 83/203 |
+| **Pose (0,97) + aro (k 3, punho + posse, 0,7)** | **0,61** | **0,45** | **0,52** | **70/106** | **10/14** | **81/203** |
+| Pose (0,95) + aro (k 3, punho + posse, 0,5) | 0,46 | 0,57 | 0,51 | 81/106 | 11/14 | 101/203 |
+
+- **A régua ficou mais dura.** Os jogos da #34 foram assistidos inteiros
+  e têm à mão os arremessos que nenhum candidato achava (`source=manual`,
+  ex.: 40 de 55 no LPB1_Jogo2). Nos jogos antigos só entrava o que algum
+  candidato achou, e o recall saía otimista. Nos mesmos 10 jogos da #33,
+  o resultado quase não mudou: F1 0,58 contra 0,61.
+- **Lance livre perdia no detector do aro por dois motivos.** (1) O
+  arremessador quase nunca estava entre os 2 punhos mais perto do aro (1
+  de 53): quem fica perto do aro são os que esperam o rebote. Agora os
+  candidatos são a união dos 2 punhos mais perto do aro com os 2
+  jogadores mais perto da bola no 1,5 s antes do episódio, com a bola
+  longe do aro (`ball_holders`, features `holder_rank`/`holder_dist`). (2)
+  Metade dos lances livres não gerava episódio: a bola detectada passava a
+  1,5–3 larguras do aro (mediana 2,1). Com `--rim-k 3` eles entram.
+- **Tipo dado o arremesso.** Cinco features de "jogo parado" (movimento
+  dos outros jogadores e do arremessador no 1 s antes do release, quantos
+  estão perto dele) levam o lance livre de F1 0,91 para **0,94** (P 0,95,
+  R 0,93). Arremesso 0,86, bandeja 0,71. Enterrada continua inseparável
+  de bandeja (1 de 14): no cache, o punho de quem enterra aparece em
+  mediana 2,3 larguras de aro *abaixo* do aro, ou seja, a pose se perde ali.
+  Separar enterrada pede pose e bola num recorte do aro na resolução
+  original, não mais features sobre o cache.
+- Os limiares saem da varredura nos mesmos jogos: o número é levemente
+  otimista, igual nas três linhas.
+
 ## Versionamento do dataset (fora do git)
 
 `data/`, `models/` e `videos/` estão no `.gitignore` (regra do README).

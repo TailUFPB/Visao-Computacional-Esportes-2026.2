@@ -115,7 +115,10 @@ def parse_args() -> argparse.Namespace:
 TYPE_FEATURES = [
     "dx_rim", "dy_feet_rim", "dist_rim", "box_h", "wrist_above_rim", "wrist_rim_dist_min",
     "jump", "move_x", "frac_jump_shot", "frac_layup_dunk",
+    # lance livre: jogo parado, arremessador parado e sozinho
+    "others_motion", "others_motion_max", "shooter_motion_before", "n_others_near", "others_dist_min",
 ]
+CLASS_BALL = 0
 
 
 def typed_games(clips: Sequence[Clip]) -> List[str]:
@@ -193,6 +196,43 @@ def type_features(tracks: GameTracks, by_track: Dict[int, np.ndarray], track_id:
     cls = tracks.class_ids[win]
     out[8] = float(np.mean(cls == CLASS_JUMP_SHOT))
     out[9] = float(np.mean(cls == CLASS_LAYUP_DUNK))
+    out[10:15] = _stillness_features(tracks, by_track, track_id, frame, (cx, feet), rw, idx)
+    return out
+
+
+def _path_per_frame(tracks: GameTracks, idx: np.ndarray, rw: float) -> float:
+    """Deslocamento médio por frame (centro x, pé y), em larguras de aro."""
+    b = tracks.boxes[idx]
+    c = np.stack([(b[:, 0] + b[:, 2]) / 2, b[:, 3]], 1)
+    return float(np.abs(np.diff(c, axis=0)).sum() / rw / len(idx))
+
+
+def _stillness_features(tracks: GameTracks, by_track: Dict[int, np.ndarray], track_id: int, frame: int,
+                        shooter_xy, rw: float, own: np.ndarray) -> np.ndarray:
+    """No lance livre o jogo está parado: os outros quase não andam e ninguém fica perto do arremessador.
+
+    [movimento mediano dos outros, o maior, movimento do arremessador antes do release,
+     outros a até 4 larguras de aro, distância ao mais próximo], tudo no 1 s antes do release.
+    """
+    out = np.full(5, np.nan, dtype=np.float32)
+    own_fr = tracks.frame_ids[own]
+    pre = own[(own_fr >= frame - 30) & (own_fr <= frame - 5)]
+    if len(pre) >= 3:
+        out[2] = _path_per_frame(tracks, pre, rw)
+    motions, dists = [], []
+    for other, idx in by_track.items():
+        if other == track_id:
+            continue
+        fr = tracks.frame_ids[idx]
+        w = idx[(fr >= frame - 30) & (fr <= frame)]
+        if len(w) < 5 or np.mean(tracks.class_ids[w] == CLASS_BALL) > 0.5:
+            continue
+        motions.append(_path_per_frame(tracks, w, rw))
+        b = tracks.boxes[w[-1]]
+        dists.append(np.hypot((b[0] + b[2]) / 2 - shooter_xy[0], b[3] - shooter_xy[1]) / rw)
+    out[3] = sum(d < 4 for d in dists)
+    if motions:
+        out[0], out[1], out[4] = np.median(motions), np.max(motions), min(dists)
     return out
 
 
