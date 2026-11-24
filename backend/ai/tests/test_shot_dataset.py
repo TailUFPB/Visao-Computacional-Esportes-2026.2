@@ -369,4 +369,5 @@ def test_find_video_matches_names_with_accents_in_either_form(tmp_path, monkeypa
     on_disk.parent.mkdir()
     on_disk.write_bytes(b"")
     monkeypatch.setattr(videos, "frame_count", lambda path: 100)
+    monkeypatch.chdir(tmp_path)      # senão um videos/ de verdade em backend/ai responde no lugar do tmp
     assert videos.find_video(tracks, tmp_path) == on_disk
