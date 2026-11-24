@@ -145,6 +145,7 @@ class Completo:
         cv2.setNumThreads(args.threads_cv)
         from concurrent.futures import ThreadPoolExecutor
         self.pool, self.registro, self.n_analise, self.n_fluxo = ThreadPoolExecutor(1), None, 0, 0
+        self.pool_reid = ThreadPoolExecutor(1) if self.neural and getattr(args, 'reid_paralelo', False) else None
         self.fps_fonte = fps_fonte or FPS_RASTREADOR
         # Referência da câmera: começa no primeiro frame, para a projeção aparecer na hora, e é
         # trocada pela mediana de ~10 s (sem jogadoras) assim que houver amostras.
@@ -193,8 +194,14 @@ class Completo:
         with self.cron.parte('aquecer detector'):
             self.detector.detect(np.zeros((720, 1280, 3), np.uint8))
         if self.neural:
-            with self.cron.parte('aquecer reid'), torch.inference_mode():
-                self.reid(torch.zeros((LOTE_REID, 3, 256, 128), device=self.reid_device))
+            def aquecer_reid():
+                torch.set_num_threads(self.args.threads)
+                with torch.inference_mode():
+                    self.reid(torch.zeros((LOTE_REID, 3, 256, 128), device=self.reid_device))
+            with self.cron.parte('aquecer reid'):
+                aquecer_reid()
+                if self.pool_reid is not None:  # o custo de primeira vez é por thread
+                    self.pool_reid.submit(aquecer_reid).result()
 
     # --- preparo que em arquivo é feito no trecho inteiro ---
 
@@ -272,21 +279,36 @@ class Completo:
             for p, t, k in zip(validos, times, conf):
                 p['team'] = self.nomes[int(t)] if float(k) >= minimo else 'unknown'
 
-    def _reid(self, im, itens):
+    def _reid_caixas(self, im, caixas):
+        """Vetor de Re-ID de cada caixa, em lote fixo de LOTE_REID (o vetor de um recorte não
+        depende de quem mais está no lote)."""
         torch = self.torch
         tensores = []
-        for p in itens:
+        for caixa in caixas:
             try:
-                tensores.append(self.crop_tensor(im, p['bbox']))
+                tensores.append(self.crop_tensor(im, caixa))
             except ValueError:
                 tensores.append(torch.zeros((3, 256, 128)))
+        # Sempre lotes de LOTE_REID, também com mais caixas que isso: no ROCm um tamanho de lote
+        # novo custa ~1 s na primeira vez.
         n = len(tensores)
-        tensores += [torch.zeros((3, 256, 128))] * max(0, LOTE_REID - n)
+        tensores += [torch.zeros((3, 256, 128))] * (-n % LOTE_REID)
+        partes = []
         with torch.inference_mode():
-            lote = torch.stack(tensores).to(self.reid_device)
-            vetores = torch.nn.functional.normalize(self.reid(lote), dim=1).cpu().numpy()
-        for p, v in zip(itens, vetores[:n]):
+            for k in range(0, len(tensores), LOTE_REID):
+                lote = torch.stack(tensores[k:k + LOTE_REID]).to(self.reid_device)
+                partes.append(torch.nn.functional.normalize(self.reid(lote), dim=1).cpu().numpy())
+        return np.concatenate(partes)[:n] if partes else np.zeros((0, 0), np.float32)
+
+    def _reid(self, im, itens):
+        for p, v in zip(itens, self._reid_caixas(im, [p['bbox'] for p in itens])):
             p['descriptor'] = v
+
+    def _reid_adiantado(self, im, caixas):
+        t = time.perf_counter()
+        vetores = self._reid_caixas(im, caixas)
+        self.cron.t['reid'] = self.cron.t.get('reid', 0.) + time.perf_counter() - t
+        return vetores
 
     def _registrar(self, im, ds):
         t = time.perf_counter()
@@ -362,6 +384,16 @@ class Completo:
             futuro = self.pool.submit(self._registrar, im, ds)
         elif registrar:
             self.registro = self._registrar(im, ds)
+        # O Re-ID só precisa das caixas, então sai junto com a pose e o registro, numa terceira
+        # thread, em vez de esperar o filtro de quadra: no PC a GPU sobrepõe as duas redes e o
+        # tempo dele some dentro do tempo do registro. Entram as detecções que podem chegar ao
+        # rastreador (confiança >= 0,3); as que o filtro tirar depois só ocupam vaga do lote fixo.
+        reid_adiantado, reid_indices = None, []
+        pool_reid = getattr(self, 'pool_reid', None)
+        if pool_reid is not None and self.guard is not None:
+            reid_indices = [j for j, d in enumerate(ds) if d[4] >= .3]
+            if reid_indices:
+                reid_adiantado = pool_reid.submit(self._reid_adiantado, im, [ds[j][:4] for j in reid_indices])
         with c.parte('pose'):
             ps = self._poses(im, ds)
         if futuro is not None:
@@ -428,7 +460,12 @@ class Completo:
                                    'confidence': float(p['confidence'])} for p in itens]
                 itens = [p for p in itens if p['confidence'] >= .3]
             if itens:
-                if self.neural:
+                if reid_adiantado is not None:
+                    with c.parte('esperar reid'):
+                        vetores = dict(zip(reid_indices, reid_adiantado.result()))
+                    for p in itens:
+                        p['descriptor'] = vetores[p['index']]
+                elif self.neural:
                     with c.parte('reid'):
                         self._reid(im, itens)
                 else:
@@ -734,6 +771,8 @@ def main():
                         '(experimental: sem ganho de identidade medido; desligado por padrão)')
     p.add_argument('--registro-paralelo', action=argparse.BooleanOptionalAction, default=True,
                    help='registra a câmera numa thread, junto com a pose')
+    p.add_argument('--reid-paralelo', action=argparse.BooleanOptionalAction, default=True,
+                   help='calcula o Re-ID numa thread, junto com a pose e o registro da câmera')
     p.add_argument('--reid', choices=['receita', 'x1_0', 'x0_25', 'nenhum'], default='receita',
                    help='modelo de Re-ID: o da receita, um menor (x0_25) ou nenhum (máquina fraca)')
     p.add_argument('--formato', default='bestvideo[height<=720]')
