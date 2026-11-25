@@ -941,6 +941,59 @@ uv run python scripts/eval_rim_attempts.py --rim-k 3 --rim-threshold 0.7 --pose-
 - Os limiares saem da varredura nos mesmos jogos: o número é levemente
   otimista, igual nas três linhas.
 
+### Dataset v13: 30 jogos com tipo, candidato pelo braço erguido
+
+A v13 junta as anotações do Pedro às da v12. São 5 jogos novos: LPB1_Jogo9,
+LPB2_Jogo3, LPB2_Jogo6, LPB2_Jogo8 e LPB3_Jogo4. Há também tipos
+preenchidos em jogos antigos. Ao todo são 30 jogos com tipo em todo
+arremesso: 594 de média e longa distância, 252 bandejas, 129 lances livres
+e 15 enterradas.
+
+O LPB1_Jogo12 ficou com a versão do Carlos. A cópia do Pedro trazia de
+volta 70 clipes do cache antigo desse jogo, e 59 deles apontam para tracks
+que não existem no cache atual. O LPB1_Jogo14 ficou com a reanotação de
+24/11.
+
+```bash
+uv run python scripts/eval_rim_attempts.py --rim-k 3
+uv run python scripts/eval_rim_attempts.py --rim-k 3 --rim-threshold 0.7 --pose-enter 0.97 \
+    --save-model models/shooting/rim_attempt_gbm.joblib
+```
+
+| Detector (30 jogos, pose 0,97 + aro 0,7) | Precisão | Recall | F1 | Lances livres | Enterradas | Bandejas | Média/longa |
+|---|---|---|---|---|---|---|---|
+| Candidatos punho + posse (como na v12) | 0,57 | 0,47 | 0,52 | 86/129 | 9/15 | 106/252 | 264/594 |
+| **Punho + posse + braço erguido** | **0,55** | **0,52** | **0,53** | **103/129** | **9/15** | **109/252** | **289/594** |
+
+- **Por que o lance livre ainda escapava.** 33 dos 129 lances livres
+  tinham episódio no aro, mas o arremessador não estava entre os
+  candidatos. O candidato por posse depende da bola detectada na mão, e no
+  1,5 s antes do episódio o cache tem de 0 a 4 detecções de bola,
+  geralmente longe do arremessador.
+- **Candidato pelo braço erguido** (`arm_raisers`, features
+  `raise_rank`/`raise_val`). Os jogadores são ordenados pelo quanto erguem
+  os dois punhos acima da cabeça nos 2 s antes do episódio, e os 2
+  primeiros entram como candidatos. Isso não depende da bola, e quem espera
+  o rebote fica de braço baixo. Com ele, o arremessador fica fora dos
+  candidatos em 5 lances livres, contra 33 antes, e em 52 arremessos de
+  média e longa distância, contra 135.
+- **Lances livres que faltam.** São 26: 22 não geram episódio, porque o
+  cache de tracks quase não tem a bola perto do aro. O cache de bola com
+  confiança baixa tem a bola, mas cobre só os frames em volta dos clipes
+  rotulados. Usar esse cache na avaliação vazaria o rótulo, e em produção
+  seria preciso rodar o detector de bola no jogo todo.
+- **Tipo dado o arremesso.** Lance livre tem F1 0,94, arremesso 0,86,
+  bandeja 0,73. Enterrada fica em 0 de 15.
+- **Enterrada continua sem solução com o cache.** Um classificador
+  balanceado só para enterrada × bandeja tem AUC 0,72 na validação deixando
+  um jogo de fora. As features que mais ajudam são: episódio curto, poucos
+  frames de bola no aro, jogador mais perto do aro na horizontal, chegada
+  rápida e defensor longe. Mesmo escolhendo as features nos mesmos dados,
+  o melhor ponto acha 5 de 12 enterradas ao custo de 17 bandejas trocadas.
+  Com 15 exemplos, o caminho continua sendo um recorte do aro na resolução
+  original, que hoje tem vídeo local para 12 das 15, e mais enterradas
+  anotadas.
+
 ## Versionamento do dataset (fora do git)
 
 `data/`, `models/` e `videos/` estão no `.gitignore` (regra do README).

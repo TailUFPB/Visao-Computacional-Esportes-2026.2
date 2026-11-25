@@ -9,8 +9,10 @@ tracks já tem a bola (conf 0.5, ~12% dos frames).
    buracos de até 1 s.
 2. Arremessador candidato: os --top jogadores com o punho mais perto do
    aro no segundo antes do episódio, mais os --top mais perto da bola
-   antes de ela chegar ao aro (posse: pega o lance livre, arremessado de
-   longe). O evento fica no frame em que o punho dele está mais alto (o
+   antes de ela chegar ao aro (posse), mais os --top que mais erguem os
+   dois punhos acima da cabeça antes do episódio (o gesto do arremesso:
+   pega lance livre e arremesso de longe quando a bola não foi detectada
+   na mão, que é o caso comum). O evento fica no frame em que o punho dele está mais alto (o
    release aproximado). Com lance livre, use --rim-k 3: a bola detectada
    costuma passar a 1,5–3 larguras do aro.
 3. Um GBM (validação deixando um jogo de fora) decide se o par
@@ -70,7 +72,7 @@ from eval_shot_types import (
 PLAYERS = PLAYER_CLASS_IDS | {PLAYER_BOX_OUT}
 WRISTS = (9, 10)
 EP_FEATURES = ["ep_len", "ep_ball_frames", "ep_ball_min_dist", "ep_ball_dy", "rank", "wrist_rim",
-               "wrist_rim_gap", "n_near_rim", "holder_rank", "holder_dist"] + TYPE_FEATURES
+               "wrist_rim_gap", "n_near_rim", "holder_rank", "holder_dist", "raise_rank", "raise_val"] + TYPE_FEATURES
 
 
 def parse_args() -> argparse.Namespace:
@@ -169,14 +171,19 @@ def candidates(tracks, bt, rim, ep, top):
     holder = ball_holders(tracks, bt, rim, s)
     holder_rank = {tid: r for r, (_, tid) in enumerate(holder)}
     holder_dist = {tid: d for d, tid in holder}
-    # punho perto do aro acha bandeja e enterrada; posse acha quem arremessa de longe (lance livre)
-    chosen = [i for i, (_, tid, _) in enumerate(scored) if i < top or holder_rank.get(tid, top) < top]
+    raisers = arm_raisers(tracks, bt, s)
+    raise_rank = {tid: r for r, (_, tid) in enumerate(raisers)}
+    raise_val = {tid: v for v, tid in raisers}
+    # punho perto do aro acha bandeja e enterrada; posse e braço erguido acham quem arremessa de longe
+    chosen = [i for i, (_, tid, _) in enumerate(scored)
+              if i < top or holder_rank.get(tid, top) < top or raise_rank.get(tid, top) < top]
     out = []
     for rank in chosen:
         d, tid, frame = scored[rank]
         gap = (scored[1][0] - d) if rank == 0 and len(scored) > 1 else (d - scored[0][0])
         ep_f = [e - s, len(ball_idx), float(ball_d.min()), float((by_[-1] - by_[0]) / rw), rank, d, gap, n_near,
-                holder_rank.get(tid, np.nan), holder_dist.get(tid, np.nan)]
+                holder_rank.get(tid, np.nan), holder_dist.get(tid, np.nan),
+                raise_rank.get(tid, np.nan), raise_val.get(tid, np.nan)]
         out.append((tid, frame, np.concatenate([ep_f, type_features(tracks, bt, tid, frame, rim)])))
     return out
 
@@ -215,6 +222,32 @@ def ball_holders(tracks: GameTracks, bt: Dict[int, np.ndarray], rim: dict, start
         if np.isfinite(best):
             out.append((best, tid))
     return sorted(out)
+
+
+def arm_raisers(tracks: GameTracks, bt: Dict[int, np.ndarray], start: int,
+                before: int = 60, after: int = 5) -> List[Tuple[float, int]]:
+    """[(altura, track)] de quem mais ergue os dois punhos acima da cabeça antes do episódio.
+
+    Altura = (y da cabeça − y do punho mais baixo) / altura do box, o máximo no trecho; > 0
+    é os dois punhos acima da cabeça (nariz, ou o ombro mais alto sem nariz). Ordenado do
+    mais erguido. Não depende da bola, que quase nunca é detectada na mão do arremessador.
+    """
+    out = []
+    for tid, idx in bt.items():
+        fr = tracks.frame_ids[idx]
+        w = idx[(fr >= start - before) & (fr <= start + after)]
+        if len(w) == 0:
+            continue
+        kp = tracks.keypoints[w]
+        h = np.maximum(tracks.boxes[w, 3] - tracks.boxes[w, 1], 1.0)
+        shoulders = np.where(kp[:, [5, 6], 2] > 0.3, kp[:, [5, 6], 1], np.nan)
+        with np.errstate(all="ignore"):
+            head = np.where(kp[:, 0, 2] > 0.3, kp[:, 0, 1], np.nanmin(shoulders, 1))
+            wrist_y = np.where(kp[:, list(WRISTS), 2] > 0.3, kp[:, list(WRISTS), 1], np.nan)
+            both = np.nanmin((head[:, None] - wrist_y) / h[:, None], 1)
+        if np.isfinite(both).any():
+            out.append((float(np.nanmax(both)), tid))
+    return sorted(out, reverse=True)
 
 
 def make_ep_model():
