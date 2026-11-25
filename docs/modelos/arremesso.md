@@ -897,6 +897,79 @@ uv run python scripts/eval_rim_attempts.py --save-model models/shooting/rim_atte
   aro do jogo em produção. Para separar enterrada, faltam exemplos (6) e
   resolução (720p).
 
+## Dataset v12: arremesso e bandeja em 25 jogos (nov/2026)
+
+Dez vídeos foram anotados com todos os tipos e unidos à v11 do Carlos:
+LPB1_Jogo3, 9, 11, 13, LPB2_Jogo3, 6, 8, LPB3_Jogo1, 4 e PAU3x3_Final.
+Depois vieram a auditoria de duplicatas (5 arremessos repetidos
+removidos), o cache de bola e as features de acerto/erro dos jogos novos.
+Os jogos novos entraram no `train`. A `val` e o `test` são os da v11.
+
+- **v12:** 988 arremessos, 323 rebotes, 5296 negativos e 22 incertos.
+- **Com tipo:** 929 arremessos: 548 arremessos (média/longa distância),
+  235 bandejas, 133 lances livres e 13 enterradas.
+
+```bash
+uv run python scripts/eval_shot_types.py --pools todos \
+    --group task=LPB1_Jogo3,LPB1_Jogo9,LPB1_Jogo11,LPB1_Jogo13,LPB2_Jogo3,LPB2_Jogo6,LPB2_Jogo8,LPB3_Jogo1,LPB3_Jogo4,PAU3x3_Final
+uv run python scripts/eval_rim_attempts.py --group task=...   # mesmo grupo
+```
+
+Validação deixando um jogo de fora, em 25 jogos com tipo em todo
+arremesso. É a mesma medida por evento da #33.
+
+| Detector | P | R | F1 | Arremesso | Bandeja | Enterrada |
+|---|---|---|---|---|---|---|
+| Só pose (enter 0,95) | 0,43 | 0,38 | 0,41 | 211/479 | 38/206 | 2/5 |
+| **Pose (0,95) + aro (0,5)** | **0,42** | **0,48** | **0,45** | **230/479** | **92/206** | **4/5** |
+
+Nos 10 jogos novos, o F1 fica em 0,39 só com pose e 0,40 combinado. O
+recall sobe de 0,41 para 0,47, e a precisão cai de 0,38 para 0,34.
+
+**Ponta a ponta por tipo** (detectar e acertar o tipo), só pose, enter 0,95:
+
+| Tipo | P | R | F1 |
+|---|---|---|---|
+| Arremesso | 0,40 | 0,40 | 0,40 |
+| Bandeja | 0,16 | 0,13 | 0,14 |
+| Lance livre | 0,84 | 0,48 | 0,61 |
+
+**Tipo, dado o arremesso certo** (fora da amostra):
+
+| Tipo | P | R | F1 |
+|---|---|---|---|
+| Arremesso | 0,90 | 0,81 | 0,86 |
+| Bandeja | 0,70 | 0,83 | 0,76 |
+| Lance livre | 0,88 | 0,91 | 0,90 |
+| Enterrada | 0,17 | 0,40 | 0,24 |
+
+**Comparação com a v11:** `eval_shooting_events.py` nos 5 jogos de `val`,
+mesmos rótulos.
+
+| Modelo | P | R | F1 |
+|---|---|---|---|
+| v11 (enter 0,9) | 0,43 | 0,24 | 0,31 |
+| v12 (enter 0,95) | 0,54 | 0,24 | 0,33 |
+
+- **O gargalo da bandeja é a detecção, não o tipo.** A pose acha 18% das
+  bandejas. Com o aro, o recall de bandeja chega a 45%. Quando a bandeja
+  é detectada, o tipo sai certo em 83% dos casos.
+- **Por que o F1 é menor que o da #33 (0,61):** a medida agora cobre 25
+  jogos em vez de 10. Entraram jogos com pose fraca (recall de pose de 9 a
+  14% nos jogos da v11), e os 68 disparos fora de clipe da #33 não foram
+  repetidos aqui. Os FP sem rótulo são 307 na combinação, então a precisão
+  é um limite inferior.
+- **Modelos salvos:** `models/shooting/shot_gbm.joblib`, treinado nos 21
+  jogos de `train`, com enter 0,95 e F1 por evento de 0,41 na validação
+  cruzada, e `models/shooting/rim_attempt_gbm.joblib`, treinado com 1874
+  pares (episódio, jogador). Os modelos da v11 ficaram em
+  `models/checkpoint_v11_antes_v12/` (fora do git).
+- **Pendências:**
+  - exportar e anotar os disparos sem rótulo
+    (`eval_shooting_events.py --export-unlabeled`), que é o que mais deve
+    mover a precisão;
+  - revisar os 32 pares de `audit-duplicates` nos jogos da v11.
+
 ## Versionamento do dataset (fora do git)
 
 `data/`, `models/` e `videos/` estão no `.gitignore` (regra do README).
