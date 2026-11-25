@@ -85,4 +85,46 @@ sem posse marcada é ignorado. Resultado em `outputs/rebound/eval_events.json`.
 
 ## Resultados
 
-Ainda sem resultados: a anotação da Task 8 (#34) está em andamento.
+### Dataset v13 (nov/2026)
+
+A v13 tem 165 rebotes com a posse marcada em 14 jogos. O treino usa 11
+jogos, e a avaliação usa os 3 jogos de validação com posse marcada
+(LPB1_Jogo11, 12 e 7), que somam 36 rebotes. A medida é por evento: mesmo
+track, até 1 s da posse.
+
+O detector de rebote só procura rebote de 0,5 a 5 s depois de um arremesso,
+então o resultado depende de qual detector de arremesso dá o contexto. A
+tabela mostra duas opções. A primeira é o modelo de arremesso de produção
+(v3), que é o pipeline real. A segunda são os arremessos rotulados, um
+oráculo que mostra o teto do detector de rebote com o contexto perfeito.
+
+```bash
+# contexto do v3 (cache em outputs/rebound/shot_events/)
+uv run python scripts/train_rebound_model.py
+uv run python scripts/eval_rebound_events.py --split val --sweep
+# oráculo: outputs/rebound/shot_events_oracle/<jogo>.json com os clipes shot (score 1)
+uv run python scripts/train_rebound_model.py --shot-events-dir outputs/rebound/shot_events_oracle \
+    --output models/rebound/rebound_gbm_oraculo.joblib
+uv run python scripts/eval_rebound_events.py --split val --model models/rebound/rebound_gbm_oraculo.joblib \
+    --shot-events-dir outputs/rebound/shot_events_oracle
+```
+
+| Contexto de arremesso | Validação cruzada (P / R / F1) | Jogos de validação (P / R / F1) | Linha de base (F1) |
+|---|---|---|---|
+| Modelo de produção (v3) | 0,13 / 0,17 / 0,15 | 0,07 / 0,03 / 0,04 (1 de 36) | 0 |
+| Arremessos rotulados (oráculo) | 0,22 / 0,27 / 0,24 | 0,17 / 0,17 / 0,17 (6 de 36) | 0,05 |
+
+Na v12, com 132 rebotes, os números eram parecidos. Com o v3 foram 0 de 36,
+e com o oráculo 4 de 36 (F1 0,13).
+
+- **No pipeline real, o gargalo é o detector de arremesso.** Com o v3, 650
+  das 953 janelas de rebote não têm arremesso detectado antes e saem do
+  treino. Com o oráculo, são 169.
+- **Mesmo com o contexto perfeito, o modelo de rebote é fraco.** Na
+  validação ele acerta 6 de 36.
+- **Próximos passos:**
+  - usar como contexto o detector pose + aro
+    ([arremesso.md](arremesso.md), seção v13), que acha bem mais
+    arremessos que o v3;
+  - criar features de bola depois do aro: quem fica com a bola quando ela
+    sai da região do aro.
