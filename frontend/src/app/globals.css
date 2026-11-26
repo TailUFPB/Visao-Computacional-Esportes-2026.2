@@ -1,49 +1,62 @@
 @import "tailwindcss";
 
-/* Paleta do slide "Kickoff — Diretoria de Visão Computacional" (TAIL) */
+/*
+  Prancheta tática escura: o site é a prancheta do técnico.
+  Fundo grafite (com o calor do preto dos slides da TAIL), linhas da quadra em giz,
+  marcador azul (ciano da marca) para o que é do jogo e marcador vermelho para as anotações.
+  Superfícies se separam por degrau de tom, não por borda nem sombra.
+*/
 :root {
-  --night: #140306;   /* preto avermelhado do fundo */
-  --abyss: #060204;   /* preto profundo das bordas */
-  --court: #2563eb;   /* azul principal */
-  --cyan: #1ec8ff;    /* ciano dos números e destaques */
-  --chalk: #eef3ff;   /* texto principal */
-  --mute: #9aa6bd;    /* texto secundário */
-  --line: rgb(37 99 235 / 0.35);
-  --panel: rgb(10 6 12 / 0.72);
+  --board: #100c0e; /* fundo da prancheta */
+  --board-2: #1a1518; /* degrau 1: blocos */
+  --board-3: #251f23; /* degrau 2: linhas alternadas, controles */
+  --chalk: #eef3ff; /* giz: texto e linhas */
+  --mute: #aab3c5; /* texto secundário (contraste 8:1 no fundo) */
+  --cyan: #1ec8ff; /* marcador azul da marca: ação e dados */
+  --court: #2563eb; /* azul TAIL: preenchimentos */
+  --red: #ff5d73; /* marcador vermelho: anotações da jogada */
   --make: #1ec8ff;
   --miss: #ff5d73;
+  --line: rgb(238 243 255 / 0.16); /* só para grades de gráficos */
+
+  /* nomes antigos, mantidos para o que ainda os usa */
+  --night: var(--board);
+  --abyss: var(--board);
+  --panel: var(--board-2);
 }
 
 @theme inline {
+  --color-board: var(--board);
+  --color-board-2: var(--board-2);
+  --color-board-3: var(--board-3);
   --color-night: var(--night);
   --color-abyss: var(--abyss);
   --color-court: var(--court);
   --color-cyan: var(--cyan);
+  --color-red: var(--red);
   --color-chalk: var(--chalk);
   --color-mute: var(--mute);
   --color-line: var(--line);
   --color-panel: var(--panel);
   --color-make: var(--make);
   --color-miss: var(--miss);
-  --font-sans: var(--font-body);
-  --font-display: var(--font-display);
-  --font-brush: var(--font-brush);
+  --font-sans: var(--font-archivo);
+  --font-display: var(--font-archivo);
 }
 
 html {
   color-scheme: dark;
-  background: var(--abyss);
+  background: var(--board);
+  scrollbar-color: var(--board-3) var(--board);
 }
 
 body {
   color: var(--chalk);
-  font-family: var(--font-body), system-ui, sans-serif;
-  /* brilhos radiais do slide: ciano no topo direito, azul embaixo à esquerda */
-  background:
-    radial-gradient(60rem 40rem at 95% -10%, rgb(30 200 255 / 0.13), transparent 60%),
-    radial-gradient(50rem 36rem at -10% 105%, rgb(37 99 235 / 0.16), transparent 60%),
-    linear-gradient(180deg, var(--night) 0%, var(--abyss) 100%);
-  background-attachment: fixed;
+  background: var(--board);
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
 }
 
 :focus-visible {
@@ -53,56 +66,105 @@ body {
 }
 
 ::selection {
-  background: rgb(30 200 255 / 0.35);
+  background: var(--cyan);
+  color: var(--board);
 }
 
-/* Título de seção: barra azul em cima + letra de pincel, como nos slides */
-.brush-title {
-  font-family: var(--font-brush);
-  line-height: 1.05;
-  letter-spacing: 0.01em;
-}
-.brush-title::before {
-  content: "";
-  display: block;
-  width: 4.5rem;
-  height: 0.4rem;
-  margin-bottom: 1.25rem;
-  background: linear-gradient(90deg, var(--court), var(--cyan));
+a {
+  text-underline-offset: 0.2em;
 }
 
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 0.875rem;
+/* Letra de título: a mesma Archivo, estreita e pesada, como letra de placar pintado à mão. */
+.display {
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-stretch: 68%;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 0.92;
+  text-wrap: balance;
 }
 
-.spaced {
-  letter-spacing: 0.3em;
+/* Botões: um preenchimento só, pílula. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding: 0.85rem 1.4rem;
+  font-weight: 600;
+  transition:
+    transform 0.18s cubic-bezier(0.2, 0.7, 0.1, 1),
+    background-color 0.18s;
 }
-@media (min-width: 640px) {
-  .spaced {
-    letter-spacing: 0.55em;
-  }
+.btn:hover {
+  transform: translateY(-2px);
+}
+.btn:active {
+  transform: translateY(0);
+}
+.btn-primary {
+  background: var(--cyan);
+  color: var(--board);
+}
+.btn-ghost {
+  background: var(--board-3);
+  color: var(--chalk);
+}
+.btn-ghost:hover {
+  background: #2f282d;
 }
 
-/* Hero: a quadra "pousa" da vista da câmera para a vista de cima (a homografia) */
-@keyframes land {
+/* Selo honesto para dados sintéticos. */
+.tag {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0.2rem 0.7rem;
+  font-size: 0.875rem;
+  background: rgb(255 93 115 / 0.14);
+  color: #ffb3bd;
+}
+
+/* Entrada das peças de cada seção: já visíveis por padrão; só sobem um pouco quando há JS e movimento. */
+@keyframes rise {
   from {
-    transform: perspective(1100px) rotateX(58deg) rotateZ(-28deg) scale(0.92);
+    transform: translateY(18px);
     opacity: 0;
-  }
-  35% {
-    opacity: 1;
   }
   to {
     transform: none;
     opacity: 1;
   }
 }
-.court-land {
-  animation: land 2.4s cubic-bezier(0.2, 0.7, 0.1, 1) 0.2s both;
-  transform-origin: 50% 60%;
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    animation: rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .rise-1 {
+    animation-delay: 0.08s;
+  }
+  .rise-2 {
+    animation-delay: 0.16s;
+  }
+  .rise-3 {
+    animation-delay: 0.24s;
+  }
+}
+
+/* Risco de marcador que se desenha embaixo de uma palavra do título. */
+@keyframes marker-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .marker-draw {
+    stroke-dasharray: 1;
+    animation: marker-draw 0.7s cubic-bezier(0.6, 0, 0.2, 1) 0.55s both;
+  }
 }
 
 /* Radar de atributos: o polígono do jogador cresce a partir do centro */
@@ -122,8 +184,27 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .court-land,
-  .radar-grow {
+  .radar-grow,
+  .btn {
     animation: none;
+    transition: none;
+  }
+}
+
+/* Troca de página: a folha nova entra na prancheta de leve, levemente torta. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) rotate(-0.35deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page-in {
+    animation: page-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: 50% 0;
   }
 }
