@@ -2,16 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import tracks from "@/data/lpb-tracks.json";
+import { COURT_FLOOR, COURT_LINES, FPS, FRAMES, H, TEAMS, W, teamOf, type Box } from "@/lib/lpb-clip";
 
-// Saída real do detector da equipe (backend/ai/models/detector/rfdetr-m-basketball.pth, resolução 576)
-// com ByteTrack, sobre 6 s do vídeo bruto do torneio 3x3 da LPB (Dynamite x Desportivo), 1280×720.
-// Só as classes de jogador, rastros com pelo menos 1,5 s. O JSON guarda 15 quadros por segundo:
-// cada caixa é [id, x1, y1, x2, y2, confiança em %]. Banco e mesa também aparecem: o filtro de quadra
-// é que tira essas caixas depois, por isso elas ficam aqui.
-type Box = [number, number, number, number, number, number];
-const FRAMES = tracks.frames as Box[][];
-const { fps: FPS, width: W, height: H } = tracks;
+const COURT_LAYER = "quadra";
 const TRAIL = 24; // quadros de rastro (1,6 s)
 
 const MODES = [
@@ -37,24 +30,36 @@ function boxesAt(time: number): { index: number; boxes: Box[] } {
   return { index: i0, boxes };
 }
 
-/** Pontos do pé (centro da base da caixa) de cada jogador nos últimos quadros. */
+const GAP = 3; // quadros sem o jogador a partir dos quais o rastro recomeça em vez de ligar os pontos
+
+/** Caminho do ponto do pé (centro da base da caixa) de cada jogador nos últimos quadros. */
 function trailsAt(index: number): Map<number, string> {
-  const pts = new Map<number, string[]>();
+  const paths = new Map<number, { last: number; d: string }>();
   for (let i = Math.max(0, index - TRAIL); i <= index; i++) {
     for (const [id, x1, , x2, y2] of FRAMES[i]) {
-      const list = pts.get(id) ?? [];
-      list.push(`${(x1 + x2) / 2},${y2}`);
-      pts.set(id, list);
+      const pt = `${(x1 + x2) / 2},${y2}`;
+      const prev = paths.get(id);
+      const d = !prev ? `M${pt}` : `${prev.d} ${i - prev.last > GAP ? "M" : "L"}${pt}`;
+      paths.set(id, { last: i, d });
     }
   }
-  return new Map([...pts].map(([id, list]) => [id, list.join(" ")]));
+  return new Map([...paths].map(([id, { d }]) => [id, d]));
 }
+
 
 export function LiveFrame({ className }: { className?: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const [mode, setMode] = useState<Mode>("caixas");
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
+  // Camadas que a pessoa desligou na legenda: o nome de um time ou "quadra".
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (layer: string) =>
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(layer)) next.add(layer);
+      return next;
+    });
 
   // Toca sozinho só quando a pessoa aceita movimento e o vídeo está na tela.
   useEffect(() => {
@@ -99,7 +104,8 @@ export function LiveFrame({ className }: { className?: string }) {
     return () => cancelAnimationFrame(raf);
   }, [playing]);
 
-  const { index, boxes } = boxesAt(time);
+  const { index, boxes: all } = boxesAt(time);
+  const boxes = all.filter(([id]) => !hidden.has(teamOf(id).name));
   const trails = mode === "rastro" ? trailsAt(index) : null;
 
   return (
@@ -122,31 +128,41 @@ export function LiveFrame({ className }: { className?: string }) {
         />
         {mode !== "video" ? (
           <svg viewBox={`0 0 ${W} ${H}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+            {/* A quadra 3x3 levada pela homografia para a imagem: piso azul e as linhas pintadas. */}
+            {hidden.has(COURT_LAYER) ? null : (
+              <>
+                <path d={COURT_FLOOR} fill="var(--court)" fillOpacity={0.12} />
+                <g fill="none" stroke="#eef3ff" strokeOpacity={0.55} strokeWidth={2.5} strokeLinejoin="round">
+                  {COURT_LINES.map((d) => (
+                    <path key={d} d={d} />
+                  ))}
+                </g>
+              </>
+            )}
             {trails
-              ? boxes.map(([id, x1, , x2, y2]) => (
-                  <g key={id}>
-                    <polyline
-                      points={trails.get(id)}
-                      fill="none"
-                      stroke="#1ec8ff"
-                      strokeWidth={5}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <circle cx={(x1 + x2) / 2} cy={y2} r={9} fill="#eef3ff" stroke="#100c0e" strokeWidth={3} />
-                  </g>
-                ))
-              : boxes.map(([id, x1, y1, x2, y2]) => (
-                  <g key={id}>
-                    <rect x={x1} y={y1} width={x2 - x1} height={y2 - y1} fill="none" stroke="#1ec8ff" strokeWidth={3} />
-                    <g className="hidden sm:block">
-                      <rect x={x1 - 1.5} y={y1 - 26} width={id > 9 ? 34 : 24} height={26} fill="#1ec8ff" />
-                      <text x={x1 + 5} y={y1 - 7} fill="#100c0e" fontSize={18} fontWeight={700}>
-                        {id}
-                      </text>
+              ? boxes.map(([id, x1, , x2, y2]) => {
+                  const color = teamOf(id).color;
+                  return (
+                    <g key={id}>
+                      <path d={trails.get(id)} fill="none" stroke={color} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+                      <circle cx={(x1 + x2) / 2} cy={y2} r={9} fill={color} stroke="#100c0e" strokeWidth={3} />
                     </g>
-                  </g>
-                ))}
+                  );
+                })
+              : boxes.map(([id, x1, y1, x2, y2]) => {
+                  const color = teamOf(id).color;
+                  return (
+                    <g key={id}>
+                      <rect x={x1} y={y1} width={x2 - x1} height={y2 - y1} fill="none" stroke={color} strokeWidth={3} />
+                      <g className="hidden sm:block">
+                        <rect x={x1 - 1.5} y={y1 - 30} width={28} height={30} fill={color} />
+                        <text x={x1 + 12.5} y={y1 - 8} fill="#100c0e" fontSize={22} fontWeight={800} textAnchor="middle">
+                          {id}
+                        </text>
+                      </g>
+                    </g>
+                  );
+                })}
           </svg>
         ) : null}
       </div>
@@ -176,12 +192,45 @@ export function LiveFrame({ className }: { className?: string }) {
           </svg>
           {playing ? "Pausar" : "Tocar"}
         </button>
+        {mode !== "video" ? (
+          <div role="group" aria-label="Camadas sobre o vídeo" className="flex flex-wrap items-center gap-2">
+            {TEAMS.map((t) => (
+              <LayerToggle key={t.name} on={!hidden.has(t.name)} onClick={() => toggle(t.name)}>
+                <span className="h-3.5 w-3.5 rounded-sm" style={{ background: t.color }} aria-hidden />
+                <span>
+                  <span className="font-semibold">{t.name}</span> {t.players[0]} a {t.players[t.players.length - 1]}
+                </span>
+              </LayerToggle>
+            ))}
+            <LayerToggle on={!hidden.has(COURT_LAYER)} onClick={() => toggle(COURT_LAYER)}>
+              <span className="h-3.5 w-5 rounded-sm border-2 border-chalk/70 bg-court/40" aria-hidden />
+              quadra pela homografia
+            </LayerToggle>
+          </div>
+        ) : null}
       </div>
       <figcaption className="mt-3 max-w-2xl text-[0.9375rem] text-mute">
         {mode === "rastro"
           ? "O ponto do pé de cada jogador no último segundo e meio. É esse ponto que a homografia leva para a quadra, em metros."
-          : "Seis segundos de verdade do torneio da LPB, com o que o nosso RF-DETR encontrou: cada jogador rastreado com o seu número. Banco e mesa também entram; o filtro de quadra tira essas caixas depois."}
+          : "Seis segundos de verdade do torneio da LPB, com o que o nosso RF-DETR encontrou: os seis jogadores rastreados, numerados de 1 a 6 e com a cor do time. Em azul, a meia quadra 3x3 que a homografia encontra no piso; a quadra do fundo, o banco e a arbitragem ficam de fora."}
       </figcaption>
     </figure>
+  );
+}
+
+/** Item da legenda que liga e desliga uma camada do desenho. */
+function LayerToggle({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      title={on ? "Clique para esconder" : "Clique para mostrar"}
+      className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[0.9375rem] transition-colors ${
+        on ? "bg-board-2 text-chalk hover:bg-board-3" : "text-mute line-through opacity-60 hover:opacity-100"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
