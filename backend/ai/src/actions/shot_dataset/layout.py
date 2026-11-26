@@ -5,6 +5,8 @@ data/shooting/                 (fora do git — ver docs/modelos/arremesso.md)
 ├── clips.csv                  candidatos e rótulos manuais
 ├── splits.json                jogos de treino e de validação
 ├── rims.json                  posição do aro por jogo (câmera parada)
+├── ball/<game_id>.npz         bola e aro com limiar baixo nas janelas pós-release
+├── outcome_features.csv       movimento da rede por arremesso (acerto/erro sem precisar do vídeo)
 └── MANIFEST.json              versão congelada: hashes e contagens
 """
 
@@ -14,7 +16,9 @@ import subprocess
 import numpy as np
 
 from collections import Counter
-from dataclasses import dataclass
+import itertools
+
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Sequence, Union
@@ -45,11 +49,22 @@ class ShotDatasetLayout:
         return self.root / "rims.json"
 
     @property
+    def outcome_features_csv(self) -> Path:
+        return self.root / "outcome_features.csv"
+
+    @property
     def manifest_json(self) -> Path:
         return self.root / "MANIFEST.json"
 
     def tracks_path(self, game_id: str) -> Path:
         return self.tracks_dir / f"{game_id}.npz"
+
+    @property
+    def ball_dir(self) -> Path:
+        return self.root / "ball"
+
+    def ball_path(self, game_id: str) -> Path:
+        return self.ball_dir / f"{game_id}.npz"
 
     def game_ids(self) -> List[str]:
         return sorted(p.stem for p in self.tracks_dir.glob("*.npz"))
@@ -57,25 +72,34 @@ class ShotDatasetLayout:
 
 @dataclass(frozen=True)
 class GameSplit:
-    """Treino e validação separados por jogo — nenhum jogo aparece nos dois."""
+    """Treino, validação e teste separados por jogo — nenhum jogo aparece em dois.
+
+    O teste é o conjunto final: nenhum script de treino, ajuste ou avaliação o
+    usa (nem a validação cruzada); só se mede nele no fim, uma vez.
+    """
     train: List[str]
     val: List[str]
+    test: List[str] = field(default_factory=list)
 
     def __post_init__(self):
-        overlap = set(self.train) & set(self.val)
-        if overlap:
-            raise ValueError(f"Jogos em treino e validação ao mesmo tempo: {sorted(overlap)}")
+        parts = {"treino": set(self.train), "validação": set(self.val), "teste": set(self.test)}
+        for (a, sa), (b, sb) in itertools.combinations(parts.items(), 2):
+            if sa & sb:
+                raise ValueError(f"Jogos em {a} e {b} ao mesmo tempo: {sorted(sa & sb)}")
 
     def save(self, path: Union[str, Path]) -> None:
-        Path(path).write_text(json.dumps({"train": self.train, "val": self.val}, indent=2) + "\n")
+        data = {"train": self.train, "val": self.val}
+        if self.test:
+            data["test"] = self.test
+        Path(path).write_text(json.dumps(data, indent=2) + "\n")
 
     @classmethod
     def load(cls, path: Union[str, Path]) -> "GameSplit":
         data = json.loads(Path(path).read_text())
-        return cls(train=sorted(data["train"]), val=sorted(data["val"]))
+        return cls(train=sorted(data["train"]), val=sorted(data["val"]), test=sorted(data.get("test", [])))
 
     def check_covers(self, game_ids: Sequence[str]) -> None:
-        missing = sorted(set(game_ids) - set(self.train) - set(self.val))
+        missing = sorted(set(game_ids) - set(self.train) - set(self.val) - set(self.test))
         if missing:
             raise ValueError(
                 f"Jogos sem split: {missing}. Atribua-os em splits.json "
@@ -97,7 +121,8 @@ def extend_game_split(split: GameSplit, game_ids: Sequence[str], val_games: Sequ
 
     `val_games` vão para a validação; os demais jogos novos, para o treino.
     """
-    assigned = set(split.train) | set(split.val)
+    # O teste conta como atribuído: um jogo de teste nunca vira treino aqui.
+    assigned = set(split.train) | set(split.val) | set(split.test)
     moved = sorted(set(val_games) & assigned)
     if moved:
         raise ValueError(f"Jogos já têm split (use --force para refazer): {moved}")
@@ -108,13 +133,21 @@ def extend_game_split(split: GameSplit, game_ids: Sequence[str], val_games: Sequ
     return GameSplit(
         train=sorted(split.train + [g for g in new if g not in val_games]),
         val=sorted(split.val + list(val_games)),
+        test=list(split.test),
     )
 
 
 def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
     """Congela uma versão do dataset: sha256 de cada arquivo + contagens de rótulos."""
-    files = sorted(layout.tracks_dir.glob("*.npz")) + [
-        p for p in (layout.clips_csv, layout.splits_json, layout.rims_json) if p.exists()
+    # emendas_*.json também sobem para o Drive com a pasta: sem eles no manifesto,
+    # a cópia não tem como ser conferida
+    files = (
+        sorted(layout.tracks_dir.glob("*.npz"))
+        + sorted(layout.ball_dir.glob("*.npz"))
+        + sorted(layout.root.glob("emendas_*.json"))
+    ) + [
+        p for p in (layout.clips_csv, layout.splits_json, layout.rims_json, layout.outcome_features_csv)
+        if p.exists()
     ]
     clips = load_clips(layout.clips_csv)
     by_game: Dict[str, Counter] = {}

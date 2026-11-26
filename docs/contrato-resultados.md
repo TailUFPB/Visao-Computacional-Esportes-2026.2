@@ -88,8 +88,9 @@ identificar o atleta), `distance_m`, `avg_speed_kmh`, `max_speed_kmh`, `area_m2`
 
 ### `shots[]` (até 2000)
 
-`frame`, `track_id` (ou `null`), `x_m`, `y_m` e `result`: `"make"`, `"miss"` ou `null` (ainda não
-classificado; o modelo atual detecta a tentativa, não o resultado).
+`frame`, `track_id` (ou `null`), `x_m`, `y_m` e `result`: `"make"`, `"miss"` ou `null` (sem
+classificação: a calibração não tem o aro ou faltam os modelos de acerto/erro, ver
+`docs/modelos/arremesso.md`).
 
 ### `heatmap`, `run`
 

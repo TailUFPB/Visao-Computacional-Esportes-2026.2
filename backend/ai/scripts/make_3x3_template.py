@@ -12,6 +12,12 @@ Medidas oficiais FIBA 3x3, em metros:
 
 Origem das coordenadas em metros: canto esquerdo da linha de fundo.
   x cresce para a direita, y cresce da linha de fundo em direção à câmera.
+
+Orientação (--basket-side): de que lado da imagem fica a cesta. O padrão
+"top" serve para câmeras atrás da quadra, de frente para a cesta (drone,
+outdoor). Na LPB a câmera é lateral e a cesta aparece à direita: use "right",
+que gera assets/court_3x3_template_right.png. As coordenadas em metros são as
+mesmas em todas as orientações; só o desenho gira.
 """
 
 import argparse
@@ -33,6 +39,13 @@ FREE_THROW_RADIUS = 1.80
 NO_CHARGE_RADIUS = 1.25
 
 LINE_COLOR = (255, 255, 255)
+
+# Rotação da imagem desenhada com a cesta em cima para cada orientação.
+ROTATIONS = {
+    "top": None,
+    "right": cv2.ROTATE_90_CLOCKWISE,
+    "left": cv2.ROTATE_90_COUNTERCLOCKWISE,
+}
 
 
 def build_reference_points() -> dict:
@@ -106,24 +119,65 @@ def draw_template(pixels_per_meter: float, margin_px: int) -> np.ndarray:
     return img
 
 
+def rotate_point(x: float, y: float, width: int, height: int, basket_side: str) -> tuple:
+    """Leva um ponto do desenho com a cesta em cima (width x height) para a orientação pedida."""
+    if basket_side == "right":
+        return (height - 1 - y, x)
+    if basket_side == "left":
+        return (y, width - 1 - x)
+    return (x, y)
+
+
+def default_output_paths(basket_side: str) -> tuple[str, str]:
+    suffix = "" if basket_side == "top" else f"_{basket_side}"
+    return (
+        f"assets/court_3x3_template{suffix}.png",
+        f"assets/dst_homo_3x3{suffix}.json",
+    )
+
+
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--pixels-per-meter", type=float, default=30.0)
     p.add_argument("--margin", type=int, default=20, help="Margem em pixels ao redor da quadra")
-    p.add_argument("--output-image", default="assets/court_3x3_template.png")
-    p.add_argument("--output-json", default="assets/dst_homo_3x3.json")
+    p.add_argument(
+        "--basket-side",
+        choices=sorted(ROTATIONS),
+        default="top",
+        help="Lado da imagem onde fica a cesta (top: drone/outdoor; right: LPB).",
+    )
+    p.add_argument("--output-image", help="Padrão: assets/court_3x3_template[_<lado>].png")
+    p.add_argument("--output-json", help="Padrão: assets/dst_homo_3x3[_<lado>].json")
     args = p.parse_args()
+    default_image, default_json = default_output_paths(args.basket_side)
+    args.output_image = args.output_image or default_image
+    args.output_json = args.output_json or default_json
 
-    img = draw_template(args.pixels_per_meter, args.margin)
+    upright = draw_template(args.pixels_per_meter, args.margin)
+    height, width = upright.shape[:2]
+    rotation = ROTATIONS[args.basket_side]
+    img = upright if rotation is None else cv2.rotate(upright, rotation)
+
+    def to_px(x_m: float, y_m: float) -> tuple:
+        x, y = rotate_point(
+            args.margin + x_m * args.pixels_per_meter,
+            args.margin + y_m * args.pixels_per_meter,
+            width,
+            height,
+            args.basket_side,
+        )
+        return round(x, 2), round(y, 2)
+
     cv2.imwrite(args.output_image, img)
 
     points = []
     for point_id, (name, (x_m, y_m)) in enumerate(build_reference_points().items(), start=1):
+        x, y = to_px(x_m, y_m)
         points.append({
             "id": point_id,
             "name": name,
-            "x": round(args.margin + x_m * args.pixels_per_meter, 2),
-            "y": round(args.margin + y_m * args.pixels_per_meter, 2),
+            "x": x,
+            "y": y,
             "x_meters": x_m,
             "y_meters": y_m,
         })
@@ -137,12 +191,21 @@ def main():
         "margin_px": args.margin,
         "court_width_meters": COURT_WIDTH,
         "court_depth_meters": COURT_DEPTH,
+        "basket_side": args.basket_side,
+        # Cantos da quadra no template: fundo esquerdo, fundo direito, limite
+        # direito, limite esquerdo (esquerda/direita de quem olha para a cesta).
+        "court_corners_px": [
+            list(to_px(0.0, 0.0)),
+            list(to_px(COURT_WIDTH, 0.0)),
+            list(to_px(COURT_WIDTH, COURT_DEPTH)),
+            list(to_px(0.0, COURT_DEPTH)),
+        ],
         "dst_homo": points,
     }
     Path(args.output_json).write_text(json.dumps(data, indent=4, ensure_ascii=False), encoding="utf-8")
 
     print(f"Template salvo em {args.output_image} ({img.shape[1]}x{img.shape[0]}px, "
-          f"{args.pixels_per_meter} px/m)")
+          f"{args.pixels_per_meter} px/m, cesta: {args.basket_side})")
     print(f"Pontos de referência salvos em {args.output_json}")
     for pt in points:
         print(f"  {pt['id']:2d} {pt['name']:28s} ({pt['x']:7.1f}, {pt['y']:6.1f}) px"

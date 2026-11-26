@@ -19,8 +19,11 @@ Como usar:
     4. O elemento em VERMELHO é o mais suspeito: selecione-o e aperte 'd' para
        apagar e marcar de novo.
     5. Quando a barra ficar verde, aperte Enter para salvar.
+    6. Opcional: aperte 'a' e clique na borda esquerda e na direita do aro.
+       Sem o aro, o pipeline não diz se o arremesso foi cesta (result fica null).
 
 Teclas:
+    a          marca o aro (2 cliques: borda esquerda e borda direita)
     d          apaga as marcações do elemento selecionado
     z          desfaz o último clique
     Enter      salva
@@ -54,6 +57,7 @@ GOOD_ERROR_M = 0.3
 SUSPECT_ERROR_M = 0.5
 
 MAGENTA = (255, 0, 255)
+ORANGE = (0, 140, 255)
 GREEN = (0, 200, 0)
 RED = (0, 0, 255)
 GRAY = (90, 90, 90)
@@ -143,6 +147,8 @@ class Calibrator:
 
         self.result = None
         self.error_msg = None
+        self.rim = None         # {x, y, width, source} em px do frame original
+        self.rim_clicks = None  # bordas já clicadas enquanto marca o aro ('a')
 
     # ------------------------------------------------------------------
     # Coordenadas do minimapa
@@ -202,6 +208,14 @@ class Calibrator:
 
         kind, key = self.selected
         uv = (x / self.scale, y / self.scale)
+        if self.rim_clicks is not None:
+            self.rim_clicks.append(uv)
+            if len(self.rim_clicks) == 2:
+                (x1, y1), (x2, y2) = self.rim_clicks
+                self.rim = {"x": (x1 + x2) / 2, "y": (y1 + y2) / 2,
+                            "width": float(np.hypot(x2 - x1, y2 - y1)), "source": "manual"}
+                self.rim_clicks = None
+            return
         if kind == "point":
             self.obs.points[key] = uv
         else:
@@ -216,6 +230,12 @@ class Calibrator:
         self.recompute()
 
     def undo(self):
+        if self.rim_clicks is not None:  # marcando o aro: desfaz só o clique do aro
+            if self.rim_clicks:
+                self.rim_clicks.pop()
+            else:
+                self.rim_clicks = None  # nenhum clique ainda: sai do modo aro
+            return
         if not self.history:
             return
         kind, key = self.history.pop()
@@ -258,6 +278,12 @@ class Calibrator:
             cv2.putText(view, str(kp_id), (p[0] + 8, p[1] - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 3)
             cv2.putText(view, str(kp_id), (p[0] + 8, p[1] - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
 
+        if self.rim:
+            c = (int(self.rim["x"] * self.scale), int(self.rim["y"] * self.scale))
+            cv2.circle(view, c, max(int(self.rim["width"] * self.scale / 2), 3), ORANGE, 2)
+        for u, v in self.rim_clicks or []:
+            cv2.drawMarker(view, (int(u * self.scale), int(v * self.scale)), ORANGE, cv2.MARKER_CROSS, 12, 2)
+
         # Minimapa: linhas/arcos coloridos por estado, depois os pontos
         mini = self.minimap.copy()
         for kind, names in (("line", self.court.lines_m), ("arc", self.court.arcs_m)):
@@ -293,6 +319,8 @@ class Calibrator:
         how = "clique onde ele esta no video" if kind == "point" else "clique 2-4 vezes AO LONGO dela no video"
         label = f"{KIND_LABEL[kind]} [{key}]" if kind == "point" else KIND_LABEL[kind]
         line1 = f"Selecionado: {label} {name} -> {how}"
+        if self.rim_clicks is not None:
+            line1 = "ARO: clique na borda " + ("ESQUERDA" if not self.rim_clicks else "DIREITA") + " do aro no video"
         if self.error_msg:
             line2, color2 = self.error_msg, RED
         elif self.result is None:
@@ -306,7 +334,7 @@ class Calibrator:
             color2 = (0, 255, 0) if ok else (0, 128, 255)
         cv2.putText(canvas, line1, (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.6, MAGENTA, 1, cv2.LINE_AA)
         cv2.putText(canvas, line2, (8, 44), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color2, 1, cv2.LINE_AA)
-        help_txt = ("minimapa: escolher ponto/linha/arco | video: marcar | d: apagar selecionado | "
+        help_txt = ("minimapa: escolher ponto/linha/arco | video: marcar | a: aro | d: apagar selecionado | "
                     "z: desfazer | Enter: salvar | Esc: sair")
         cv2.putText(canvas, help_txt, (8, canvas.shape[0] - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (200, 200, 200), 1, cv2.LINE_AA)
         return canvas
@@ -335,7 +363,9 @@ def main():
 
     if args.load:
         with open(args.load, "r", encoding="utf-8") as f:
-            calib.obs = CalibrationObservations.from_json(json.load(f))
+            loaded = json.load(f)
+        calib.obs = CalibrationObservations.from_json(loaded)
+        calib.rim = loaded.get("rim")
         calib.recompute()
 
     cv2.namedWindow(WINDOW, cv2.WINDOW_AUTOSIZE)
@@ -348,7 +378,9 @@ def main():
             cv2.destroyAllWindows()
             print("Saiu sem salvar.")
             return
-        if key == ord("d"):
+        if key == ord("a"):
+            calib.rim_clicks = []
+        elif key == ord("d"):
             calib.delete_selected()
         elif key == ord("z"):
             calib.undo()
@@ -372,6 +404,8 @@ def main():
         "reprojection_error_m": round(result.rms_m, 4),
         **calib.obs.to_json(),
     }
+    if calib.rim:
+        data["rim"] = calib.rim
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
     check_path = out_path.with_suffix(".png")
@@ -379,6 +413,8 @@ def main():
     print(f"Erro: {result.rms_m:.2f} m com {calib.obs.total()} marcações.")
     if result.rms_m > GOOD_ERROR_M:
         print(f"ATENÇÃO: erro acima de {GOOD_ERROR_M} m. Rode de novo com --load {out_path} para corrigir.")
+    if not calib.rim:
+        print("Sem o aro marcado ('a'): o pipeline não vai dizer se os arremessos foram cesta.")
     print(f"Calibração salva em {out_path} (conferência: {check_path})")
 
 

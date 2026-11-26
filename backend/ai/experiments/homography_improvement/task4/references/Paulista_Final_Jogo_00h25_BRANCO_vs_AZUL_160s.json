@@ -1,0 +1,105 @@
+{
+  "note": "Rodada 3, anotação cega (só recortes das detecções, antes de rodar o tracking), frames 300/352/405/457/510 do trecho de 60 s a 15 fps. Mesmo protocolo da rodada 2: número, cabelo, tênis ou eliminação entre as 3 de cada time em quadra; sem caixas sobrepostas, duplicadas ou ambíguas; só quem aparece em 2 ou mais frames. Anotação única, sem segunda conferência.",
+  "references": [
+    {
+      "frame": 300,
+      "detection_index": 0,
+      "person": "A13"
+    },
+    {
+      "frame": 300,
+      "detection_index": 1,
+      "person": "W08"
+    },
+    {
+      "frame": 300,
+      "detection_index": 3,
+      "person": "A6"
+    },
+    {
+      "frame": 300,
+      "detection_index": 4,
+      "person": "W33"
+    },
+    {
+      "frame": 352,
+      "detection_index": 0,
+      "person": "A13"
+    },
+    {
+      "frame": 352,
+      "detection_index": 2,
+      "person": "W_claro"
+    },
+    {
+      "frame": 352,
+      "detection_index": 3,
+      "person": "W33"
+    },
+    {
+      "frame": 352,
+      "detection_index": 4,
+      "person": "W08"
+    },
+    {
+      "frame": 352,
+      "detection_index": 6,
+      "person": "A6"
+    },
+    {
+      "frame": 457,
+      "detection_index": 0,
+      "person": "A3"
+    },
+    {
+      "frame": 457,
+      "detection_index": 1,
+      "person": "W08"
+    },
+    {
+      "frame": 457,
+      "detection_index": 3,
+      "person": "W33"
+    },
+    {
+      "frame": 457,
+      "detection_index": 4,
+      "person": "W_claro"
+    },
+    {
+      "frame": 457,
+      "detection_index": 5,
+      "person": "A_amarelo"
+    },
+    {
+      "frame": 457,
+      "detection_index": 6,
+      "person": "A11"
+    },
+    {
+      "frame": 510,
+      "detection_index": 0,
+      "person": "A3"
+    },
+    {
+      "frame": 510,
+      "detection_index": 1,
+      "person": "A11"
+    },
+    {
+      "frame": 510,
+      "detection_index": 2,
+      "person": "A_amarelo"
+    },
+    {
+      "frame": 510,
+      "detection_index": 3,
+      "person": "W_claro"
+    },
+    {
+      "frame": 510,
+      "detection_index": 6,
+      "person": "W08"
+    }
+  ]
+}

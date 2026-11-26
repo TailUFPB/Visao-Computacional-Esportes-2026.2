@@ -1,0 +1,11 @@
+{
+  "candidate": "r2_base",
+  "note": "Rodada 2: par\u00e2metros do Thiago (continuity_f0.2_c1) + a mudan\u00e7a do nome. Quota vem da config do jogo.",
+  "parameters": {
+    "appearance_weight": 2.0,
+    "flow_weight": 0.2,
+    "neural": true,
+    "descriptor_gate": 0.5,
+    "cascade": true
+  }
+}

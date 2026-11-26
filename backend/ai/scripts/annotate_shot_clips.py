@@ -83,6 +83,7 @@ from src.actions.shot_dataset import (
     LABEL_REBOUND,
     LABEL_SHOT,
     LABEL_UNSURE,
+    NO_RIM_FRAME,
     SOURCE_MANUAL,
     VALID_LABELS,
     Clip,
@@ -374,6 +375,10 @@ def main() -> int:
                 history.append((pos, clip, _snapshot(clip)))
                 if label == LABEL_SHOT:
                     clip.center_frame = target.frame_ids[state.index]
+                else:
+                    # resultado e tipo só existem em arremesso: deixou de ser, apaga
+                    clip.outcome, clip.shot_type, clip.rim_frame = "", "", NO_RIM_FRAME
+                    clip.outcome_annotator = clip.outcome_at = ""
                 clip.label = label
                 clip.annotator = args.annotator
                 clip.labeled_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
