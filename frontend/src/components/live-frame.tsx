@@ -65,21 +65,25 @@ export function LiveFrame({ className }: { className?: string }) {
   useEffect(() => {
     const el = video.current;
     if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let wanted = true;
+    const MIN_VISIBLE = 0.25;
+    let wanted = true; // false quando a própria pessoa pausou
+    let autoPaused = false; // a pausa em curso foi do observer, não da pessoa
     const io = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && wanted) el.play().catch(() => {});
-        else if (!entry.isIntersecting && !el.paused) {
+        // isIntersecting continua true com uma fresta à vista; quem decide é a fração visível.
+        const visible = entry.intersectionRatio >= MIN_VISIBLE;
+        if (visible && wanted) el.play().catch(() => {});
+        else if (!visible && !el.paused) {
+          autoPaused = true;
           el.pause();
-          wanted = true;
         }
       },
-      { threshold: 0.25 },
+      { threshold: [0, MIN_VISIBLE] },
     );
     const onPause = () => {
-      // pausa pedida pela pessoa (com o vídeo na tela) não deve ser desfeita ao rolar
-      const r = el.getBoundingClientRect();
-      if (r.bottom > 0 && r.top < window.innerHeight) wanted = false;
+      // O evento chega depois do pause(); se foi o observer, não conta como pausa da pessoa.
+      if (autoPaused) autoPaused = false;
+      else wanted = false;
     };
     const onPlay = () => (wanted = true);
     el.addEventListener("pause", onPause);
