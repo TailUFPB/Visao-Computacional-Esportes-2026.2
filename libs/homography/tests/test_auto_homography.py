@@ -11,6 +11,7 @@ from court_homography.auto import (AutoHomographyEngine, Camera, EngineConfig, L
 from court_homography.auto import court
 from court_homography.auto.camera import camera_from_homography, disagreement_m, projection
 from court_homography.auto.engine import InlineExecutor
+from court_homography.auto.evidence import quick_fit
 from court_homography.auto.motion import FrameMotion, KeyframeMemory
 from court_homography.auto.observations import people_fit, rim_error_m
 from court_homography.auto.quality import judge
@@ -288,3 +289,12 @@ def test_swaps_do_not_chase_noise():
     locked = [o for o in out if o.homography is not None]
     assert locked and locked[-1].version <= 2
     assert max(error_p95(o.camera, CAM) for o in locked) < 0.35
+
+
+def test_quick_fit_notices_slipped_projection():
+    image = render(CAM)
+    good, n = quick_fit(image, CAM.params)
+    slipped = CAM.params.copy()
+    slipped[4] += np.radians(1.2)
+    bad, _ = quick_fit(image, slipped)
+    assert n > 40 and good > 0.7 and bad < 0.65 * good

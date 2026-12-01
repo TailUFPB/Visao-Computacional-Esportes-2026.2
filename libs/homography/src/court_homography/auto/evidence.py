@@ -216,3 +216,40 @@ class LineEvidence:
             except (ValueError, np.linalg.LinAlgError):
                 break
         return p
+
+
+def quick_fit(image: np.ndarray, params: np.ndarray, people=(), reach_px: int = 14, step: int = 4) -> tuple[float, int]:
+    """Conferência de ~2 ms: fração das marcas previstas com linha clara a até 4 px.
+
+    Para cada ponto previsto lê um perfil de brilho perpendicular à marca e vê onde
+    está o pico. Serve para parar de emitir quando a projeção escorrega num pan
+    rápido, antes da verificação completa. Devolve também quantos pontos contaram.
+    """
+    h, w = image.shape[:2]
+    H = floor_to_image(params, (w, h))[0]
+
+    def project(pts):
+        q = np.c_[pts, np.ones(len(pts))] @ H.T
+        ok = q[:, 2] > 0.3
+        return q[:, :2] / np.where(ok, q[:, 2], 1.0)[:, None], ok
+
+    uv, ok = project(court.POINTS[::step])
+    ahead, ok2 = project(court.POINTS[::step] + court.TANGENTS[::step] * 0.05)
+    t = ahead - uv
+    norm = np.linalg.norm(t, axis=1)
+    m = reach_px + 2
+    ok &= ok2 & (norm > 0.3) & (uv[:, 0] > m) & (uv[:, 1] > m) & (uv[:, 0] < w - m) & (uv[:, 1] < h - m)
+    for x1, y1, x2, y2 in people:
+        ok &= ~((uv[:, 0] > x1) & (uv[:, 0] < x2) & (uv[:, 1] > y1) & (uv[:, 1] < y2))
+    if ok.sum() < 20:
+        return 0.0, int(ok.sum())
+    uv, n = uv[ok], np.c_[-t[ok, 1], t[ok, 0]] / norm[ok, None]
+    offsets = np.arange(-reach_px, reach_px + 1)
+    grid = uv[:, None, :] + n[:, None, :] * offsets[None, :, None]
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    profile = cv2.remap(gray, grid.astype(np.float32), None, cv2.INTER_LINEAR).astype(np.float32)
+    profile = cv2.GaussianBlur(profile, (5, 1), 1.0)
+    peak = profile - np.median(profile, axis=1, keepdims=True)
+    best = np.abs(offsets[peak.argmax(1)])
+    clear = peak.max(1) > 12
+    return float((clear & (best <= 4)).sum() / max(len(best), 1)), int(len(best))
