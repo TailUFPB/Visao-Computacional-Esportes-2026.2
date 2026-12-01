@@ -415,6 +415,42 @@
    "inicio_s": 0,
    "duracao_s": 70,
    "split": "independente"
+  },
+  {
+   "nome": "z_lugano",
+   "video": "videos/homografia_auto/z_lugano.mp4",
+   "fonte": "https://www.youtube.com/watch?v=SmXloyKg8AI",
+   "recorte_da_fonte": "00:08:00-00:09:30",
+   "inicio_s": 0,
+   "duracao_s": 85,
+   "split": "independente_final"
+  },
+  {
+   "nome": "z_wc26",
+   "video": "videos/homografia_auto/z_wc26.mp4",
+   "fonte": "https://www.youtube.com/watch?v=7NtB_MC8vj0",
+   "recorte_da_fonte": "00:09:00-00:10:30",
+   "inicio_s": 0,
+   "duracao_s": 85,
+   "split": "independente_final"
+  },
+  {
+   "nome": "z_lpbA3",
+   "video": "videos/homografia_auto/z_lpbA3.mp4",
+   "fonte": "https://www.youtube.com/watch?v=H3WqgBs0DuE",
+   "recorte_da_fonte": "01:40:00-01:43:00",
+   "inicio_s": 0,
+   "duracao_s": 170,
+   "split": "independente_final"
+  },
+  {
+   "nome": "z_sc4",
+   "video": "videos/homografia_auto/z_sc4.mp4",
+   "fonte": "https://www.youtube.com/watch?v=upa8YY8wpwc",
+   "recorte_da_fonte": "02:00:00-02:01:30",
+   "inicio_s": 0,
+   "duracao_s": 85,
+   "split": "independente_final"
   }
  ]
 }

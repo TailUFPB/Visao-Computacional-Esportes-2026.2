@@ -134,6 +134,24 @@ móvel. O `quick_fit` entrou depois disso: ele confere as linhas em todo frame c
 escorregão diminuiu, mas não sumiu. Com ele a cobertura foi de 38% em Macau, 66% na Copa do Mundo e 67%
 em `cbb_q1`. Esses três números são regressão, não teste independente.
 
+### Segundo teste independente (código `9790375`)
+
+Mudança: em movimento, só emite até 25 px de deslocamento desde a última verificação **aceita**, e um aro
+fora do lugar já segura a emissão. Depois baixei 4 vídeos inéditos e rodei uma vez, no relógio real.
+
+![Segundo teste independente: 8 amostras emitidas por vídeo](images/homografia-automatica/teste-final.jpg)
+
+| Vídeo | Frames com H | Amostras emitidas sem erro visível |
+|---|---|---|
+| LPB, 3 min | 92% | 8 de 8 |
+| Copa do Mundo 2026 (câmera móvel) | 30% | 8 de 8 |
+| World Tour Macau, outro jogo (câmera móvel) | 4% | 8 de 8 |
+| Catarinense (câmera móvel) | 2% | 8 de 8 (encaixe menos claro) |
+
+São 32 amostras vistas, não todos os frames, e não há medida em metros. O preço da segurança é a cobertura
+em câmera móvel: em `cbb_q1` caiu de 67% para 19%, e em Macau, de 38% para 17%. No pan sintético do
+Paulista E2, o pior erro caiu de 0,86 para 0,50 m e a cobertura após o evento, de 92% para 67%.
+
 ### Comprimento da quadra da LPB, medido pela imagem
 
 A câmera automática do Jogo8 (fundo mediano do jogo, 66° de campo) nunca usou a outra metade da quadra.
@@ -177,8 +195,8 @@ O Jogo8 usa a conferência completa, com a linha central discutida acima.
 | Meta | Situação |
 |---|---|
 | P95 ≤ 0,5 m e máx ≤ 1 m | atingida em 2 vídeos com referência; não atingida no Jogo8 completo |
-| H utilizável em ≥ 90% dos frames com quadra | atingida nos 2 trechos longos da LPB (92% e 97%); **não atingida** no conjunto |
-| zero H errada marcada válida | **não atingida**: 1 de 7 no teste independente (câmera móvel) |
+| H utilizável em ≥ 90% dos frames com quadra | atingida nos 3 trechos longos da LPB (92%, 97% e 92%); **não atingida** no conjunto |
+| zero H errada marcada válida | 1 de 7 vídeos com erro no 1º teste independente; nenhum visto em 32 amostras do 2º. **Não comprovada em metros** |
 | recuperação ≤ 5 s | atingida para plano conhecido (0,8 s); plano novo leva 3–16 s |
 
 ### Tempo real (Apple M5)
