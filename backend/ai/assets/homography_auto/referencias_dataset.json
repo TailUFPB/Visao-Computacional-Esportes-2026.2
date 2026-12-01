@@ -1,0 +1,12 @@
+{
+  "fonte": "TrackID3x3 (open-starlab), ground_truth/Outdoor/court_keypoints/Outdoor.ndjson; anotação humana da Universidade de Nagoya",
+  "imagem": [3840, 2160],
+  "valem_para": ["IMG_0105"],
+  "nota": "Pontos conferidos contra IMG_0105.MOV; as outras gravações têm enquadramento um pouco diferente.",
+  "pontos": [
+    {"u": 2698.841, "v": 1172.363, "x_m": 15.0, "y_m": 0.0},
+    {"u": 3749.903, "v": 1726.613, "x_m": 15.0, "y_m": 11.0},
+    {"u": 875.716, "v": 1237.863, "x_m": 0.0, "y_m": 0.0},
+    {"u": 108.424, "v": 1970.321, "x_m": 0.0, "y_m": 11.0}
+  ]
+}
