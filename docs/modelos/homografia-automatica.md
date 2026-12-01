@@ -111,6 +111,44 @@ Depois da primeira homografia, a cobertura com câmera parada foi de 100% (99% e
 Os ajustes foram feitos depois de ver os vídeos de teste. Portanto o resultado "nenhuma" da versão final
 **não é um teste independente**: é uma regressão. Um conjunto novo continua necessário.
 
+### Teste independente
+
+O código `06d5cf9` ficou congelado. Depois baixei 11 vídeos que eu nunca tinha usado e rodei uma vez, no
+relógio real. A conferência é visual, porque não há referência em metros.
+
+![Teste independente](images/homografia-automatica/teste-independente.jpg)
+
+| Vídeo | Frames com H | Conferência visual |
+|---|---|---|
+| LPB, 5 min (B) | **97%** | coerente |
+| LPB, 5 min (A) | **92%** (1ª H em 25 s) | coerente |
+| CAMPEONATO 3X3 (BasqueteTV) | 88% | coerente |
+| Copa Recife, quadra B | 80% | coerente |
+| Copa do Mundo 2023 (câmera móvel e cortes) | 45% | coerente nos quadros vistos |
+| World Tour Macau (câmera móvel e cortes) | 32% | **erro de ~1 m durante um pan rápido** |
+| CBB 3 (câmera na mão) | 26% | coerente nos quadros vistos |
+| Capixaba sub-23, CBI 2, JUBs 2019, Catarinense 3 | 0% | abstenção |
+
+Vistos: 7 vídeos com homografia, 1 com erro. Por isso "zero H errada" **não foi atingida** em câmera
+móvel. O `quick_fit` entrou depois disso: ele confere as linhas em todo frame com movimento. Em Macau o
+escorregão diminuiu, mas não sumiu. Com ele a cobertura foi de 38% em Macau, 66% na Copa do Mundo e 67%
+em `cbb_q1`. Esses três números são regressão, não teste independente.
+
+### Comprimento da quadra da LPB, medido pela imagem
+
+A câmera automática do Jogo8 (fundo mediano do jogo, 66° de campo) nunca usou a outra metade da quadra.
+Procurei o comprimento L em que o aro do outro lado, a 3,05 m, cai no aro visto na imagem (172, 182):
+
+| Câmera | L pelo aro distante | Sobra | Linha central medida |
+|---|---|---|---|
+| automática, fundo do jogo inteiro | **27,1 m** | 2 px | 13,0 m |
+| automática, trecho ao vivo | 24,0 m (limite da busca) | 23 px | 12,4 m |
+| manual (supõe 28 m) | 31,0 m (limite da busca) | 30 px | 14,05 m |
+
+A manual não explica o aro distante com nenhum comprimento testado (24 a 31 m). A evidência é contra os
+14 m. O aro distante foi marcado por mim na imagem, então isto é estimativa, e não substitui a trena. A
+câmera do trecho ao vivo é pior que a do jogo inteiro fora da área de 11 m: não use metros além dela.
+
 ### Robustez (eventos sintéticos sobre 3 vídeos, posição verdadeira conhecida)
 
 | Evento | Erro P95 da quadra, mediana / pior | Emissão durante o evento | Recuperação |
@@ -139,8 +177,8 @@ O Jogo8 usa a conferência completa, com a linha central discutida acima.
 | Meta | Situação |
 |---|---|
 | P95 ≤ 0,5 m e máx ≤ 1 m | atingida em 2 vídeos com referência; não atingida no Jogo8 completo |
-| H utilizável em ≥ 90% dos frames com quadra | **não atingida** no conjunto; 85–95% em câmera parada, 0% em 8 trechos |
-| zero H errada marcada válida | **não atingida** nas versões congeladas; não comprovada na final |
+| H utilizável em ≥ 90% dos frames com quadra | atingida nos 2 trechos longos da LPB (92% e 97%); **não atingida** no conjunto |
+| zero H errada marcada válida | **não atingida**: 1 de 7 no teste independente (câmera móvel) |
 | recuperação ≤ 5 s | atingida para plano conhecido (0,8 s); plano novo leva 3–16 s |
 
 ### Tempo real (Apple M5)

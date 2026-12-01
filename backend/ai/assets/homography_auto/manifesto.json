@@ -316,6 +316,105 @@
    "inicio_s": 0,
    "duracao_s": 70,
    "split": "teste_final"
+  },
+  {
+   "nome": "i_lpbA2",
+   "video": "videos/homografia_auto/i_lpbA2.mp4",
+   "fonte": "https://www.youtube.com/watch?v=H3WqgBs0DuE",
+   "recorte_da_fonte": "00:20:00-00:25:00",
+   "inicio_s": 0,
+   "duracao_s": 300,
+   "split": "independente"
+  },
+  {
+   "nome": "i_lpbB2",
+   "video": "videos/homografia_auto/i_lpbB2.mp4",
+   "fonte": "https://www.youtube.com/watch?v=lACJWWAdFIE",
+   "recorte_da_fonte": "04:00:00-04:05:00",
+   "inicio_s": 0,
+   "duracao_s": 300,
+   "split": "independente"
+  },
+  {
+   "nome": "i_feca23",
+   "video": "videos/homografia_auto/i_feca23.mp4",
+   "fonte": "https://www.youtube.com/watch?v=oGkstW3j0jw",
+   "recorte_da_fonte": "03:00:00-03:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_recifeB",
+   "video": "videos/homografia_auto/i_recifeB.mp4",
+   "fonte": "https://www.youtube.com/watch?v=hO-H75b2qfY",
+   "recorte_da_fonte": "03:00:00-03:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_cbi2",
+   "video": "videos/homografia_auto/i_cbi2.mp4",
+   "fonte": "https://www.youtube.com/watch?v=LOvl-MZDOOc",
+   "recorte_da_fonte": "03:00:00-03:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_jubsvi",
+   "video": "videos/homografia_auto/i_jubsvi.mp4",
+   "fonte": "https://www.youtube.com/watch?v=Vl1wzrDs6lE",
+   "recorte_da_fonte": "00:08:00-00:09:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_macau",
+   "video": "videos/homografia_auto/i_macau.mp4",
+   "fonte": "https://www.youtube.com/watch?v=0EJjgd64BSI",
+   "recorte_da_fonte": "00:06:00-00:07:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_wc23",
+   "video": "videos/homografia_auto/i_wc23.mp4",
+   "fonte": "https://www.youtube.com/watch?v=mKRRWtxsSuw",
+   "recorte_da_fonte": "00:06:00-00:07:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_sc3",
+   "video": "videos/homografia_auto/i_sc3.mp4",
+   "fonte": "https://www.youtube.com/watch?v=TbiOde82y-o",
+   "recorte_da_fonte": "01:00:00-01:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_cbb3",
+   "video": "videos/homografia_auto/i_cbb3.mp4",
+   "fonte": "https://www.youtube.com/watch?v=6M5E98mEy8E",
+   "recorte_da_fonte": "02:00:00-02:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_tv",
+   "video": "videos/homografia_auto/i_tv.mp4",
+   "fonte": "https://www.youtube.com/watch?v=1pazgqJKRbw",
+   "recorte_da_fonte": "01:00:00-01:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
   }
  ]
 }
