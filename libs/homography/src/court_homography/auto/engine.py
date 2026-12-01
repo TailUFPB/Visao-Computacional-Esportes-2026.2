@@ -20,7 +20,7 @@ from enum import Enum
 import numpy as np
 
 from .camera import Camera, camera_from_homography, disagreement_m
-from .evidence import LineEvidence, to_work
+from .evidence import LineEvidence, quick_fit, to_work
 from .motion import FrameMotion, KeyframeMemory
 from .observations import SceneObservations, rim_error_m
 from .quality import QualityReport, assess, judge, trusted_region
@@ -53,6 +53,7 @@ class EngineConfig:
     smooth_s: float = 0.5
     occlusion_hold_s: float = 45.0
     rim_guard_m: float = 0.45       # aro fora do lugar por 2 detecções: segura a emissão
+    slip_ratio: float = 0.65        # fração do encaixe rápido de referência abaixo da qual a projeção escorregou
     moving_hold_s: float = 1.2      # câmera em movimento sem verificação boa: para de emitir
     cut_grace_s: float = 1.0        # tempo só reconhecendo planos guardados depois do corte
     failed_searches_to_unavailable: int = 2
@@ -191,7 +192,8 @@ class AutoHomographyEngine:
         self.next_search = self.next_check = self.next_match = -1e9
         self.next_challenge = float("inf")
         self.confirms = self.adjust_checks = self.bad_checks = self.good_swaps = self.failed_searches = 0
-        self.challenge_hits = self.rim_misses = 0
+        self.challenge_hits = self.rim_misses = self.slips = 0
+        self.fit_reference: float | None = None
         self.rival: Camera | None = None  # candidata a substituir a atual, medida em frames seguidos
         self.no_swap_until, self.swap_wait = -1e9, 0.0
         self.seed = 0
@@ -304,6 +306,7 @@ class AutoHomographyEngine:
             self._rim_guard(obs)
         self._plan(work, obs_now)
         self._collect(work, obs_now)  # com executor imediato o resultado já está pronto
+        self._slip_guard(work, obs_now)
         return self._emit(frame_size)
 
     def _track(self, work, obs) -> None:
@@ -338,6 +341,26 @@ class AutoHomographyEngine:
         # longe demais é outra cesta do ginásio, não erro de acompanhamento
         self.rim_misses = self.rim_misses + 1 if self.cfg.rim_guard_m < err < 2.5 else 0
         if self.rim_misses == 2:
+            self.next_check = self.now
+
+    def _slip_guard(self, work, obs) -> None:
+        """Em movimento, a projeção ainda cai sobre as linhas? Compara com o encaixe logo após uma verificação."""
+        cam = self._camera_now()
+        if cam is None or self.state != State.LOCKED:
+            self.fit_reference, self.slips = None, 0
+            return
+        if not self.moving and self.fit_reference is not None:
+            self.slips = 0
+            return
+        fit, n = quick_fit(work, cam.params, obs.people)
+        if n < 40:
+            return
+        if self.fit_reference is None or self.verified_at == self.now:
+            # referência sobe na hora e desce devagar: um ajuste ruim não pode rebaixar a régua
+            old = self.fit_reference if self.fit_reference is not None else fit
+            self.fit_reference = max(fit, 0.9 * old)
+        self.slips = self.slips + 1 if fit < self.cfg.slip_ratio * self.fit_reference else 0
+        if self.slips == 3:
             self.next_check = self.now
 
     def _on_cut(self) -> None:
@@ -584,7 +607,7 @@ class AutoHomographyEngine:
             stale = self.now - self.verified_at
             occluded = self.state == State.SUSPECT and self.reason.startswith("oclusão")
             limit = self.cfg.occlusion_hold_s if occluded or not self.moving and self.state == State.LOCKED else self.cfg.moving_hold_s
-            usable = (self.state == State.LOCKED or occluded) and self.rim_misses < 2
+            usable = (self.state == State.LOCKED or occluded) and self.rim_misses < 2 and self.slips < 3
             if usable and stale <= limit:
                 cam = self._camera_now()
             elif occluded and stale > limit:
