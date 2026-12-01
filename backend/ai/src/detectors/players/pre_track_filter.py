@@ -25,18 +25,23 @@ class PreTrackFilter:
     def __init__(
         self,
         play_area_px: np.ndarray,
-        homography: np.ndarray,
+        homography,
         duplicate_iou: float = 0.85,
         person_class_ids: Optional[Iterable[int]] = None,
     ):
         self.play_area = np.asarray(play_area_px, dtype=np.float32).reshape(-1, 1, 2)
-        self.homography = np.asarray(homography, dtype=np.float64)
+        # matriz fixa, ou função que devolve a atual (None = sem homografia: ninguém é descartado pela posição)
+        self._homography = homography if callable(homography) else None
+        self.homography = None if callable(homography) else np.asarray(homography, dtype=np.float64)
         self.duplicate_iou = duplicate_iou
         self.person_class_ids = set(person_class_ids) if person_class_ids else set(TEAM_PLAYER_CLASS_IDS) | {REFEREE}
 
     def _inside_court(self, box: np.ndarray) -> bool:
+        H = self._homography() if self._homography is not None else self.homography
+        if H is None:
+            return True
         foot = np.array([[[(box[0] + box[2]) / 2.0, box[3]]]], dtype=np.float64)
-        point = cv2.perspectiveTransform(foot, self.homography).reshape(2)
+        point = cv2.perspectiveTransform(foot, np.asarray(H, dtype=np.float64)).reshape(2)
         return bool(np.all(np.isfinite(point))
                     and cv2.pointPolygonTest(self.play_area, (float(point[0]), float(point[1])), False) >= 0)
 

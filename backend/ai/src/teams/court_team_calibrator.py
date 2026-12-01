@@ -26,7 +26,7 @@ class CourtTeamCalibrator:
         detector: BaseDetector,
         segmenter: PlayerSegmenter,
         court_filter: CourtFilterStep,
-        homography: np.ndarray,
+        homography,  # matriz fixa ou função (frame, detecções) -> matriz ou None
         player_class_ids: Iterable[int],
         n_frames: int = 40,
         min_confidence: float = 0.6,
@@ -58,8 +58,13 @@ class CourtTeamCalibrator:
         ok, frame = cap.read()
         if not ok:
             return
-        data = FrameData(frame_id=int(frame_idx), image=frame, homography_matrix=self.homography)
-        data.detections = self.detector.detect(frame)
+        self._collect_crops(frame, int(frame_idx), crops)
+
+    def _collect_crops(self, frame: np.ndarray, frame_idx: int, crops: List[np.ndarray]) -> None:
+        detections = self.detector.detect(frame)
+        H = self.homography(frame, detections) if callable(self.homography) else self.homography
+        data = FrameData(frame_id=frame_idx, image=frame, homography_matrix=H)
+        data.detections = detections
         data = self.court_filter.process(data)
 
         segments = None
@@ -79,7 +84,17 @@ class CourtTeamCalibrator:
 
     def calibrate(self, video_path: str, classifier: BaseTeamClassifier, preview_path: Optional[str] = None) -> List[int]:
         """Ajusta o classificador e retorna quantos recortes caíram em cada time."""
-        crops = self.collect_crops(video_path)
+        return self._fit(self.collect_crops(video_path), classifier, preview_path)
+
+    def calibrate_frames(self, frames: Iterable[np.ndarray], classifier: BaseTeamClassifier,
+                         preview_path: Optional[str] = None) -> List[int]:
+        """Igual a `calibrate`, com frames já capturados (vídeo ao vivo não tem como voltar)."""
+        crops: List[np.ndarray] = []
+        for i, frame in enumerate(frames):
+            self._collect_crops(frame, i, crops)
+        return self._fit(crops, classifier, preview_path)
+
+    def _fit(self, crops, classifier, preview_path) -> List[int]:
         classifier.fit(crops)
         teams, _ = classifier.predict_with_confidence(crops)
         if preview_path:

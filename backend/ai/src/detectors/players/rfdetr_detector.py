@@ -45,6 +45,10 @@ class RFDETRDetector(BaseDetector):
         self.confidence = confidence
         # Opcional: (caixas, confianças, ids de classes.py) -> máscara do que vai para o rastreador
         self.pre_track_filter = None
+        # Opcional: guarda as detecções cruas (antes do filtro e do rastreador) e aros fracos, para a
+        # homografia automática. None = desligado, comportamento de sempre.
+        self.raw_rim_confidence = None
+        self.last_raw: List[Any] = []
 
         if optimize_inference:
             self.model.optimize_for_inference()
@@ -93,10 +97,20 @@ class RFDETRDetector(BaseDetector):
 
         return result
 
+    def _predict(self, rgb_image: np.ndarray) -> sv.Detections:
+        if self.raw_rim_confidence is None:
+            return self.model.predict(rgb_image, threshold=self.confidence)
+        detections = self.model.predict(rgb_image, threshold=min(self.confidence, self.raw_rim_confidence))
+        self.last_raw = []
+        if detections is None or len(detections) == 0:
+            return detections
+        self.last_raw = self._sv_detections_to_list(detections)
+        return detections[detections.confidence >= self.confidence]
+
     def detect(self, image: np.ndarray) -> List[Any]:
         """Detecção simples sem tracking. Retorna [[x1,y1,x2,y2,conf,cls], ...]."""
         rgb_image = self._to_rgb_image(image)
-        detections = self.model.predict(rgb_image, threshold=self.confidence)
+        detections = self._predict(rgb_image)
 
         if detections is None or len(detections) == 0:
             return []
@@ -106,7 +120,7 @@ class RFDETRDetector(BaseDetector):
     def track(self, image: np.ndarray) -> List[Any]:
         """Detecção + tracking com BoTSORT. Retorna [[x1,y1,x2,y2,conf,cls,track_id], ...]."""
         rgb_image = self._to_rgb_image(image)
-        detections = self.model.predict(rgb_image, threshold=self.confidence)
+        detections = self._predict(rgb_image)
 
         if detections is None or len(detections) == 0:
             return []

@@ -100,7 +100,8 @@ class PlayerHeatmapTracker:
             return False
         if not np.all(np.isfinite(H)):
             return False
-        if abs(np.linalg.det(H)) < 1e-5:
+        # o determinante depende da resolução (em 4K uma H boa fica abaixo de 1e-5): vale o posto
+        if np.linalg.matrix_rank(H) < 3:
             return False
         return True
  
@@ -166,6 +167,12 @@ class PlayerHeatmapTracker:
                 self.recorded_shots.append((frame_id, track_id, float(world_pt[0]), float(world_pt[1])))
             self.player_shooting_active[track_id] = is_shooting
  
+
+    def break_continuity(self) -> None:
+        """Lacuna na homografia: não mede distância nem velocidade entre os dois lados dela."""
+        self._last_position.clear()
+        self._last_frame.clear()
+        self.player_shooting_active.clear()
 
     def _pixel_to_world(self, pixel_pt: np.ndarray, H: np.ndarray) -> np.ndarray:
         pt    = np.array([pixel_pt[0], pixel_pt[1], 1.0])

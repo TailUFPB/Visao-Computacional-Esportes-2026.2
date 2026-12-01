@@ -101,6 +101,73 @@ class VideoProcessor:
             if hasattr(step, "finish") and callable(step.finish):
                 step.finish()
 
+    def run_live(
+        self,
+        source,
+        output_path: Optional[str] = None,
+        show_video: bool = False,
+        max_seconds: Optional[float] = None,
+        status_fn: Optional[Callable[[FrameData], str]] = None,
+        output_fps: float = 15.0,
+    ) -> dict:
+        """Processa uma LiveSource no presente: sempre o frame mais novo, descartando os atrasados.
+
+        O vídeo de saída tem fps fixo e repete o último frame processado, para
+        durar o mesmo tempo que o jogo. Devolve fps, latência e descartes.
+        """
+        out = None
+        if output_path:
+            out = cv2.VideoWriter(output_path, cv2.VideoWriter_fourcc(*"mp4v"), output_fps, source.size)
+        ages, written, processed, first, last = [], 0, 0, None, 0.0
+        progress = Progress(SpinnerColumn(), TextColumn("[bold cyan]Ao vivo"), TextColumn("[magenta]{task.fields[fps]}"),
+                            TimeElapsedColumn(), TextColumn("{task.fields[status]}"), console=console)
+        try:
+            with progress:
+                task = progress.add_task("vivo", total=None, fps="", status="")
+                while True:
+                    frame = source.read()
+                    if frame is None:
+                        break
+                    data = FrameData(frame_id=frame.frame_id, image=frame.image, fps=source.fps)
+                    data.timestamp = frame.timestamp
+                    for step in self.pipeline_steps:
+                        data = step.process(data)
+                    processed += 1
+                    ages.append(source.age(frame))
+                    first = frame.timestamp if first is None else first
+                    last = frame.timestamp
+                    elapsed = last - first
+                    if out is not None:
+                        while written <= elapsed * output_fps:
+                            out.write(data.image)
+                            written += 1
+                    progress.update(task, fps=f"{processed / elapsed:.1f} fps" if elapsed > 0 else "",
+                                    status=status_fn(data) if status_fn else "")
+                    if show_video:
+                        cv2.imshow("Ao vivo", data.image)
+                        if cv2.waitKey(1) & 0xFF == ord("q"):
+                            break
+                    if max_seconds is not None and elapsed >= max_seconds:
+                        break
+        except KeyboardInterrupt:
+            console.print("[yellow]Interrompido; salvando o que já foi processado.[/]")
+        finally:
+            source.close()
+            if out is not None:
+                out.release()
+            if show_video:
+                cv2.destroyAllWindows()
+        if out is not None and processed:
+            self._convert_to_h264(output_path)
+        for step in self.pipeline_steps:
+            if hasattr(step, "finish") and callable(step.finish):
+                step.finish()
+        duration = max(last - (first or 0.0), 1e-9)
+        ages = sorted(ages) or [0.0]
+        return {"frames_processados": processed, "frames_descartados": source.dropped,
+                "fps_processado": round(processed / duration, 2), "latencia_mediana_s": round(ages[len(ages) // 2], 3),
+                "latencia_p95_s": round(ages[min(len(ages) - 1, int(len(ages) * .95))], 3)}
+
     @staticmethod
     def _convert_to_h264(path: str) -> None:
         """Converte o vídeo para H.264, formato que players e navegadores abrem.
