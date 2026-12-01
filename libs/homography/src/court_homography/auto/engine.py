@@ -54,6 +54,7 @@ class EngineConfig:
     occlusion_hold_s: float = 45.0
     rim_guard_m: float = 0.45       # aro fora do lugar por 2 detecções: segura a emissão
     slip_ratio: float = 0.65        # fração do encaixe rápido de referência abaixo da qual a projeção escorregou
+    moving_reach_px: float = 25.0   # deslocamento desde a última verificação aceita; além disso não emite
     moving_hold_s: float = 1.2      # câmera em movimento sem verificação boa: para de emitir
     cut_grace_s: float = 1.0        # tempo só reconhecendo planos guardados depois do corte
     failed_searches_to_unavailable: int = 2
@@ -182,6 +183,7 @@ class AutoHomographyEngine:
         self.version = self.segment = 0
         self.anchor: Camera | None = None          # câmera no instante `anchor_acc`
         self.anchor_acc = np.eye(3)
+        self.trusted_acc = np.eye(3)
         self.acc, self.epoch = np.eye(3), 0
         self.motion, self.memory = FrameMotion(), memory or KeyframeMemory()
         self.lock_score, self.quality, self.region = 0.0, None, None
@@ -365,7 +367,7 @@ class AutoHomographyEngine:
 
     def _on_cut(self) -> None:
         self.epoch += 1
-        self.acc = np.eye(3)
+        self.acc, self.trusted_acc = np.eye(3), np.eye(3)
         self.background.frames.clear()
         self._rims.clear()
         self.anchor, self.emitted, self.blend, self.region, self.rival = None, None, None, None, None
@@ -484,6 +486,7 @@ class AutoHomographyEngine:
             if self.anchor is None and res.quality.accepted:
                 self._set_anchor(res.camera, job.acc)
                 self._lock(res.quality, res.region, work, obs, "voltou a um plano conhecido", remember=False)
+                self.trusted_acc = job.acc.copy()
             return
         if self.anchor is None:
             return
@@ -503,6 +506,7 @@ class AutoHomographyEngine:
             converged = gain < self.cfg.min_gain or self.adjust_checks >= self.cfg.max_adjust_checks
             if self.confirms >= self.cfg.confirm_frames and converged:
                 self._lock(res.quality, res.region, work, obs, "confirmada em vários frames")
+                self.trusted_acc = job.acc.copy()  # a prova é do instante da foto, não de agora
             return
         if not res.quality.accepted and not res.quality.rim_blocks and res.shift_m < 0.8 \
                 and res.quality.score >= 0.65 * self.candidate_score:
@@ -523,6 +527,7 @@ class AutoHomographyEngine:
         self.version += 1
         self.segment += 1
         self.verified_at, self.bad_checks, self.good_swaps = self.now, 0, 0
+        self.trusted_acc = self.acc.copy()
         self.rival, self.no_swap_until, self.swap_wait = None, -1e9, 0.0
         self.next_challenge = self.now + 6.0
         self.emitted = self.blend = None
@@ -540,6 +545,9 @@ class AutoHomographyEngine:
             floor = self.cfg.score_drop * self.lock_score
             if res.quality.score >= floor and res.shift_m < 0.8 and not res.quality.rim_blocks:
                 self._set_anchor(res.camera if gain > 0 else job.camera, job.acc)
+                if not res.quality.accepted:
+                    return  # acompanha, mas sem prova completa não renova a permissão de emitir
+                self.trusted_acc = job.acc.copy()
                 self._verified(res.quality, res.region, "acompanhando a câmera" if self.moving else "câmera parou; ajuste conferido")
                 return
             self._bad(job, res, work, obs, static=False)
@@ -548,6 +556,8 @@ class AutoHomographyEngine:
             self._bad(job, res, work, obs, static=True)
             return
         self._verified(res.current, res.region, "verificada")
+        if res.current.accepted:
+            self.trusted_acc = job.acc.copy()
         # a MESMA rival tem de vencer em frames diferentes, com evidência tão boa quanto a do
         # travamento: refazer o ajuste a cada frame perseguiria o ruído de quem passa na frente
         worthy = gain >= self.cfg.min_gain and res.quality.accepted and res.shift_m > 0.03 \
@@ -600,6 +610,13 @@ class AutoHomographyEngine:
             self.next_search = self.now
             self._to(State.SEARCHING, "ajuste perdido em zoom/pan")
 
+    def _travelled_px(self) -> float:
+        """Quanto a imagem andou desde a última verificação aceita."""
+        M = self.acc @ np.linalg.inv(self.trusted_acc)
+        c = np.array([[320, 360, 1], [960, 360, 1], [320, 650, 1], [960, 650, 1.]])
+        q = c @ M.T
+        return float(np.linalg.norm(q[:, :2] / q[:, 2:] - c[:, :2], axis=1).max())
+
     # ------------------------------------------------------------------------ emitir
     def _emit(self, frame_size) -> EngineOutput:
         H = cam = None
@@ -607,7 +624,8 @@ class AutoHomographyEngine:
             stale = self.now - self.verified_at
             occluded = self.state == State.SUSPECT and self.reason.startswith("oclusão")
             limit = self.cfg.occlusion_hold_s if occluded or not self.moving and self.state == State.LOCKED else self.cfg.moving_hold_s
-            usable = (self.state == State.LOCKED or occluded) and self.rim_misses < 2 and self.slips < 3
+            usable = (self.state == State.LOCKED or occluded) and self.rim_misses < (1 if self.moving else 2) and self.slips < 3 \
+                and self._travelled_px() <= self.cfg.moving_reach_px
             if usable and stale <= limit:
                 cam = self._camera_now()
             elif occluded and stale > limit:

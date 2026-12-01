@@ -298,3 +298,17 @@ def test_quick_fit_notices_slipped_projection():
     slipped[4] += np.radians(1.2)
     bad, _ = quick_fit(image, slipped)
     assert n > 40 and good > 0.7 and bad < 0.65 * good
+
+
+def test_fast_pan_stops_emission_until_verified_again():
+    engine = AutoHomographyEngine(EngineConfig(search_effort=0.5, challenge_interval_s=1e9), InlineExecutor(), initial=CAM)
+    frame, obs = render(CAM), people_of(CAM, rim=True)
+    for i in range(8):
+        out = engine.observe(frame, obs, i * .5)
+    assert out.homography is not None
+    engine.check_job = None
+    engine.next_check = 1e9  # nenhuma verificação nova durante o pan
+    for k in range(1, 5):
+        moved = cv2.warpAffine(frame, np.float32([[1, 0, -14 * k], [0, 1, 0]]), SIZE)
+        out = engine.observe(moved, None, 4 + k * .05)
+    assert out.homography is None
