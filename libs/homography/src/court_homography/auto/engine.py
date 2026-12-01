@@ -16,6 +16,7 @@ from collections import deque
 from concurrent.futures import Executor, Future
 from dataclasses import dataclass, field, replace
 from enum import Enum
+from typing import Callable
 
 import numpy as np
 
@@ -35,8 +36,23 @@ class State(str, Enum):
     UNAVAILABLE = "INDISPONIVEL"
 
 
+CAMERA_MOVING = "câmera em movimento: fora do modo de câmera parada"
+
+# Só para acompanhar a busca (vídeo de demonstração): recebe cada leva de candidatas. Não muda o resultado.
+_progress: Callable[[dict], None] | None = None
+
+
+def set_progress(fn: Callable[[dict], None] | None) -> None:
+    global _progress
+    _progress = fn
+
+
 @dataclass
 class EngineConfig:
+    fixed_camera: bool = True       # único modo suportado: câmera que se move perde a homografia até parar
+    still_reach_px: float = 8.0     # câmera parada: deslocamento (imagem de 1280 px) tolerado para emitir
+    still_drop_px: float = 20.0     # além disso a câmera saiu do lugar: descarta a homografia e espera parar
+    still_s: float = 1.0            # sem movimento por este tempo = parada
     search_rounds: int = 4          # rodadas independentes por busca
     search_effort: float = 1.0
     clear_margin: float = 0.2       # vencedor folgado encerra a busca antes das outras rodadas
@@ -102,7 +118,8 @@ class SearchJobResult:
 def job_search(frames, obs: SceneObservations, seed: int, effort: float,
                incumbent: Camera | None = None) -> SearchJobResult:
     _, ev = _prepare(frames, obs)
-    r = search_camera(None, obs, seed, effort, evidence=ev)
+    notify = None if _progress is None else lambda **info: _progress({"tipo": "busca", "rodada": seed, **info})
+    r = search_camera(None, obs, seed, effort, evidence=ev, notify=notify)
     return SearchJobResult(r, None if r.camera is None else assess(ev, r.camera, obs, r.margin, len(frames) > 1),
                            None if incumbent is None else assess(ev, incumbent, obs, steady=len(frames) > 1))
 
@@ -122,6 +139,8 @@ def job_check(frames, obs: SceneObservations, camera: Camera, reach_m: float, se
     _, ev = _prepare(frames, obs)
     current = assess(ev, camera, obs, margin, len(frames) > 1)
     new = rival if rival is not None else refine_local(ev, camera, obs, reach_m, seed)[0]
+    if _progress is not None:
+        _progress({"tipo": "ajuste", "atual": current.score, "candidatas": [(float(ev.score(new.params)[0]), new.params.tolist())]})
     return CheckResult(current, new, assess(ev, new, obs, margin, len(frames) > 1), disagreement_m(camera, new), trusted_region(ev, new))
 
 
@@ -184,6 +203,9 @@ class AutoHomographyEngine:
         self.anchor: Camera | None = None          # câmera no instante `anchor_acc`
         self.anchor_acc = np.eye(3)
         self.trusted_acc = np.eye(3)
+        self.home_acc = np.eye(3)                  # lugar da câmera quando a homografia foi conferida parada
+        self.moving_since: float | None = None
+        self.camera_moved = False
         self.acc, self.epoch = np.eye(3), 0
         self.motion, self.memory = FrameMotion(), memory or KeyframeMemory()
         self.lock_score, self.quality, self.region = 0.0, None, None
@@ -320,9 +342,16 @@ class AutoHomographyEngine:
         elif not np.array_equal(motion.matrix, np.eye(3)):
             self.acc = motion.matrix @ self.acc
             self.acc /= self.acc[2, 2]
-            self.moving_until = self.now + 0.6
+            if not self.moving:
+                self.moving_since = self.now
+            self.moving_until = self.now + (self.cfg.still_s if self.cfg.fixed_camera else 0.6)
             self.background.frames.clear()
             self._rims.clear()
+            if self.cfg.fixed_camera:
+                if self._travelled_px(self.home_acc) > self.cfg.still_drop_px:
+                    self._on_camera_move()
+                elif self.anchor is None and self.now - self.moving_since > 3 * self.cfg.still_s and not self.camera_moved:
+                    self._on_camera_move()  # treme sem parar: não há fundo estável para medir
         if not self.moving and self.now - self.background.last >= self.cfg.background_every_s:
             self.background.frames.append((work, obs.people))
             self._rims.append(obs.rims)
@@ -365,13 +394,24 @@ class AutoHomographyEngine:
         if self.slips == 3:
             self.next_check = self.now
 
-    def _on_cut(self) -> None:
+    def _forget(self) -> None:
+        """Larga a câmera atual e os trabalhos em andamento (são de outra vista)."""
         self.epoch += 1
-        self.acc, self.trusted_acc = np.eye(3), np.eye(3)
         self.background.frames.clear()
         self._rims.clear()
         self.anchor, self.emitted, self.blend, self.region, self.rival = None, None, None, None, None
         self.confirms = self.adjust_checks = self.bad_checks = self.failed_searches = 0
+
+    def _on_camera_move(self) -> None:
+        self._forget()
+        self.home_acc = self.trusted_acc = self.acc.copy()
+        self.camera_moved = True
+        self._to(State.UNAVAILABLE, CAMERA_MOVING)
+
+    def _on_cut(self) -> None:
+        self._forget()
+        self.acc, self.trusted_acc, self.home_acc = np.eye(3), np.eye(3), np.eye(3)
+        self.camera_moved = False
         self.next_match = self.now
         self.next_search = self.now + 0.4
         self.moving_until = -1e9
@@ -380,6 +420,13 @@ class AutoHomographyEngine:
 
     # ----------------------------------------------------------------------- planejar
     def _plan(self, work, obs) -> None:
+        if self.cfg.fixed_camera and self.anchor is None:
+            if self.moving:
+                return
+            if self.camera_moved:
+                self.camera_moved = False
+                self.next_search = self.next_match = self.now
+                self._to(State.SEARCHING, "câmera parou")
         cam = self._camera_now()
         if cam is None and self.anchor is not None:
             self.anchor = None
@@ -391,8 +438,8 @@ class AutoHomographyEngine:
         if self.anchor is None:
             if self.state == State.SUSPECT and self.now - self.state_since > self.cfg.cut_grace_s:
                 self._to(State.SEARCHING, "plano novo depois do corte")
-            enough = len(self.background.frames) >= self.cfg.min_background or self.moving \
-                or self.now - self.state_since > 2.5
+            enough = len(self.background.frames) >= self.cfg.min_background or not self.cfg.fixed_camera and (
+                self.moving or self.now - self.state_since > 2.5)
             if self.search_job is None and self.now >= self.next_search and enough:
                 self._submit_search(work, obs)
         elif self.check_job is None and self.now >= self.next_check:
@@ -527,7 +574,7 @@ class AutoHomographyEngine:
         self.version += 1
         self.segment += 1
         self.verified_at, self.bad_checks, self.good_swaps = self.now, 0, 0
-        self.trusted_acc = self.acc.copy()
+        self.trusted_acc, self.home_acc = self.acc.copy(), self.acc.copy()
         self.rival, self.no_swap_until, self.swap_wait = None, -1e9, 0.0
         self.next_challenge = self.now + 6.0
         self.emitted = self.blend = None
@@ -586,6 +633,8 @@ class AutoHomographyEngine:
     def _verified(self, quality, region, reason) -> None:
         self.quality, self.region = quality, region
         self.verified_at, self.bad_checks = self.now, 0
+        if not self.moving and quality.accepted:
+            self.home_acc = self.acc.copy()  # vibração pequena, já conferida: não soma para sempre
         if self.state == State.SUSPECT:
             self._to(State.LOCKED, "evidência voltou")
         elif reason != "verificada" and reason != self.reason:
@@ -610,9 +659,9 @@ class AutoHomographyEngine:
             self.next_search = self.now
             self._to(State.SEARCHING, "ajuste perdido em zoom/pan")
 
-    def _travelled_px(self) -> float:
-        """Quanto a imagem andou desde a última verificação aceita."""
-        M = self.acc @ np.linalg.inv(self.trusted_acc)
+    def _travelled_px(self, since: np.ndarray | None = None) -> float:
+        """Quanto a imagem andou desde a última verificação aceita (ou desde `since`)."""
+        M = self.acc @ np.linalg.inv(self.trusted_acc if since is None else since)
         c = np.array([[320, 360, 1], [960, 360, 1], [320, 650, 1], [960, 650, 1.]])
         q = c @ M.T
         return float(np.linalg.norm(q[:, :2] / q[:, 2:] - c[:, :2], axis=1).max())
@@ -625,7 +674,8 @@ class AutoHomographyEngine:
             occluded = self.state == State.SUSPECT and self.reason.startswith("oclusão")
             limit = self.cfg.occlusion_hold_s if occluded or not self.moving and self.state == State.LOCKED else self.cfg.moving_hold_s
             usable = (self.state == State.LOCKED or occluded) and self.rim_misses < (1 if self.moving else 2) and self.slips < 3 \
-                and self._travelled_px() <= self.cfg.moving_reach_px
+                and self._travelled_px() <= self.cfg.moving_reach_px \
+                and (not self.cfg.fixed_camera or self._travelled_px(self.home_acc) <= self.cfg.still_reach_px)
             if usable and stale <= limit:
                 cam = self._camera_now()
             elif occluded and stale > limit:

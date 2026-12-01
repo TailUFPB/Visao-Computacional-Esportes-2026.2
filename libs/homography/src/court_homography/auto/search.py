@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Callable
 
 import cv2
 import numpy as np
@@ -170,8 +171,19 @@ def plausible(params, size, obs: SceneObservations, slack: float = 1.0) -> np.nd
     return ok
 
 
+def _teller(ev, notify, top: int = 6):
+    def tell(stage, params, tested):
+        if notify is None:
+            return
+        score = ev.score(params)
+        keep = np.argsort(-score)[:top]
+        notify(etapa=stage, testadas=int(tested), candidatas=[(float(score[i]), params[i].tolist()) for i in keep])
+    return tell
+
+
 def search_camera(image: np.ndarray, obs: SceneObservations | None = None, seed: int = 0, effort: float = 1.0,
-                  evidence: LineEvidence | None = None) -> SearchResult:
+                  evidence: LineEvidence | None = None, notify: Callable[..., None] | None = None) -> SearchResult:
+    """`notify` só acompanha: recebe as melhores de cada etapa, com a mesma nota final. Não muda o resultado."""
     obs, rng = obs or SceneObservations(), np.random.default_rng(seed)
     if evidence is None:
         from .evidence import to_work
@@ -186,6 +198,8 @@ def search_camera(image: np.ndarray, obs: SceneObservations | None = None, seed:
         segments, lengths = segments[k], lengths[k]
     if len(segments) < 6:
         return SearchResult()
+    if notify is not None:
+        notify(etapa="marcas", testadas=0, segmentos=segments.tolist(), candidatas=[])
     orientations = _orientations(segments, lengths, ev.size, rng, int(8000 * effort), int(110 * effort))
     P = _positions(segments, lengths, ev.size, orientations, rng, int(3000 * effort))
     n = len(P)
@@ -195,6 +209,8 @@ def search_camera(image: np.ndarray, obs: SceneObservations | None = None, seed:
         return SearchResult(n_hypotheses=n)
     S = _batched(lambda p: ev.score(p, sigma=7, step=4), P)
     order = np.argsort(-S)
+    tell = _teller(ev, notify)
+    tell("sorteio", P[order[:1]], n)
     c = P[order[:3000]][_distinct(P[order[:3000]], ev.size, 15, 110)]
     strong = obs.rims[obs.rims[:, 3] >= STRONG_RIM] if len(obs.rims) else obs.rims
     if len(strong):
@@ -203,19 +219,23 @@ def search_camera(image: np.ndarray, obs: SceneObservations | None = None, seed:
         near = order[rim_error_m(P[order], ev.size, strong) < 1.5][:2000]
         if len(near):
             c = np.concatenate([P[near][_distinct(P[near], ev.size, 15, 70)], c[:60]])
+    tell("hipóteses", c, len(c))
     for spread in (1, .5, .25):
         groups = np.stack([np.r_[q[None], q + rng.normal(0, 1, (50, 7)) * spread
                                  * np.array([.06 * q[0], .3, .3, .15, .03, .02, .008])] for q in c])
         s = _batched(lambda p: ev.score(p, sigma=4 + 4 * spread, step=3), groups.reshape(-1, 7)).reshape(len(c), -1)
         c = groups[np.arange(len(c)), s.argmax(1)]
         c = c[np.argsort(-s.max(1))[:max(24, len(c) // 2)]]
+        tell("aproximação", c, 51 * len(groups))
     # passada barata em todas; a cara só nas que ainda disputam
     rough = np.array([ev.refine(q, obs.rims, caps=(30, 12), max_evals=10) for q in c[:24]])
+    tell("ajuste grosso", rough, len(rough))
     rough = rough[np.argsort(-ev.score(rough))[:10]]
     refined = np.array([ev.refine(q, obs.rims, caps=(12, 4), max_evals=20) for q in rough])
     refined = refined[plausible(refined, ev.size, obs, slack=1.15)]
     if not len(refined):
         return SearchResult(n_hypotheses=n)
+    tell("ajuste fino", refined, len(refined))
     total, pure = _rank(ev, refined, obs), ev.score(refined)
     order = np.argsort(-total)
     best = Camera(refined[order[0]], ev.size)

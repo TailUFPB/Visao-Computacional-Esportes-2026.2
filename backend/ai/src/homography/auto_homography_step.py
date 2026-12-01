@@ -20,7 +20,7 @@ import numpy as np
 from court_homography import HalfCourtModel
 from court_homography.auto import AutoHomographyEngine, Camera, EngineConfig, EngineOutput, SceneObservations, State
 from court_homography.auto.camera import RIM_XYZ, camera_from_homography
-from court_homography.auto.engine import job_check, job_search
+from court_homography.auto.engine import job_check, job_search, set_progress
 from court_homography.auto.evidence import to_work
 from court_homography.auto.motion import KeyframeMemory
 from court_homography.auto.quality import QualityReport, judge
@@ -33,13 +33,16 @@ from ..detectors.players.classes import REFEREE, RIM, TEAM_PLAYER_CLASS_IDS
 PERSON_IDS = TEAM_PLAYER_CLASS_IDS | {REFEREE}
 
 
-def make_executor(workers: int = 4) -> ProcessPoolExecutor:
+def make_executor(workers: int = 4, progress=None) -> ProcessPoolExecutor:
+    """`progress`: fila (do contexto spawn) que recebe cada leva de candidatas, só para acompanhar a busca."""
     # spawn: o processo principal tem PyTorch carregado e fork quebraria no macOS
-    return ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn"), initializer=_single_thread)
+    return ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn"), initializer=_init_worker, initargs=(progress,))
 
 
-def _single_thread() -> None:
+def _init_worker(progress=None) -> None:
     cv2.setNumThreads(1)
+    if progress is not None:
+        set_progress(progress.put)
 
 
 def observations(detections, frame_size) -> SceneObservations:

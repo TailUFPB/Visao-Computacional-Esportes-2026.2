@@ -312,3 +312,48 @@ def test_fast_pan_stops_emission_until_verified_again():
         moved = cv2.warpAffine(frame, np.float32([[1, 0, -14 * k], [0, 1, 0]]), SIZE)
         out = engine.observe(moved, None, 4 + k * .05)
     assert out.homography is None
+
+
+# --------------------------------------------------------------- só câmera parada
+def test_fixed_camera_drops_homography_when_camera_moves_and_recovers_when_it_stops():
+    engine = AutoHomographyEngine(EngineConfig(search_effort=0.5, challenge_interval_s=1e9), InlineExecutor())
+    frame, obs = render(CAM), people_of(CAM, rim=True)
+    for i in range(16):
+        out = engine.observe(frame, obs, i * .2)
+    assert out.homography is not None
+    moving = [cv2.warpAffine(frame, np.float32([[1, 0, -6 * k], [0, 1, 0]]), SIZE) for k in range(1, 9)]
+    outs = [engine.observe(m, obs, 3.2 + k * .2) for k, m in enumerate(moving)]
+    assert all(o.homography is None for o in outs[2:])
+    assert outs[-1].state == State.UNAVAILABLE and "câmera em movimento" in outs[-1].reason
+    back = [engine.observe(frame, obs, 5 + k * .2) for k in range(14)]
+    assert back[0].homography is None                 # ainda se mexendo (voltou 48 px de uma vez)
+    assert back[-1].homography is not None and back[-1].segment > out.segment
+    assert error_p95(back[-1].camera, CAM) < 0.3
+
+
+def test_fixed_camera_never_searches_while_moving():
+    engine = AutoHomographyEngine(EngineConfig(search_rounds=1, search_effort=0.3), InlineExecutor())
+    frame, obs = render(CAM), people_of(CAM, rim=True)
+    for k in range(24):
+        out = engine.observe(cv2.warpAffine(frame, np.float32([[1, 0, -4 * k], [0, 1, 0]]), SIZE), obs, k * .2)
+        assert out.homography is None and out.state != State.ADJUSTING
+
+
+def test_fixed_camera_tolerates_small_vibration():
+    frame, obs, rng = render(CAM), people_of(CAM, rim=True), np.random.default_rng(1)
+    shake = [cv2.warpAffine(frame, np.float32([[1, 0, rng.uniform(-2, 2)], [0, 1, rng.uniform(-2, 2)]]), SIZE) for _ in range(25)]
+    _, out = run_engine([frame] * 16 + shake, [obs] * 41)
+    assert np.mean([o.homography is not None for o in out[16:]]) > 0.9
+
+
+def test_progress_follows_search_without_changing_it():
+    from court_homography.auto import engine as eng
+    image, obs, seen = render(CAM), people_of(CAM), []
+    plain = eng.job_search([image], obs, 0, 0.3)
+    eng.set_progress(seen.append)
+    try:
+        watched = eng.job_search([image], obs, 0, 0.3)
+    finally:
+        eng.set_progress(None)
+    assert np.array_equal(plain.search.camera.params, watched.search.camera.params)
+    assert {s["etapa"] for s in seen} >= {"sorteio", "hipóteses", "aproximação", "ajuste fino"}

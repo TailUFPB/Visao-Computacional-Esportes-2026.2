@@ -4,6 +4,56 @@ Acha a quadra na imagem sem cliques, mede a própria qualidade e se reajusta. É
 (`--auto-homography`). A calibração manual continua sendo o padrão, porque as metas ainda não foram
 todas atingidas (ver "Resultados").
 
+## Versão fixada: só câmera parada
+
+Este é o único modo em uso por enquanto (`EngineConfig.fixed_camera = True`, sem opção na linha de comando).
+
+| Situação | O que o sistema faz |
+|---|---|
+| câmera parada | procura, ajusta, trava e continua se testando |
+| vibração até 8 px (imagem de 1280 px) | continua emitindo |
+| deslocamento entre 8 e 20 px | segura a emissão até conferir de novo |
+| deslocamento acima de 20 px | larga a homografia: "câmera em movimento: fora do modo de câmera parada" |
+| câmera parou por 1 s | reconhece o plano antigo ou procura do zero |
+| corte de cena | para; volta se reconhecer o plano |
+
+Enquanto a câmera se move, o sistema nunca procura nem trava. Um trecho parado de uma transmissão com cortes
+ainda pode travar: o limite é o movimento, não o tipo de vídeo.
+
+### Regressão deste modo (vídeos já vistos, relógio simulado)
+
+| Grupo | Resultado |
+|---|---|
+| 17 de 20 vídeos que travaram | 99% a 100% dos frames com H depois da primeira |
+| BasqueteTV (operador mexe a câmera) / drone 6-1 | 93% / 95% depois da primeira |
+| Copa Recife (corta para anúncio) | 61% depois da primeira |
+| Câmera móvel: Macau, Copa do Mundo 2023 e 2026, Lugano, `cbb_q1`, CBB 3 | 0% |
+| Catarinense 4 (câmera móvel) | 1%: trava num trecho parado e larga ao mover |
+| Câmera parada que nunca travou: LPB com sol forte, Paulista Final (lente) | 0%, abstenção |
+| Paulista E2, P95 / máx | 0,26 / 0,29 m |
+| IMG_0105, P95 / máx | 0,45 / 0,45 m |
+| Jogo8 completo, P95 / máx | **1,50 / 1,70 m** |
+
+Primeira homografia no relógio simulado: 7,6 s em 12 dos 20 vídeos; de 9 a 23 s em sete; Guarabira, 64 s
+(sem o modo fixo o mesmo trecho não travou). A busca é aleatória e varia entre execuções.
+Conferência visual por amostra nos casos suspeitos: sem erro evidente. Precisão em metros fora dos três vídeos
+com referência: **não medida**.
+
+### Demonstração em tempo real
+
+`scripts/demo_auto_homography.py gravar` lê o arquivo no ritmo do relógio, com o detector e o motor do projeto.
+`desenhar` monta o vídeo com o que foi registrado, no instante em que aconteceu.
+
+| Vídeo | 1ª homografia | Frames descartados | Conferência |
+|---|---|---|---|
+| Paulista E2 | 5,4 s | 0 de 960 | P95 0,29 / máx 0,33 m |
+| IMG_0105 (1080p) | 8,0 s | 0 de 959 | P95 **0,501** / máx 0,52 m |
+| LPB 3, jogo 4 | 7,0 s | 0 de 960 | não medida |
+| BasqueteTV | 6,1 s | 1 de 900 | não medida |
+| Copa do Mundo 2023 (câmera móvel) | 14,0 s, num trecho parado | 0 de 500 | não medida |
+
+Na LPB 3 o aro previsto fica ~0,17 m acima do aro visto (estimado na imagem). Com a máquina ocupada e o detector sem pausa, os mesmos quatro primeiros levaram de 13 a 16 s.
+
 ## Como usar
 
 ```bash

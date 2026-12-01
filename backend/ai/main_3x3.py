@@ -10,7 +10,7 @@ Uso:
     python scripts/calibrate_3x3_court.py --video videos/jogo.mp4
     python main_3x3.py --video videos/jogo.mp4 --calibration assets/calibration/jogo.json
 
-Homografia automática (opcional, sem cliques; docs/modelos/homografia-automatica.md):
+Homografia automática (opcional, sem cliques, só câmera parada; docs/modelos/homografia-automatica.md):
     python main_3x3.py --video videos/jogo.mp4 --auto-homography
     python main_3x3.py --video https://www.youtube.com/watch?v=ID --live --auto-homography
 """
@@ -41,7 +41,8 @@ def parse_args():
     parser.add_argument("--calibration", default=None, help="JSON gerado por scripts/calibrate_3x3_court.py "
                         "(obrigatório sem --auto-homography; com ele, vira a câmera inicial)")
     parser.add_argument("--auto-homography", action="store_true",
-                        help="Acha e reajusta a homografia pela imagem, sem cliques. Sem evidência, não emite metros")
+                        help="Acha e reajusta a homografia pela imagem, sem cliques. SÓ câmera parada: se a câmera "
+                             "se move, ou sem evidência, não emite metros")
     parser.add_argument("--auto-workers", type=int, default=4, help="Processos da busca automática")
     parser.add_argument("--no-panel", action="store_true", help="Não desenha o painel da homografia automática")
     parser.add_argument("--live", action="store_true",
@@ -208,7 +209,10 @@ def start_auto_homography(args, court, detector, run_dir, homography_step, sourc
             initial, _ = camera_from_homography(to_m, work)
         except ValueError:
             initial = None
-    info("Câmera", "parada" if probe.static else "com movimento ou cortes")
+    if probe.static:
+        info("Câmera", "parada")
+    else:
+        info("Câmera", "com movimento ou cortes: o modo automático só vale nos trechos de câmera parada", "yellow")
     auto = AutoHomographyStep(court, executor, initial=initial, memory=probe.memory, on_cut=detector.start_new_segment,
                               log_path=str(run_dir / "homografia_automatica.json"))
     auto.own_executor = True
