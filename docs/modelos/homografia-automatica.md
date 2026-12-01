@@ -152,6 +152,20 @@ São 32 amostras vistas, não todos os frames, e não há medida em metros. O pr
 em câmera móvel: em `cbb_q1` caiu de 67% para 19%, e em Macau, de 38% para 17%. No pan sintético do
 Paulista E2, o pior erro caiu de 0,86 para 0,50 m e a cobertura após o evento, de 92% para 67%.
 
+### Keypoints que já existem (5x5, sem retreino)
+
+Cinco modelos (`v1a`, `v4`, `v7`, `v8`, `v8a`), 12 frames de cada vídeo com referência, 180 frames no total.
+
+| | Automática (câmera + linhas) | Keypoints atuais |
+|---|---|---|
+| H produzida | sim, nos 3 vídeos | 11 de 180 frames |
+| H com P95 ≤ 0,5 m | nos 3 vídeos | 0 de 180 frames |
+| Melhor P95 | 0,27 / 0,33 / 0,38 m | 6,58 m |
+
+Na maioria dos frames o modelo não dá 4 pontos com confiança > 0,5. O nome de cada ponto foi deduzido por
+mim do template `dst_homo.json`; isso só afeta os 11 frames com H. Escolhi a orientação mais favorável ao
+modelo. Conclusão: sem retreino, keypoints não servem de início no 3x3.
+
 ### Comprimento da quadra da LPB, medido pela imagem
 
 A câmera automática do Jogo8 (fundo mediano do jogo, 66° de campo) nunca usou a outra metade da quadra.
@@ -216,7 +230,7 @@ O Jogo8 usa a conferência completa, com a linha central discutida acima.
 - Câmera na mão com pan rápido: acompanha, mas para de emitir em trechos.
 - Replay de outro ângulo com quadra visível pode gerar homografia válida daquele plano. O sistema não
   sabe que é replay: **não medido**.
-- Keypoints retreinados para 3x3: não comparados. Falta anotação humana.
+- Keypoints **retreinados** para 3x3: não comparados. Falta anotação humana. Os modelos atuais foram medidos (abaixo).
 
 ## Reproduzir
 
