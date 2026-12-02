@@ -128,8 +128,10 @@ uv run python main_3x3.py --video videos/jogo.mp4 --calibration assets/calibrati
    ([guia de vídeo externo](docs/guias/video-externo.md)).
 2. Calibre a quadra (`scripts/calibrate_3x3_court.py`); mire em erro médio abaixo de 0,3 m.
 3. Rode `main_3x3.py` e confira `outputs/<video>/stats/teams_check.png`.
-4. Publique: `scripts/publish_results.py outputs/<video>/stats/results.json --title ... --team 0=... --team 1=...`.
-5. O jogo aparece no site em até um minuto.
+4. Publique: `scripts/publish_results.py outputs/<video>/stats/results.json --title ... --team 0=... --team 1=... --to-site`.
+   Isso grava o jogo em `frontend/src/data/games/`.
+5. Faça commit desses arquivos numa branch, abra o PR e faça o merge na `main`: o site
+   é publicado sozinho em cerca de um minuto (`.github/workflows/deploy-site.yml`).
 
 Colocar o site no ar pela primeira vez: [guia de deploy](docs/guias/deploy.md).
 

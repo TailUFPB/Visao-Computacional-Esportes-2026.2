@@ -85,12 +85,18 @@ uv run python main_3x3.py --video videos/jogo.mp4 --calibration assets/calibrati
 # 3. Processar o jogo inteiro (~6 frames/s numa RTX 4050)
 uv run python main_3x3.py --video videos/jogo.mp4 --calibration assets/calibration/jogo.json --team-names "IFPB,BSL"
 
-# 4. Publicar no site
+# 4. Publicar no site (grava em frontend/src/data/games/)
 uv run python scripts/publish_results.py outputs/jogo/stats/results.json \
-    --title "IFPB x BSL" --league "LPB 3x3" --date 2026-09-20 --team 0=IFPB --team 1=BSL
+    --title "IFPB x BSL" --league "LPB 3x3" --date 2026-09-20 --team 0=IFPB --team 1=BSL --to-site
 ```
 
-Use `--dry-run` no passo 4 para conferir o envio sem gravar nada.
+Use `--dry-run` no passo 4 para conferir o jogo sem gravar nada. Com `--to-site`,
+o script grava `frontend/src/data/games/<slug>.json` e atualiza o `index.ts` da pasta;
+depois é só fazer commit desses arquivos numa branch, abrir o PR e fazer o merge na
+`main`: o workflow `deploy-site.yml` publica o site sozinho em cerca de 1 minuto.
+Rodar de novo com o mesmo título substitui o jogo. Sem `--to-site`, o script envia
+para a API (`SPOTAI_API_URL` + `SPOTAI_INGEST_TOKEN`), caminho que só funciona com a
+API e o Supabase no ar.
 
 ## O pipeline em 8 etapas
 
