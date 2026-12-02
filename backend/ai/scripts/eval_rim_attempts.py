@@ -97,6 +97,9 @@ def parse_args() -> argparse.Namespace:
                    help="Com --save-model: limiar do GBM do aro gravado junto ao modelo.")
     p.add_argument("--pose-enter", type=float, default=None,
                    help="Com --save-model: limiar de entrada da pose com que o aro foi combinado.")
+    p.add_argument("--export-events", type=Path, default=None, metavar="DIR",
+                   help="Grava DIR/<jogo>.json com os eventos pose + aro fora da amostra (limiares de "
+                        "--pose-enter e --rim-threshold), no formato do cache de contexto do rebote.")
     p.add_argument("--output-json", type=Path, default=Path("outputs/shooting/eval_rim_attempts.json"))
     return p.parse_args()
 
@@ -250,6 +253,23 @@ def arm_raisers(tracks: GameTracks, bt: Dict[int, np.ndarray], start: int,
     return sorted(out, reverse=True)
 
 
+def export_events(args, games, fps, pose_events, rim_events) -> None:
+    """Eventos da combinação pose + aro, fora da amostra, como contexto de arremesso do rebote."""
+    enter = args.pose_enter if args.pose_enter is not None else 0.97
+    pe, re_ = pose_events(enter), rim_events(args.rim_threshold)
+    args.export_events.mkdir(parents=True, exist_ok=True)
+    tag = f"pose+aro:enter={enter}:aro={args.rim_threshold}:k={args.rim_k}"
+    for g in games:
+        tol = int(round(args.tolerance * fps[g]))
+        extra = [e for e in re_[g] if all(abs(e.frame_id - p.frame_id) > tol for p in pe[g])]
+        events = sorted(pe[g] + extra, key=lambda e: e.frame_id)
+        payload = {"model": tag, "fixed": True, "events": [
+            {"game_id": e.game_id, "track_id": int(e.track_id), "frame_id": int(e.frame_id), "score": float(e.score)}
+            for e in events]}
+        (args.export_events / f"{g}.json").write_text(json.dumps(payload) + "\n", encoding="utf-8")
+    print(f"[*] eventos pose {enter} + aro {args.rim_threshold} de {len(games)} jogos em {args.export_events}")
+
+
 def make_ep_model():
     return HistGradientBoostingClassifier(max_iter=200, learning_rate=0.05, max_depth=3, min_samples_leaf=10,
                                           l2_regularization=1.0, class_weight="balanced", random_state=0)
@@ -384,6 +404,8 @@ def main() -> int:
         if best_pose is None or r["total"]["f1"] > report["pose"][best_pose]["total"]["f1"]:
             best_pose = float(enter)
 
+    if args.export_events:
+        export_events(args, games, fps, pose_events, rim_events)
     print("\n[*] pose + aro:")
     best = None
     for enter in (best_pose, 0.9, 0.95, 0.97):

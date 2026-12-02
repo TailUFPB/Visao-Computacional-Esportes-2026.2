@@ -392,11 +392,15 @@ def load_or_detect_shot_events(
     tracks: GameTracks, bundle: ShootingModelBundle, cache_dir: Union[str, Path], model_tag: str,
     layout: Optional[ShotDatasetLayout] = None,
 ) -> List[ShotEvent]:
-    """shot_model_events com cache em disco por jogo e por modelo (o replay leva minutos)."""
+    """shot_model_events com cache em disco por jogo e por modelo (o replay leva minutos).
+
+    Um arquivo com ``"fixed": true`` vale para qualquer modelo: são eventos de outra fonte
+    (arremessos rotulados, detector pose + aro) usados como contexto no lugar do modelo.
+    """
     path = Path(cache_dir) / f"{tracks.game_id}.json"
     if path.exists():
         data = json.loads(path.read_text(encoding="utf-8"))
-        if data.get("model") == model_tag:
+        if data.get("fixed") or data.get("model") == model_tag:
             return [ShotEvent(**e) for e in data["events"]]
     events = shot_model_events(tracks, bundle, layout=layout)
     path.parent.mkdir(parents=True, exist_ok=True)

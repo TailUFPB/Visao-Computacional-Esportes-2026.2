@@ -245,3 +245,21 @@ def test_rebound_classifier_runs_in_production_replay():
     base = replay_game(tracks, rebound_manager(ReboundHeuristicClassifier(ctx, WINDOW, tracks.fps), WINDOW))
     assert set(tracks.track_ids[base.scores > 0.5]) == {1}
     assert tracks.frame_ids[base.scores > 0.5].min() == 140
+
+
+def test_shot_event_cache_fixed_file_serves_any_model(tmp_path, monkeypatch):
+    """Eventos de outra fonte (rotulados, pose + aro) valem para qualquer modelo; os do modelo só para ele."""
+    import json
+
+    from src.actions.shot_dataset import rebound
+
+    tracks = make_game_tracks("G", [(1, 0, idle_sequence(5))])
+    fresh = [ShotEvent("G", 9, 99, 0.5)]
+    monkeypatch.setattr(rebound, "shot_model_events", lambda *a, **k: fresh)
+    event = {"game_id": "G", "track_id": 1, "frame_id": 3, "score": 1.0}
+
+    (tmp_path / "G.json").write_text(json.dumps({"model": "rotulados", "fixed": True, "events": [event]}))
+    assert rebound.load_or_detect_shot_events(tracks, None, tmp_path, "shot_gbm:abc") == [ShotEvent(**event)]
+
+    (tmp_path / "G.json").write_text(json.dumps({"model": "outro", "events": [event]}))
+    assert rebound.load_or_detect_shot_events(tracks, None, tmp_path, "shot_gbm:abc") == fresh

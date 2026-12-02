@@ -94,15 +94,22 @@ track, até 1 s da posse.
 
 O detector de rebote só procura rebote de 0,5 a 5 s depois de um arremesso,
 então o resultado depende de qual detector de arremesso dá o contexto. A
-tabela mostra duas opções. A primeira é o modelo de arremesso de produção
-(v3), que é o pipeline real. A segunda são os arremessos rotulados, um
-oráculo que mostra o teto do detector de rebote com o contexto perfeito.
+tabela mostra três opções. A primeira é o modelo de arremesso de produção
+(v3), que é o pipeline real. A segunda é o detector pose + aro. A
+terceira são os arremessos rotulados, um oráculo que mostra o teto do
+detector de rebote com o contexto perfeito. Um arquivo de eventos com
+`"fixed": true` vale como contexto para qualquer modelo de arremesso.
 
 ```bash
 # contexto do v3 (cache em outputs/rebound/shot_events/)
 uv run python scripts/train_rebound_model.py
 uv run python scripts/eval_rebound_events.py --split val --sweep
-# oráculo: outputs/rebound/shot_events_oracle/<jogo>.json com os clipes shot (score 1)
+# pose + aro: eventos fora da amostra gravados pelo detector do aro
+uv run python scripts/eval_rim_attempts.py --rim-k 3 --pose-enter 0.97 --rim-threshold 0.7 \
+    --export-events outputs/rebound/shot_events_pose_aro
+uv run python scripts/train_rebound_model.py --shot-events-dir outputs/rebound/shot_events_pose_aro \
+    --output models/rebound/rebound_gbm_pose_aro.joblib
+# oráculo: outputs/rebound/shot_events_oracle/<jogo>.json com os clipes shot (score 1, "fixed": true)
 uv run python scripts/train_rebound_model.py --shot-events-dir outputs/rebound/shot_events_oracle \
     --output models/rebound/rebound_gbm_oraculo.joblib
 uv run python scripts/eval_rebound_events.py --split val --model models/rebound/rebound_gbm_oraculo.joblib \
@@ -112,19 +119,29 @@ uv run python scripts/eval_rebound_events.py --split val --model models/rebound/
 | Contexto de arremesso | Validação cruzada (P / R / F1) | Jogos de validação (P / R / F1) | Linha de base (F1) |
 |---|---|---|---|
 | Modelo de produção (v3) | 0,13 / 0,17 / 0,15 | 0,07 / 0,03 / 0,04 (1 de 36) | 0 |
+| Detector pose + aro (fora da amostra, pose 0,97 + aro 0,7) | 0,17 / 0,21 / 0,18 | 0,13 / 0,06 / 0,08 (2 de 36) | 0 |
 | Arremessos rotulados (oráculo) | 0,22 / 0,27 / 0,24 | 0,17 / 0,17 / 0,17 (6 de 36) | 0,05 |
 
 Na v12, com 132 rebotes, os números eram parecidos. Com o v3 foram 0 de 36,
 e com o oráculo 4 de 36 (F1 0,13).
 
+- **O contexto pose + aro ajuda pouco.** Na validação cruzada, o F1 sobe de
+  0,15 para 0,18, e as janelas de rebote sem arremesso antes caem de 650
+  para 484. Nos jogos de validação, ele acerta 2 de 36. Nesses jogos, o
+  pose + aro dispara só 46 vezes, para 129 arremessos rotulados. Com isso,
+  só 13 dos 36 rebotes têm arremesso detectado de 0,5 a 5 s antes, contra
+  6 com o v3 e 32 com o oráculo. São os jogos assistidos inteiros pelo
+  Carlos, em que o detector de arremesso vai pior: recall de 0,18 no
+  LPB1_Jogo11 e de 0,24 no LPB1_Jogo12.
 - **No pipeline real, o gargalo é o detector de arremesso.** Com o v3, 650
   das 953 janelas de rebote não têm arremesso detectado antes e saem do
   treino. Com o oráculo, são 169.
 - **Mesmo com o contexto perfeito, o modelo de rebote é fraco.** Na
   validação ele acerta 6 de 36.
 - **Próximos passos:**
-  - usar como contexto o detector pose + aro
-    ([arremesso.md](arremesso.md), seção v13), que acha bem mais
-    arremessos que o v3;
+  - melhorar o recall do detector de arremesso nesses jogos, com bola
+    detectada no recorte do aro, e só então voltar ao contexto do rebote;
+  - marcar a posse nos cerca de 158 rebotes antigos sem posse, o que quase
+    dobra o treino;
   - criar features de bola depois do aro: quem fica com a bola quando ela
     sai da região do aro.
