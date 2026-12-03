@@ -9,6 +9,10 @@ Diferenças em relação ao pipeline 5x5:
 Uso:
     python scripts/calibrate_3x3_court.py --video videos/jogo.mp4
     python main_3x3.py --video videos/jogo.mp4 --calibration assets/calibration/jogo.json
+
+Homografia automática (opcional, sem cliques, só câmera parada; docs/modelos/homografia-automatica.md):
+    python main_3x3.py --video videos/jogo.mp4 --auto-homography
+    python main_3x3.py --video https://www.youtube.com/watch?v=ID --live --auto-homography
 """
 
 import argparse
@@ -34,7 +38,18 @@ OK_CALIBRATION_M = 0.5
 def parse_args():
     parser = argparse.ArgumentParser(description="Pipeline de visão computacional para basquete 3x3")
     parser.add_argument("--video", required=True, help="Vídeo de entrada")
-    parser.add_argument("--calibration", required=True, help="JSON gerado por scripts/calibrate_3x3_court.py")
+    parser.add_argument("--calibration", default=None, help="JSON gerado por scripts/calibrate_3x3_court.py "
+                        "(obrigatório sem --auto-homography; com ele, vira a câmera inicial)")
+    parser.add_argument("--auto-homography", action="store_true",
+                        help="Acha e reajusta a homografia pela imagem, sem cliques. SÓ câmera parada: se a câmera "
+                             "se move, ou sem evidência, não emite metros")
+    parser.add_argument("--auto-workers", type=int, default=4, help="Processos da busca automática")
+    parser.add_argument("--no-panel", action="store_true", help="Não desenha o painel da homografia automática")
+    parser.add_argument("--live", action="store_true",
+                        help="Ritmo real: --video é câmera (0, 1...), URL ou arquivo. Descarta frames atrasados")
+    parser.add_argument("--live-seconds", type=float, default=None, help="Para depois de N segundos")
+    parser.add_argument("--live-warmup", type=float, default=8.0,
+                        help="Segundos iniciais usados para separar os times pela cor no modo ao vivo")
     parser.add_argument("--output", default=None, help="Vídeo anotado (padrão: outputs/<video>/<video>_3x3.mp4)")
     parser.add_argument("--stats-dir", default=None, help="Pasta do CSV e dos heatmaps (padrão: outputs/<video>/stats)")
     parser.add_argument("--court", default=None,
@@ -75,7 +90,12 @@ def parse_args():
     parser.add_argument("--dump-every", type=int, default=None,
                         help="A cada N frames, salva a imagem e as previsões em outputs/<video>/eval (para avaliar contra anotação)")
     parser.add_argument("--dump-dir", default=None, help="Pasta do --dump-every (padrão: outputs/<video>/eval)")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if not args.calibration and not args.auto_homography:
+        parser.error("informe --calibration, ou use --auto-homography")
+    if args.live and not args.auto_homography:
+        parser.error("--live exige --auto-homography")
+    return args
 
 
 def _fmt_time(seconds: float) -> str:
@@ -129,6 +149,76 @@ def warn_if_calibration_mismatch(calibration_path: str, video_path: str) -> None
                       f"vídeo em {size[0]}x{size[1]}. As posições vão sair erradas; calibre este vídeo.")
 
 
+def report_calibration(args, homography_step) -> None:
+    rms = homography_step.rms_m
+    if rms <= GOOD_CALIBRATION_M:
+        quality = f"[green]{rms:.2f} m · boa[/]"
+    elif rms <= OK_CALIBRATION_M:
+        quality = f"[yellow]{rms:.2f} m · aceitável[/]"
+    else:
+        quality = f"[red]{rms:.2f} m · ruim, refaça a calibração[/]"
+    info("Erro", f"{quality}  [dim]({homography_step.n_observations} marcações)[/]")
+    if Path(args.video).is_file():
+        warn_if_calibration_mismatch(args.calibration, args.video)
+
+
+def start_auto_homography(args, court, detector, run_dir, homography_step, source):
+    """Calibra pela imagem antes do jogo e monta o passo que mantém a homografia.
+
+    Devolve (passo, função de homografia para separar os times, caminho do JSON com o aro ou None, frames iniciais).
+    """
+    import numpy as np
+    from court_homography.auto.camera import WORK_WIDTH, camera_from_homography
+    from src.homography.auto_homography_step import (
+        AutoHomographyStep, ViewHomography, make_executor, probe_frames, sample_video, write_auto_calibration)
+
+    detector.raw_rim_confidence = 0.3
+    executor = make_executor(args.auto_workers)
+    frames = []
+    if source is not None:
+        from src.homography.auto_homography_step import observations
+        samples, last = [], -1.0
+        while True:
+            f = source.read()
+            if f is None or f.timestamp > args.live_warmup:
+                break
+            if f.timestamp - last >= 0.5:
+                last = f.timestamp
+                detector.detect(f.image)
+                samples.append((f.image, observations(detector.last_raw, (f.image.shape[1], f.image.shape[0]))))
+        frames = [im for im, _ in samples]
+    else:
+        samples = sample_video(args.video, detector)
+    probe = probe_frames(samples, executor)
+    size = (samples[0][0].shape[1], samples[0][0].shape[0]) if samples else (WORK_WIDTH, 720)
+    initial, rim_json = probe.camera, None
+    if probe.camera is not None:
+        info("Homografia", f"[green]achada sozinha[/] · nota {probe.quality.score:.2f} · {probe.quality.reason}")
+        if probe.static:
+            rim_json = str(run_dir / "auto_calibration.json")
+            rims = np.vstack([o.rims for _, o in samples])
+            write_auto_calibration(rim_json, probe.camera, size, str(args.court), probe.quality, rims)
+    else:
+        why = probe.quality.reason if probe.quality is not None else "nenhuma posição plausível"
+        info("Homografia", f"ainda não: {why}. O jogo começa e a busca continua", "yellow")
+    if initial is None and homography_step is not None:
+        work = (WORK_WIDTH, int(round(size[1] * WORK_WIDTH / size[0])))
+        to_m = np.diag([1 / court.px_per_m, 1 / court.px_per_m, 1.0]) @ homography_step.H @ np.diag(
+            [size[0] / work[0], size[1] / work[1], 1.0])
+        try:
+            initial, _ = camera_from_homography(to_m, work)
+        except ValueError:
+            initial = None
+    if probe.static:
+        info("Câmera", "parada")
+    else:
+        info("Câmera", "com movimento ou cortes: o modo automático só vale nos trechos de câmera parada", "yellow")
+    auto = AutoHomographyStep(court, executor, initial=initial, memory=probe.memory, on_cut=detector.start_new_segment,
+                              log_path=str(run_dir / "homografia_automatica.json"))
+    auto.own_executor = True
+    return auto, ViewHomography(probe.memory, court), rim_json, frames
+
+
 def make_status_fn(player_class_ids):
     """Texto ao lado da barra de progresso: jogadores em quadra e arremessos até agora."""
     def status(data):
@@ -143,17 +233,22 @@ def main():
     started = time.perf_counter()
     team_names = [n.strip() for n in args.team_names.split(",")]
     # Cada vídeo tem a própria pasta de saída: rodar um jogo novo não apaga os resultados de outro
-    run_dir = Path("outputs") / Path(args.video).stem
-    output_video = args.output or str(run_dir / f"{Path(args.video).stem}_3x3.mp4")
+    is_file = Path(args.video).is_file()
+    name = Path(args.video).stem if is_file else "aovivo_" + time.strftime("%Y%m%d_%H%M%S")
+    run_dir = Path("outputs") / name
+    output_video = args.output or str(run_dir / f"{name}_3x3.mp4")
     args.stats_dir = args.stats_dir or str(run_dir / "stats")
     # O modelo da quadra vem da calibração: quadra oficial 3x3 e meia quadra de 5x5 têm linhas diferentes
+    if args.court is None and args.calibration is None:
+        args.court = "fiba"
     if args.court is None:
         with open(args.calibration, "r", encoding="utf-8") as f:
             args.court = json.load(f).get("court_template", "assets/court_3x3_half.json")
     Path(output_video).parent.mkdir(parents=True, exist_ok=True)
     teams_check = Path(args.stats_dir) / "teams_check.png"
 
-    print_header(args, team_names)
+    if not args.live:
+        print_header(args, team_names)
 
     with step("Carregando bibliotecas (PyTorch, RF-DETR, YOLO)"):
         import torch
@@ -165,7 +260,7 @@ def main():
         from src.detectors.players.pre_track_filter import PreTrackFilter
         from src.detectors.players.segment_reset_step import SegmentResetStep
         from src.detectors.players.rfdetr_detector import RFDETRDetector
-        from src.homography import HalfCourtModel, StaticHomographyStep
+        from src.homography import HalfCourtModel, HomographyPanelStep, StaticHomographyStep
         from src.pose import PoseEstimator
         from src.segmentation.player_segmentation import PlayerSegmenter
         from src.stats.player_heatmap_stats import PlayerHeatmapTracker
@@ -186,16 +281,9 @@ def main():
     with step("Aplicando a calibração da quadra"):
         court = HalfCourtModel(args.court)
         court_image = court.draw_minimap()
-        homography_step = StaticHomographyStep(args.calibration, court)
-    rms = homography_step.rms_m
-    if rms <= GOOD_CALIBRATION_M:
-        quality = f"[green]{rms:.2f} m · boa[/]"
-    elif rms <= OK_CALIBRATION_M:
-        quality = f"[yellow]{rms:.2f} m · aceitável[/]"
-    else:
-        quality = f"[red]{rms:.2f} m · ruim, refaça a calibração[/]"
-    info("Erro", f"{quality}  [dim]({homography_step.n_observations} marcações)[/]")
-    warn_if_calibration_mismatch(args.calibration, args.video)
+        homography_step = StaticHomographyStep(args.calibration, court) if args.calibration else None
+    if homography_step is not None:
+        report_calibration(args, homography_step)
 
     # ----------------------------------------------------------------- modelos
     with step("Carregando os modelos de detecção, segmentação e pose"):
@@ -217,7 +305,21 @@ def main():
         info("Arremesso", f"modelo aprendido [dim]({Path(args.shot_model).name})[/]")
     else:
         info("Arremesso", "regra de pose [dim](sem modelo: precisão bem menor)[/]", "yellow")
-    shot_outcome, why = create_shot_outcome_predictor(args.calibration, detector_weights=args.detector)
+    source, team_homography, rim_json, live_frames = None, None, args.calibration, []
+    if args.auto_homography:
+        if args.live:
+            from src.core.live_source import LiveSource
+            source = LiveSource(args.video).start()
+        with step("Procurando a quadra na imagem", spinner=False):
+            homography_step, team_homography, auto_rim, live_frames = start_auto_homography(
+                args, court, detector, run_dir, homography_step, source)
+        rim_json = args.calibration or auto_rim
+    if args.live:
+        shot_outcome, why = None, "ao vivo não dá para reler o vídeo"
+    elif rim_json is None:
+        shot_outcome, why = None, "sem aro fixo (homografia automática sem câmera parada)"
+    else:
+        shot_outcome, why = create_shot_outcome_predictor(rim_json, detector_weights=args.detector)
     if shot_outcome is not None:
         info("Acerto/erro", f"bola + rede [dim]({Path(why).name})[/]")
     else:
@@ -232,13 +334,17 @@ def main():
     if args.teams == "color":
         classifier = TeamClassifierColor(n_groups=args.color_groups)
         with step("Separando os times pelas cores dos uniformes", spinner=False):
-            counts = CourtTeamCalibrator(
+            team_calibrator = CourtTeamCalibrator(
                 detector=detector,
                 segmenter=segmenter,
                 court_filter=court_filter,
-                homography=homography_step.H,
+                homography=team_homography or homography_step.H,
                 player_class_ids=TEAM_PLAYER_CLASS_IDS,
-            ).calibrate(args.video, classifier, preview_path=str(teams_check))
+            )
+            if args.live:
+                counts = team_calibrator.calibrate_frames(live_frames, classifier, preview_path=str(teams_check))
+            else:
+                counts = team_calibrator.calibrate(args.video, classifier, preview_path=str(teams_check))
         info(team_names[0], f"uniforme claro  [dim]({counts[0]} recortes)[/]", "bold green")
         info(team_names[1], f"uniforme escuro [dim]({counts[1]} recortes)[/]", "bold dark_orange")
     else:
@@ -269,7 +375,7 @@ def main():
         court_image=court_image,
         shot_outcomes=(lambda shots, fps: shot_outcome.apply(args.video, shots, fps)) if shot_outcome else None,
         results_meta={
-            "title": Path(args.video).stem,
+            "title": name,
             "court_template": "half" if "half" in Path(args.court).stem else "fiba",
         },
     )
@@ -278,7 +384,7 @@ def main():
     if args.filter_before_tracking:
         detector.pre_track_filter = PreTrackFilter(
             play_area_px=court.play_area_px(margin_m=args.court_margin, depth_m=args.play_depth),
-            homography=homography_step.H,
+            homography=(lambda: homography_step.H) if args.auto_homography else homography_step.H,
         )
     segment_reset = []
     if args.segments:
@@ -286,9 +392,11 @@ def main():
             segment_reset = [SegmentResetStep(detector, json.load(f)["segment_starts"])]
 
     pipeline = [
-        homography_step,
+        *([] if args.auto_homography else [homography_step]),
         *segment_reset,
         DetectionStep(detector, use_tracking=True),
+        # a automática usa as detecções do próprio frame; a fixa não precisa delas
+        *([homography_step] if args.auto_homography else []),
         court_filter,
         shooting_detection,
         team_assignment,
@@ -305,18 +413,27 @@ def main():
             draw_template_keypoints=False,
             draw_poses=True,
         ),
+        *([HomographyPanelStep()] if args.auto_homography and not args.no_panel else []),
     ]
 
     # ----------------------------------------------------------------- vídeo
     console.print()
-    VideoProcessor(pipeline_steps=pipeline).run(
-        input_path=args.video,
-        output_path=output_video,
-        show_video=args.show,
-        start_frame=args.start_frame,
-        max_frames=args.max_frames,
-        status_fn=make_status_fn(PLAYER_CLASS_IDS),
-    )
+    if args.live:
+        timing = VideoProcessor(pipeline_steps=pipeline).run_live(
+            source, output_path=output_video, show_video=args.show, max_seconds=args.live_seconds,
+            status_fn=make_status_fn(PLAYER_CLASS_IDS))
+        (run_dir / "tempo_real.json").write_text(json.dumps(timing, ensure_ascii=False, indent=2), encoding="utf-8")
+        info("Tempo real", f"{timing['fps_processado']} fps · latência {timing['latencia_mediana_s']} s · "
+                           f"{timing['frames_descartados']} frames descartados")
+    else:
+        VideoProcessor(pipeline_steps=pipeline).run(
+            input_path=args.video,
+            output_path=output_video,
+            show_video=args.show,
+            start_frame=args.start_frame,
+            max_frames=args.max_frames,
+            status_fn=make_status_fn(PLAYER_CLASS_IDS),
+        )
 
     # ---------------------------------------------------------------- resumo
     tree = Tree("[bold]Arquivos gerados[/]", guide_style="dim")

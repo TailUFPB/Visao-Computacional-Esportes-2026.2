@@ -59,6 +59,7 @@ class StatsStep(PipelineStep):
         self.scale_calibrated = False
         self.shot_outcomes = shot_outcomes
         self.shot_results = None
+        self._last_segment = None
 
     def process(self, data: FrameData) -> FrameData:
         # Atualiza dinamicamente o FPS do tracker a partir do frame_data
@@ -83,6 +84,13 @@ class StatsStep(PipelineStep):
 
         if getattr(data, "team_names", None):
             self.team_names = data.team_names
+
+        # Homografia automática: sem H, ou em outro segmento, a trajetória é interrompida
+        segment = getattr(data, "homography_segment", None)
+        if segment is not None:
+            if data.homography_matrix is None or segment != self._last_segment:
+                self.tracker.break_continuity()
+            self._last_segment = segment if data.homography_matrix is not None else None
 
         # Atualiza as estatísticas com as detecções do frame, homografia, times e arremessos
         self.tracker.update_from_frame(

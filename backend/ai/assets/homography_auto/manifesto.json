@@ -1,0 +1,456 @@
+{
+ "nota": "Os vídeos não são versionados. Baixe cada um da fonte para o caminho indicado. Sem referência = erro não medido.",
+ "videos": [
+  {
+   "nome": "lpb3_jogo3",
+   "video": "videos/homografia_auto/lpb3_jogo3.mp4",
+   "fonte": "Drive de vídeos do README (LPB 3 / Paulista)",
+   "inicio_s": 60,
+   "duracao_s": 60,
+   "split": "desenvolvimento"
+  },
+  {
+   "nome": "pau_e2",
+   "video": "videos/homografia_auto/pau_e2.mp4",
+   "fonte": "Drive de vídeos do README (LPB 3 / Paulista)",
+   "inicio_s": 60,
+   "duracao_s": 60,
+   "split": "desenvolvimento",
+   "referencia": {
+    "tipo": "conferencia",
+    "arquivo": "assets/calibration/conferencia/Paulista_E2.json"
+   }
+  },
+  {
+   "nome": "cbb_q1",
+   "video": "videos/homografia_auto/cbb_q1.mp4",
+   "fonte": "https://www.youtube.com/watch?v=JYLL6cp1MlM",
+   "recorte_da_fonte": "03:00:00-03:01:30",
+   "inicio_s": 0,
+   "duracao_s": 60,
+   "split": "desenvolvimento"
+  },
+  {
+   "nome": "cbb_se",
+   "video": "videos/homografia_auto/cbb_se.mp4",
+   "fonte": "https://www.youtube.com/watch?v=oNd682TgLsU",
+   "recorte_da_fonte": "02:00:00-02:01:30",
+   "inicio_s": 0,
+   "duracao_s": 60,
+   "split": "desenvolvimento"
+  },
+  {
+   "nome": "sc_sub18",
+   "video": "videos/homografia_auto/sc_sub18.mp4",
+   "fonte": "https://www.youtube.com/watch?v=iCZhRP4TDBg",
+   "recorte_da_fonte": "02:00:00-02:01:30",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "desenvolvimento"
+  },
+  {
+   "nome": "jockey",
+   "video": "videos/homografia_auto/jockey.mp4",
+   "fonte": "https://www.youtube.com/watch?v=0w5Y5BgnNZs",
+   "recorte_da_fonte": "04:00:00-04:01:30",
+   "inicio_s": 0,
+   "duracao_s": 60,
+   "split": "desenvolvimento"
+  },
+  {
+   "nome": "fiba_ws",
+   "video": "videos/homografia_auto/fiba_ws.mp4",
+   "fonte": "https://www.youtube.com/watch?v=sefC7ehvI1k",
+   "recorte_da_fonte": "00:05:00-00:07:00",
+   "inicio_s": 0,
+   "duracao_s": 90,
+   "split": "desenvolvimento"
+  },
+  {
+   "nome": "lpb_a",
+   "video": "videos/homografia_auto/lpb_a.mp4",
+   "fonte": "https://www.youtube.com/watch?v=H3WqgBs0DuE",
+   "recorte_da_fonte": "01:00:00-01:01:30",
+   "inicio_s": 0,
+   "duracao_s": 60,
+   "split": "desenvolvimento"
+  },
+  {
+   "nome": "drone_4-1_01",
+   "video": "videos/homografia_auto/drone_4-1_01.mp4",
+   "fonte": "TrackID3x3 (Nagoya), pasta videos/ do Drive do dataset",
+   "inicio_s": 0,
+   "duracao_s": 60,
+   "split": "desenvolvimento"
+  },
+  {
+   "nome": "lpb3_jogo4",
+   "video": "videos/homografia_auto/lpb3_jogo4.mp4",
+   "fonte": "Drive de vídeos do README (LPB 3 / Paulista)",
+   "inicio_s": 60,
+   "duracao_s": 60,
+   "split": "teste_v1"
+  },
+  {
+   "nome": "lpb3_jogo6",
+   "video": "videos/homografia_auto/lpb3_jogo6.mp4",
+   "fonte": "Drive de vídeos do README (LPB 3 / Paulista)",
+   "inicio_s": 60,
+   "duracao_s": 60,
+   "split": "teste_v1"
+  },
+  {
+   "nome": "pau_final",
+   "video": "videos/homografia_auto/pau_final.mp4",
+   "fonte": "Drive de vídeos do README (LPB 3 / Paulista)",
+   "inicio_s": 60,
+   "duracao_s": 60,
+   "split": "teste_v1",
+   "referencia": {
+    "tipo": "conferencia",
+    "arquivo": "assets/calibration/conferencia/Paulista_Final.json"
+   }
+  },
+  {
+   "nome": "cbb_q2",
+   "video": "videos/homografia_auto/cbb_q2.mp4",
+   "fonte": "https://www.youtube.com/watch?v=2YyyS1ndQ0c",
+   "recorte_da_fonte": "00:40:00-00:41:30",
+   "inicio_s": 0,
+   "duracao_s": 60,
+   "split": "teste_v1"
+  },
+  {
+   "nome": "sc_sub23",
+   "video": "videos/homografia_auto/sc_sub23.mp4",
+   "fonte": "https://www.youtube.com/watch?v=GnzLPHRifoQ",
+   "recorte_da_fonte": "00:30:00-00:31:30",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "teste_v1"
+  },
+  {
+   "nome": "lpb_2026",
+   "video": "videos/homografia_auto/lpb_2026.mp4",
+   "fonte": "https://www.youtube.com/watch?v=vYUGIBvdgpc",
+   "recorte_da_fonte": "01:00:00-01:01:30",
+   "inicio_s": 0,
+   "duracao_s": 60,
+   "split": "teste_v1"
+  },
+  {
+   "nome": "cajazeiras",
+   "video": "videos/homografia_auto/cajazeiras.mp4",
+   "fonte": "https://www.youtube.com/watch?v=XpG6MhzeOk4",
+   "recorte_da_fonte": "00:03:00-00:04:30",
+   "inicio_s": 0,
+   "duracao_s": 40,
+   "split": "teste_v1"
+  },
+  {
+   "nome": "drone_5-1_01",
+   "video": "videos/homografia_auto/drone_5-1_01.mp4",
+   "fonte": "TrackID3x3 (Nagoya), pasta videos/ do Drive do dataset",
+   "inicio_s": 0,
+   "duracao_s": 60,
+   "split": "teste_v1"
+  },
+  {
+   "nome": "drone_6-1_01",
+   "video": "videos/homografia_auto/drone_6-1_01.mp4",
+   "fonte": "TrackID3x3 (Nagoya), pasta videos/ do Drive do dataset",
+   "inicio_s": 0,
+   "duracao_s": 60,
+   "split": "teste_v1"
+  },
+  {
+   "nome": "drone_1-1",
+   "video": "videos/homografia_auto/drone_1-1.mp4",
+   "fonte": "TrackID3x3 (Nagoya), pasta videos/ do Drive do dataset",
+   "inicio_s": 0,
+   "duracao_s": 60,
+   "split": "teste_v1"
+  },
+  {
+   "nome": "drone_5-1_09",
+   "video": "videos/homografia_auto/drone_5-1_09.mp4",
+   "fonte": "TrackID3x3 (Nagoya), pasta videos/ do Drive do dataset",
+   "inicio_s": 0,
+   "duracao_s": 60,
+   "split": "teste_v1"
+  },
+  {
+   "nome": "indoor_S1T1",
+   "video": "videos/homografia_auto/indoor_S1T1.mp4",
+   "fonte": "TrackID3x3 (Nagoya), pasta videos/ do Drive do dataset",
+   "inicio_s": 0,
+   "duracao_s": 60,
+   "split": "teste_v1"
+  },
+  {
+   "nome": "indoor_S5T1",
+   "video": "videos/homografia_auto/indoor_S5T1.mp4",
+   "fonte": "TrackID3x3 (Nagoya), pasta videos/ do Drive do dataset",
+   "inicio_s": 0,
+   "duracao_s": 60,
+   "split": "teste_v1"
+  },
+  {
+   "nome": "IMG_0105",
+   "video": "videos/homografia_auto/IMG_0105.MOV",
+   "fonte": "TrackID3x3 (Nagoya), pasta videos/ do Drive do dataset",
+   "inicio_s": 10,
+   "duracao_s": 60,
+   "split": "teste_v1",
+   "referencia": {
+    "tipo": "pontos",
+    "arquivo": "assets/homography_auto/referencias_dataset.json"
+   }
+  },
+  {
+   "nome": "IMG_0110",
+   "video": "videos/homografia_auto/IMG_0110.MOV",
+   "fonte": "TrackID3x3 (Nagoya), pasta videos/ do Drive do dataset",
+   "inicio_s": 10,
+   "duracao_s": 60,
+   "split": "teste_v1"
+  },
+  {
+   "nome": "jogo8",
+   "video": "videos/homografia_auto/Jogo8_IFPB_vs_BSL.mp4",
+   "fonte": "Drive de vídeos do README (LPB 2)",
+   "inicio_s": 120,
+   "duracao_s": 60,
+   "split": "conferencia",
+   "referencia": {
+    "tipo": "conferencia",
+    "arquivo": "assets/calibration/conferencia/Jogo8.json"
+   }
+  },
+  {
+   "nome": "f_recife",
+   "video": "videos/homografia_auto/f_recife.mp4",
+   "fonte": "https://www.youtube.com/watch?v=bsxQxIAyqsw",
+   "recorte_da_fonte": "03:00:00-03:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "teste_final"
+  },
+  {
+   "nome": "f_guarabira",
+   "video": "videos/homografia_auto/f_guarabira.mp4",
+   "fonte": "https://www.youtube.com/watch?v=ikTYQQvvVDw",
+   "recorte_da_fonte": "02:00:00-02:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "teste_final"
+  },
+  {
+   "nome": "f_capixaba1",
+   "video": "videos/homografia_auto/f_capixaba1.mp4",
+   "fonte": "https://www.youtube.com/watch?v=BJC5zISQogE",
+   "recorte_da_fonte": "03:00:00-03:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "teste_final"
+  },
+  {
+   "nome": "f_capixaba2",
+   "video": "videos/homografia_auto/f_capixaba2.mp4",
+   "fonte": "https://www.youtube.com/watch?v=3p_Z_tFvaV4",
+   "recorte_da_fonte": "02:30:00-02:31:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "teste_final"
+  },
+  {
+   "nome": "f_cbi",
+   "video": "videos/homografia_auto/f_cbi.mp4",
+   "fonte": "https://www.youtube.com/watch?v=xudGUKjZhvE",
+   "recorte_da_fonte": "02:00:00-02:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "teste_final"
+  },
+  {
+   "nome": "f_jubs24",
+   "video": "videos/homografia_auto/f_jubs24.mp4",
+   "fonte": "https://www.youtube.com/watch?v=vNnvOe5jhUY",
+   "recorte_da_fonte": "01:00:00-01:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "teste_final"
+  },
+  {
+   "nome": "f_virada",
+   "video": "videos/homografia_auto/f_virada.mp4",
+   "fonte": "https://www.youtube.com/watch?v=MfrRFNm_260",
+   "recorte_da_fonte": "03:00:00-03:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "teste_final"
+  },
+  {
+   "nome": "f_lpb_b2",
+   "video": "videos/homografia_auto/f_lpb_b2.mp4",
+   "fonte": "https://www.youtube.com/watch?v=lACJWWAdFIE",
+   "recorte_da_fonte": "05:00:00-05:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "teste_final"
+  },
+  {
+   "nome": "f_lpb26b",
+   "video": "videos/homografia_auto/f_lpb26b.mp4",
+   "fonte": "https://www.youtube.com/watch?v=vYUGIBvdgpc",
+   "recorte_da_fonte": "00:20:00-00:21:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "teste_final"
+  },
+  {
+   "nome": "f_lpb_a2",
+   "video": "videos/homografia_auto/f_lpb_a2.mp4",
+   "fonte": "https://www.youtube.com/watch?v=H3WqgBs0DuE",
+   "recorte_da_fonte": "02:20:00-02:21:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "teste_final"
+  },
+  {
+   "nome": "i_lpbA2",
+   "video": "videos/homografia_auto/i_lpbA2.mp4",
+   "fonte": "https://www.youtube.com/watch?v=H3WqgBs0DuE",
+   "recorte_da_fonte": "00:20:00-00:25:00",
+   "inicio_s": 0,
+   "duracao_s": 300,
+   "split": "independente"
+  },
+  {
+   "nome": "i_lpbB2",
+   "video": "videos/homografia_auto/i_lpbB2.mp4",
+   "fonte": "https://www.youtube.com/watch?v=lACJWWAdFIE",
+   "recorte_da_fonte": "04:00:00-04:05:00",
+   "inicio_s": 0,
+   "duracao_s": 300,
+   "split": "independente"
+  },
+  {
+   "nome": "i_feca23",
+   "video": "videos/homografia_auto/i_feca23.mp4",
+   "fonte": "https://www.youtube.com/watch?v=oGkstW3j0jw",
+   "recorte_da_fonte": "03:00:00-03:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_recifeB",
+   "video": "videos/homografia_auto/i_recifeB.mp4",
+   "fonte": "https://www.youtube.com/watch?v=hO-H75b2qfY",
+   "recorte_da_fonte": "03:00:00-03:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_cbi2",
+   "video": "videos/homografia_auto/i_cbi2.mp4",
+   "fonte": "https://www.youtube.com/watch?v=LOvl-MZDOOc",
+   "recorte_da_fonte": "03:00:00-03:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_jubsvi",
+   "video": "videos/homografia_auto/i_jubsvi.mp4",
+   "fonte": "https://www.youtube.com/watch?v=Vl1wzrDs6lE",
+   "recorte_da_fonte": "00:08:00-00:09:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_macau",
+   "video": "videos/homografia_auto/i_macau.mp4",
+   "fonte": "https://www.youtube.com/watch?v=0EJjgd64BSI",
+   "recorte_da_fonte": "00:06:00-00:07:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_wc23",
+   "video": "videos/homografia_auto/i_wc23.mp4",
+   "fonte": "https://www.youtube.com/watch?v=mKRRWtxsSuw",
+   "recorte_da_fonte": "00:06:00-00:07:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_sc3",
+   "video": "videos/homografia_auto/i_sc3.mp4",
+   "fonte": "https://www.youtube.com/watch?v=TbiOde82y-o",
+   "recorte_da_fonte": "01:00:00-01:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_cbb3",
+   "video": "videos/homografia_auto/i_cbb3.mp4",
+   "fonte": "https://www.youtube.com/watch?v=6M5E98mEy8E",
+   "recorte_da_fonte": "02:00:00-02:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "i_tv",
+   "video": "videos/homografia_auto/i_tv.mp4",
+   "fonte": "https://www.youtube.com/watch?v=1pazgqJKRbw",
+   "recorte_da_fonte": "01:00:00-01:01:15",
+   "inicio_s": 0,
+   "duracao_s": 70,
+   "split": "independente"
+  },
+  {
+   "nome": "z_lugano",
+   "video": "videos/homografia_auto/z_lugano.mp4",
+   "fonte": "https://www.youtube.com/watch?v=SmXloyKg8AI",
+   "recorte_da_fonte": "00:08:00-00:09:30",
+   "inicio_s": 0,
+   "duracao_s": 85,
+   "split": "independente_final"
+  },
+  {
+   "nome": "z_wc26",
+   "video": "videos/homografia_auto/z_wc26.mp4",
+   "fonte": "https://www.youtube.com/watch?v=7NtB_MC8vj0",
+   "recorte_da_fonte": "00:09:00-00:10:30",
+   "inicio_s": 0,
+   "duracao_s": 85,
+   "split": "independente_final"
+  },
+  {
+   "nome": "z_lpbA3",
+   "video": "videos/homografia_auto/z_lpbA3.mp4",
+   "fonte": "https://www.youtube.com/watch?v=H3WqgBs0DuE",
+   "recorte_da_fonte": "01:40:00-01:43:00",
+   "inicio_s": 0,
+   "duracao_s": 170,
+   "split": "independente_final"
+  },
+  {
+   "nome": "z_sc4",
+   "video": "videos/homografia_auto/z_sc4.mp4",
+   "fonte": "https://www.youtube.com/watch?v=upa8YY8wpwc",
+   "recorte_da_fonte": "02:00:00-02:01:30",
+   "inicio_s": 0,
+   "duracao_s": 85,
+   "split": "independente_final"
+  }
+ ]
+}

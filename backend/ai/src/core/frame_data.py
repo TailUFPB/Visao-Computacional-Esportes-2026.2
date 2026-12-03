@@ -25,3 +25,7 @@ class FrameData:
     fps: float = 30.0
     recorded_shots: List[Any] = field(default_factory=list)
     minimap_image: Optional[np.ndarray] = None
+    timestamp: Optional[float] = None  # segundos desde o início, em vídeo ao vivo
+    raw_detections: Optional[List[Any]] = None  # antes do filtro e do rastreador (homografia automática)
+    homography_segment: Optional[int] = None  # muda quando a posição no mapa pode saltar
+    homography_info: Optional[Any] = None     # HomographyInfo, só com homografia automática

@@ -15,6 +15,9 @@ class DetectionStep(PipelineStep):
         else:
             data.detections = self.detector.detect(data.image)
 
+        if getattr(self.detector, "raw_rim_confidence", None) is not None:
+            data.raw_detections = self.detector.last_raw
+
         if hasattr(self.detector, "class_names"):
             data.class_names = self.detector.class_names
         return data
