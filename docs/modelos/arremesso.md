@@ -970,6 +970,73 @@ mesmos rótulos.
     mover a precisão;
   - revisar os 32 pares de `audit-duplicates` nos jogos da v11.
 
+### Acerto/erro na v12 (dez/2026)
+
+```bash
+uv run python scripts/eval_shot_outcome.py --save-model models/shooting/outcome_gbm.joblib
+uv run python scripts/eval_shot_outcome.py --final-test --out outputs/shooting/eval_outcome_test_v12.json
+```
+
+O GBM bola + rede + fluxo foi retreinado nos 21 jogos de `train` (694
+arremessos, 39% acertos). A receita é a mesma: profundidade 2, limiar
+0,5 e as mesmas features. Nada foi escolhido olhando a validação ou o
+teste. O modelo da v11 ficou em `models/checkpoint_v11_antes_v12/`.
+
+**Movimento da rede incompleto.** O `outcome_features.csv` não tinha
+linha para 70 arremessos. Calculei os do LPB1_Jogo16 (2) e do
+PAU3x3_Etapa2 (39). Os outros 29 continuam fora de todas as medidas, porque
+o vídeo do cache não está na máquina: LPB1_Jogo12 (13; o vídeo local é
+outro corte, com 14971 frames contra 17161 no cache), LPB3_Jogo7 (9, no
+teste), LPB1_Jogo4 (3), LPB3_Jogo6a (3) e LPB1_Jogo2 (1).
+
+**Validação** (5 jogos, 153 arremessos, 33% acertos). Os dois GBMs foram
+medidos no mesmo conjunto:
+
+| Método | Acurácia | F1 make | Precisão | Recall | AUC | Confusão [[VN FP] [FN VP]] |
+|---|---|---|---|---|---|---|
+| Sempre erro | 0,67 | 0 | – | 0 | – | [[103, 0], [50, 0]] |
+| Regra da rede (limiar 8,06) | 0,82 | 0,72 | 0,72 | 0,72 | – | [[89, 14], [14, 36]] |
+| GBM v11 | 0,82 | 0,72 | 0,76 | 0,68 | 0,91 | [[92, 11], [16, 34]] |
+| **GBM v12** | **0,86** | **0,79** | 0,76 | 0,82 | 0,91 | [[90, 13], [9, 41]] |
+
+A AUC fora da amostra no treino é 0,93. A v12 acha mais cestas (34 →
+41) com a mesma AUC. Com 153 arremessos, ±0,05 está perto do ruído.
+
+**Teste final (dez/2026, medido uma vez).** O modelo foi treinado em
+treino + validação (847 arremessos) e medido em 84 dos 93 arremessos de
+`test` (46% acertos; sem os 9 do LPB3_Jogo7):
+
+| Método | Acurácia [IC 95%] | F1 make | Precisão | Recall | Confusão [[VN FP] [FN VP]] |
+|---|---|---|---|---|---|
+| Sempre erro | 0,54 | 0 | – | 0 | [[45, 0], [39, 0]] |
+| Regra ball-in-basket | 0,54 | 0,26 | 0,50 | 0,18 | [[38, 7], [32, 7]] |
+| Regra da trajetória | 0,63 | 0,47 | 0,70 | 0,36 | [[39, 6], [25, 14]] |
+| Regra da rede (limiar 7,65) | 0,88 [0,79–0,93] | 0,88 | 0,82 | 0,95 | [[37, 8], [2, 37]] |
+| GBM bola | 0,82 | 0,82 | 0,76 | 0,90 | [[34, 11], [4, 35]] |
+| **GBM bola + rede + fluxo** | **0,94 [0,87–0,97]** | **0,94** | 0,95 | 0,92 | [[43, 2], [3, 36]] |
+
+AUC 0,98. Os intervalos são de Wilson por arremesso.
+
+| FG% por jogo | Arremessos | Real | GBM |
+|---|---|---|---|
+| LPB3_Jogo6b | 12 | 58% | 50% |
+| LPB3_Jogo7 | 21 | 62% | 62% |
+| PAU3x3_Etapa2 | 43 | 42% | 42% |
+| PAU3x3_Final | 8 | 12% | 12% |
+
+- **Comparação com a v11:** nos testes anteriores, deu 0,91 [0,76–0,97]
+  no LPB3 (33 arremessos) e 0,96 [0,82–0,99] no Paulista (28). Agora a
+  medida cobre 84 arremessos de uma vez, com o intervalo mais estreito.
+  O nível é o mesmo, sem sinal de piora.
+- **O teste não é intocado:** os mesmos jogos já passaram por um
+  `--final-test` em out–nov/2026. Nenhum deles entra no treino, mas
+  outra rodada depois desta não vale como teste.
+- O detector de arremesso não entra nesta medida: é acerto/erro dado o
+  arremesso rotulado. O `rim_attempt_gbm.joblib` atual foi treinado com
+  3 jogos de teste e não serve para medir nada no teste.
+- Relatórios em `outputs/shooting/eval_outcome.json` (validação) e
+  `outputs/shooting/eval_outcome_test_v12.json` (teste).
+
 ## Versionamento do dataset (fora do git)
 
 `data/`, `models/` e `videos/` estão no `.gitignore` (regra do README).
