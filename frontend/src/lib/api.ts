@@ -1,15 +1,17 @@
 // Acesso aos dados do site. Com SPOTAI_API_URL usa a API (backend/api);
-// sem ela, usa os jogos de demonstração de src/data/demo (dados sintéticos).
+// sem ela, usa os jogos publicados em src/data/games (publish_results.py --to-site)
+// e, se ainda não houver nenhum, os de demonstração de src/data/demo (dados sintéticos).
 
 import { cacheLife } from "next/cache";
 
 import demoA from "@/data/demo/demo-azul-vs-branco.json";
 import demoB from "@/data/demo/demo-claros-vs-escuros.json";
+import { GAMES } from "@/data/games";
 import type { Envelope, GameDetail, GameSummary, IngestPayload, PlayerDetail } from "./types";
 
 const API_URL = process.env.SPOTAI_API_URL?.replace(/\/$/, "");
 
-export const usingDemoData = !API_URL;
+export const usingDemoData = !API_URL && GAMES.length === 0;
 
 function toDetail(payload: IngestPayload): GameDetail {
   const g = payload.game;
@@ -40,7 +42,8 @@ function toSummary(game: GameDetail): GameSummary {
   return summary as GameSummary;
 }
 
-const DEMO_GAMES: GameDetail[] = [demoB, demoA].map((d) => toDetail(d as IngestPayload));
+const LOCAL_SOURCES: unknown[] = GAMES.length ? GAMES : [demoB, demoA];
+const LOCAL_GAMES: GameDetail[] = LOCAL_SOURCES.map((d) => toDetail(d as IngestPayload));
 
 async function request<T>(path: string): Promise<T | null> {
   const response = await fetch(`${API_URL}${path}`, { headers: { Accept: "application/json" } });
@@ -54,14 +57,14 @@ async function request<T>(path: string): Promise<T | null> {
 export async function getGames(): Promise<GameSummary[]> {
   "use cache";
   cacheLife("minutes");
-  if (!API_URL) return DEMO_GAMES.map(toSummary);
+  if (!API_URL) return LOCAL_GAMES.map(toSummary);
   return (await request<GameSummary[]>("/v1/games")) ?? [];
 }
 
 export async function getGame(slug: string): Promise<GameDetail | null> {
   "use cache";
   cacheLife("minutes");
-  if (!API_URL) return DEMO_GAMES.find((g) => g.slug === slug) ?? null;
+  if (!API_URL) return LOCAL_GAMES.find((g) => g.slug === slug) ?? null;
   return request<GameDetail>(`/v1/games/${encodeURIComponent(slug)}`);
 }
 
@@ -69,7 +72,7 @@ export async function getPlayer(slug: string, trackId: number): Promise<PlayerDe
   "use cache";
   cacheLife("minutes");
   if (!API_URL) {
-    const game = DEMO_GAMES.find((g) => g.slug === slug);
+    const game = LOCAL_GAMES.find((g) => g.slug === slug);
     const player = game?.players.find((p) => p.track_id === trackId);
     if (!game || !player) return null;
     return {
