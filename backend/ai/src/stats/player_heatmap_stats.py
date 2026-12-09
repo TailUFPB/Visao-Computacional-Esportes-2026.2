@@ -1,4 +1,4 @@
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Dict, List, Optional, Tuple, Any
 import numpy as np
 import cv2
@@ -31,6 +31,7 @@ class PlayerHeatmapTracker:
         self.player_speeds: Dict[int, List[Tuple[int, float]]] = defaultdict(list)
         self.player_keypoints: Dict[int, List[Tuple[int, np.ndarray]]] = defaultdict(list)
         self.player_teams: Dict[int, int] = {}
+        self._team_votes: Dict[int, Counter] = defaultdict(Counter)
         self.player_shooting_active: Dict[int, bool] = {}
         self.recorded_shots: List[Tuple[int, int, float, float]] = []
  
@@ -81,6 +82,7 @@ class PlayerHeatmapTracker:
         self.player_speeds.clear()
         self.player_keypoints.clear()
         self.player_teams.clear()
+        self._team_votes.clear()
         self.player_shooting_active.clear()
         self.recorded_shots.clear()
         self._last_position.clear()
@@ -158,7 +160,7 @@ class PlayerHeatmapTracker:
                 self.player_keypoints[track_id].append((frame_id, player_keypoints_dict[track_id]))
  
             if team_ids is not None and index < len(team_ids):
-                self.player_teams[track_id] = int(team_ids[index])
+                self._vote_team(track_id, int(team_ids[index]))
  
             is_shooting = bool(shooting_flags[index]) if shooting_flags is not None and index < len(shooting_flags) else False
             was_shooting = self.player_shooting_active.get(track_id, False)
@@ -166,6 +168,15 @@ class PlayerHeatmapTracker:
                 self.recorded_shots.append((frame_id, track_id, float(world_pt[0]), float(world_pt[1])))
             self.player_shooting_active[track_id] = is_shooting
  
+
+    def _vote_team(self, track_id: int, team_id: int):
+        # Time mais votado no vídeo: um frame com o time errado ou desconhecido (< 0) não troca o jogador de time
+        if team_id < 0:
+            self.player_teams.setdefault(track_id, team_id)
+            return
+        votes = self._team_votes[track_id]
+        votes[team_id] += 1
+        self.player_teams[track_id] = votes.most_common(1)[0][0]
 
     def _pixel_to_world(self, pixel_pt: np.ndarray, H: np.ndarray) -> np.ndarray:
         pt    = np.array([pixel_pt[0], pixel_pt[1], 1.0])
