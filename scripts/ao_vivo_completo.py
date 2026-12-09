@@ -131,6 +131,8 @@ class Completo:
         p = self.params
         # Em arquivo a quota (3 por time) vale para o trecho inteiro. Num jogo longo isso impediria
         # o substituto de ganhar ID; aqui só contam os atletas vistos na janela recente.
+        if getattr(args, 'flow_weight', None) is not None:
+            p['flow_weight'] = args.flow_weight  # reid_auto E31: 0,5 melhorou a identidade (offline 111/99)
         if args.quota_janela_s > 0:
             p['active_quota_frames'] = round(args.quota_janela_s * FPS_RASTREADOR)
         self.tracker = RecoveryTracker(
@@ -491,6 +493,12 @@ class Completo:
                  'camera_to_world': None if h is None else h.tolist(), 'players': jogadores}
         if getattr(self.args, 'preencher', 0) > 0:  # sem a segunda passada a linha sai como antes dela existir
             linha['items'] = detectadas
+        if getattr(self.args, 'identidade', 0) > 0 and valido:
+            # para o método de identidade por janelas: confiança/sobreposição e o Re-ID de cada detecção
+            linha['ident'] = {'items': [{'index': int(p['index']), 'confidence': float(p['confidence']),
+                                         'overlap': bool(p.get('overlap'))} for p in itens],
+                              'vetores': {int(p['index']): np.asarray(p['descriptor'], np.float32)
+                                          for p in itens if p.get('descriptor') is not None}}
         self.linhas.append(linha)
         m = self.medidor
         m['n'] += 1
@@ -653,6 +661,97 @@ class Preenchedor:
         return prontas
 
 
+class Identificador:
+    """Identidade por janelas (reid_auto/identidade, AoVivo) em cima do rastreador.
+
+    O rastreador entrega trechos com IDs que trocam em cruzamentos e cortes. A cada `passo_s`
+    segundos, numa thread, o método reagrupa os trechos dos últimos `janela_s` segundos pela
+    aparência (OSNet com métrica aprendida no próprio jogo) e pela regra de que duas atletas não
+    estão no mesmo lugar ao mesmo tempo, e liga os grupos aos IDs globais já dados.
+    A tela não espera: cada ID do rastreador é trocado pelo ID global que o último reagrupamento
+    deu a ele (vale até o próximo). A versão exata, com `passo_s` de atraso, vai para `saida`.
+    Os parâmetros do método foram ajustados a 30 frames/s; aqui as janelas são convertidas em
+    linhas analisadas pela taxa medida de análise."""
+    def __init__(self, fps, passo_s=30., janela_s=240., saida=None):
+        from concurrent.futures import ThreadPoolExecutor
+        from identidade.janelas import AoVivo
+        self.av, self.fps, self.passo_s, self.janela_s = AoVivo(), fps, passo_s, janela_s
+        self.pool, self.futuro, self.mapa, self.valido_ant = ThreadPoolExecutor(1), None, {}, True
+        self.primeiro_frame, self.proximo, self.rodadas, self.falha = None, None, 0, None
+        self.saida = open(saida, 'w', encoding='utf-8') if saida else None
+        self.tempos = []
+
+    def entrar(self, linha):
+        av, f = self.av, linha['frame']
+        if self.primeiro_frame is None:
+            self.primeiro_frame, self.proximo = f, f + round(60 * self.fps)  # 1º reagrupamento com 1 min
+        if not linha['valid']:
+            self.valido_ant = False
+            return
+        if not self.valido_ant:
+            av.cut()  # câmera voltou depois de corte/transição: os trechos não atravessam
+        self.valido_ant = True
+        extra = linha.get('ident') or {'items': [], 'vetores': {}}
+        jog = [{'id': p.get('id'), 'team': p.get('team'), 'bbox': p.get('bbox'),
+                'detection_index': p.get('detection_index'), 'interpolated': p.get('interpolated', False),
+                'fonte': f} for p in linha['players']]
+        av.rows.append({'frame': len(av.rows), 'players': jog})
+        av.features.append({'items': extra['items']})
+        av.vectors.append(extra['vetores'])
+        if self.futuro is not None and self.futuro.done():
+            self._recolher()
+        if self.futuro is None and f >= self.proximo and self.falha is None:
+            self.proximo = f + round(self.passo_s * self.fps)
+            self.futuro = self.pool.submit(self._rodar, len(av.rows), f)
+
+    def _rodar(self, t, f):
+        av, ini = self.av, time.perf_counter()
+        taxa = t / max(1e-6, (f - self.primeiro_frame + 1) / self.fps)  # linhas analisadas por segundo
+        av.win, av.warm, av.refit_max = round(self.janela_s * taxa), round(120 * taxa), round(600 * taxa)
+        prontas = av._passo(t)  # só as linhas que já existiam; a tela continua acrescentando
+        return prontas, time.perf_counter() - ini
+
+    def _recolher(self):
+        try:
+            prontas, dt = self.futuro.result()
+        except Exception as e:  # a tela não pode cair por causa da identidade
+            self.falha = f'{type(e).__name__}: {e}'
+            print(f'AVISO: a identidade por janelas falhou ({self.falha}); sigo com os IDs do rastreador',
+                  file=sys.stderr, flush=True)
+            prontas, dt = [], 0
+        self.futuro, self.rodadas = None, self.rodadas + 1
+        self.tempos.append(dt)
+        crus = {r['frame']: r for r in self.av.rows}
+        for r in prontas:
+            cru = crus.get(r['frame'])
+            for p, q in zip(cru['players'] if cru else [], r['players']):
+                if p['id'] is not None and q['id'] is not None:
+                    self.mapa[p['id']] = q['id']  # o mais recente vence
+            if self.saida:
+                fonte = r['players'][0]['fonte'] if r['players'] else None
+                self.saida.write(json.dumps({'frame': fonte, 'players': [
+                    {k: (np.asarray(v).tolist() if k == 'bbox' else v) for k, v in p.items() if k != 'fonte'}
+                    for p in r['players']]}) + '\n')
+
+    def rotular(self, linha):
+        """IDs da tela: o do rastreador trocado pelo global do último reagrupamento (sem atraso)."""
+        if not self.mapa:
+            return linha
+        vistos = set()
+        for p in linha['players']:
+            g = self.mapa.get(p.get('id'))
+            if p.get('id') is not None:
+                p['id_rastreador'], p['id'] = p['id'], (g if g not in vistos else None)
+                vistos.add(p['id'])
+        return linha
+
+    def terminar(self):
+        if self.futuro is not None:
+            self.futuro.result(); self._recolher()
+        if self.saida:
+            self.saida.close()
+
+
 class Entrada:
     """O que o leitor alimenta: o frame mais recente para a análise (UltimoQuadro) e todos os
     frames, por um tempo, para a tela. Passou do limite, o mais antigo sai sem ser exibido."""
@@ -761,6 +860,13 @@ def main():
                         'Soma S ao atraso da tela; 0 desliga')
     p.add_argument('--params-preencher', default=str(EXP / 'task4/r4_frozen.json'),
                    help='JSON com "parameters.fill" da segunda passada (padrão: rodada 4 congelada da Task 4)')
+    p.add_argument('--identidade', type=float, default=30., metavar='S',
+                   help='identidade por janelas (reid_auto): reagrupa os trechos a cada S segundos olhando '
+                        'os últimos 4 min; a tela usa o último resultado sem esperar. 0 desliga')
+    p.add_argument('--flow-weight', type=float, default=.5,
+                   help='peso do fluxo óptico no rastreador (receita congelada: 0,2; reid_auto: 0,5)')
+    p.add_argument('--identidade-saida', default=None,
+                   help='grava em JSONL os IDs exatos da identidade por janelas (com S segundos de atraso)')
     p.add_argument('--registro-a-cada', type=int, default=1, metavar='N',
                    help='registra a câmera em 1 de cada N frames analisados (máquina fraca, câmera fixa)')
     # Desligado por padrão: em 20 rodadas alternadas no PC (E2_130s e Final_115s, com e sem) a
@@ -808,6 +914,7 @@ def main():
     if a.preencher > 0:
         receita_r4 = json.loads(Path(a.params_preencher).read_text(encoding='utf-8'))['parameters']['fill']
         preenchedor = Preenchedor(round(a.preencher * fps), fps, receita_r4)
+    identificador = Identificador(fps, a.identidade, saida=a.identidade_saida) if a.identidade > 0 else None
     print(f'fonte: {"tocada no relógio" if relogio else "transmissão ao vivo"}, {fps:.0f} fps, '
           f'{int(cap.get(3))}x{int(cap.get(4))} (informado)', flush=True)
 
@@ -861,6 +968,10 @@ def main():
                     else:
                         prontas = preenchedor.entrar(r)  # as linhas saem daqui com as lacunas de ID fechadas
                 for linha in prontas:
+                    if identificador is not None:
+                        with cron.parte('identidade'):
+                            identificador.entrar(linha)
+                            identificador.rotular(linha)
                     for f, im, chegada in entrada.ate(linha['frame']):
                         fila.append((f, im, chegada, interpolar(anterior, linha, f), f == linha['frame']))
                     anterior = linha
@@ -971,6 +1082,14 @@ def main():
               f'identificadas: {100 * passada.cheias_antes / nv:.0f}% -> {100 * passada.cheias_depois / nv:.0f}%')
         if passada.falha:
             print(f'  AVISO: a segunda passada falhou e foi desligada no meio: {passada.falha}')
+    if identificador is not None:
+        identificador.terminar()
+        tm = identificador.tempos
+        print(f'  identidade por janelas (a cada {a.identidade:g} s): {identificador.rodadas} reagrupamentos, '
+              f'{len(set(identificador.mapa.values()))} IDs globais'
+              + (f', {np.median(tm):.1f} s por reagrupamento (máx {max(tm):.1f} s, numa thread)' if tm else ''))
+        if identificador.falha:
+            print(f'  AVISO: a identidade por janelas falhou e foi desligada: {identificador.falha}')
     print(f'  rastreamento: {len(linhas)} frames analisados, {len(validas)} com a câmera registrada; '
           f'IDs criados: {len(ids)} {ids}; fluxo óptico em {analisar.n_fluxo} frames')
     if a.fluxo_intermediario:
