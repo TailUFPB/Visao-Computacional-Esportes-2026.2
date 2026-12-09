@@ -994,6 +994,181 @@ uv run python scripts/eval_rim_attempts.py --rim-k 3 --rim-threshold 0.7 --pose-
   original, que hoje tem vídeo local para 12 das 15, e mais enterradas
   anotadas.
 
+### Dataset v12 na cópia do Pedro: arremesso e bandeja em 25 jogos (nov/2026)
+
+Esta é a medida feita na cópia do Pedro, antes de a v13 juntar as três
+cópias. A v12 do João (seção acima, 21 jogos) é outra cópia.
+
+Dez vídeos foram anotados com todos os tipos e unidos à v11 do Carlos:
+LPB1_Jogo3, 9, 11, 13, LPB2_Jogo3, 6, 8, LPB3_Jogo1, 4 e PAU3x3_Final.
+Depois vieram a auditoria de duplicatas (5 arremessos repetidos
+removidos), o cache de bola e as features de acerto/erro dos jogos novos.
+Os jogos novos entraram no `train`. A `val` e o `test` são os da v11.
+
+- **v12:** 988 arremessos, 323 rebotes, 5296 negativos e 22 incertos.
+- **Com tipo:** 929 arremessos: 548 arremessos (média/longa distância),
+  235 bandejas, 133 lances livres e 13 enterradas.
+
+```bash
+uv run python scripts/eval_shot_types.py --pools todos \
+    --group task=LPB1_Jogo3,LPB1_Jogo9,LPB1_Jogo11,LPB1_Jogo13,LPB2_Jogo3,LPB2_Jogo6,LPB2_Jogo8,LPB3_Jogo1,LPB3_Jogo4,PAU3x3_Final
+uv run python scripts/eval_rim_attempts.py --group task=...   # mesmo grupo
+```
+
+Validação deixando um jogo de fora, em 25 jogos com tipo em todo
+arremesso. É a mesma medida por evento da #33.
+
+| Detector | P | R | F1 | Arremesso | Bandeja | Enterrada |
+|---|---|---|---|---|---|---|
+| Só pose (enter 0,95) | 0,43 | 0,38 | 0,41 | 211/479 | 38/206 | 2/5 |
+| **Pose (0,95) + aro (0,5)** | **0,42** | **0,48** | **0,45** | **230/479** | **92/206** | **4/5** |
+
+Nos 10 jogos novos, o F1 fica em 0,39 só com pose e 0,40 combinado. O
+recall sobe de 0,41 para 0,47, e a precisão cai de 0,38 para 0,34.
+
+**Ponta a ponta por tipo** (detectar e acertar o tipo), só pose, enter 0,95:
+
+| Tipo | P | R | F1 |
+|---|---|---|---|
+| Arremesso | 0,40 | 0,40 | 0,40 |
+| Bandeja | 0,16 | 0,13 | 0,14 |
+| Lance livre | 0,84 | 0,48 | 0,61 |
+
+**Tipo, dado o arremesso certo** (fora da amostra):
+
+| Tipo | P | R | F1 |
+|---|---|---|---|
+| Arremesso | 0,90 | 0,81 | 0,86 |
+| Bandeja | 0,70 | 0,83 | 0,76 |
+| Lance livre | 0,88 | 0,91 | 0,90 |
+| Enterrada | 0,17 | 0,40 | 0,24 |
+
+**Comparação com a v11:** `eval_shooting_events.py` nos 5 jogos de `val`,
+mesmos rótulos.
+
+| Modelo | P | R | F1 |
+|---|---|---|---|
+| v11 (enter 0,9) | 0,43 | 0,24 | 0,31 |
+| v12 (enter 0,95) | 0,54 | 0,24 | 0,33 |
+
+- **O gargalo da bandeja é a detecção, não o tipo.** A pose acha 18% das
+  bandejas. Com o aro, o recall de bandeja chega a 45%. Quando a bandeja
+  é detectada, o tipo sai certo em 83% dos casos.
+- **Por que o F1 é menor que o da #33 (0,61):** a medida agora cobre 25
+  jogos em vez de 10. Entraram jogos com pose fraca (recall de pose de 9 a
+  14% nos jogos da v11), e os 68 disparos fora de clipe da #33 não foram
+  repetidos aqui. Os FP sem rótulo são 307 na combinação, então a precisão
+  é um limite inferior.
+- **Modelos salvos:** `models/shooting/shot_gbm.joblib`, treinado nos 21
+  jogos de `train`, com enter 0,95 e F1 por evento de 0,41 na validação
+  cruzada, e `models/shooting/rim_attempt_gbm.joblib`, treinado com 1874
+  pares (episódio, jogador). Os modelos da v11 ficaram em
+  `models/checkpoint_v11_antes_v12/` (fora do git).
+- **Pendências:**
+  - exportar e anotar os disparos sem rótulo
+    (`eval_shooting_events.py --export-unlabeled`), que é o que mais deve
+    mover a precisão;
+  - revisar os 32 pares de `audit-duplicates` nos jogos da v11.
+
+#### Acerto/erro na v12 (dez/2026)
+
+```bash
+uv run python scripts/eval_shot_outcome.py --save-model models/shooting/outcome_gbm.joblib
+uv run python scripts/eval_shot_outcome.py --final-test --out outputs/shooting/eval_outcome_test_v12.json
+```
+
+O GBM bola + rede + fluxo foi retreinado nos 21 jogos de `train` (694
+arremessos, 39% acertos). A receita é a mesma: profundidade 2, limiar
+0,5 e as mesmas features. Nada foi escolhido olhando a validação ou o
+teste. O modelo da v11 ficou em `models/checkpoint_v11_antes_v12/`.
+
+**Movimento da rede incompleto.** O `outcome_features.csv` não tinha
+linha para 70 arremessos. Calculei os do LPB1_Jogo16 (2) e do
+PAU3x3_Etapa2 (39). Os outros 29 continuam fora de todas as medidas, porque
+o vídeo do cache não está na máquina: LPB1_Jogo12 (13; o vídeo local é
+outro corte, com 14971 frames contra 17161 no cache), LPB3_Jogo7 (9, no
+teste), LPB1_Jogo4 (3), LPB3_Jogo6a (3) e LPB1_Jogo2 (1).
+
+**Validação** (5 jogos, 153 arremessos, 33% acertos). Os dois GBMs foram
+medidos no mesmo conjunto:
+
+| Método | Acurácia | F1 make | Precisão | Recall | AUC | Confusão [[VN FP] [FN VP]] |
+|---|---|---|---|---|---|---|
+| Sempre erro | 0,67 | 0 | – | 0 | – | [[103, 0], [50, 0]] |
+| Regra da rede (limiar 8,06) | 0,82 | 0,72 | 0,72 | 0,72 | – | [[89, 14], [14, 36]] |
+| GBM v11 | 0,82 | 0,72 | 0,76 | 0,68 | 0,91 | [[92, 11], [16, 34]] |
+| **GBM v12** | **0,86** | **0,79** | 0,76 | 0,82 | 0,91 | [[90, 13], [9, 41]] |
+
+A AUC fora da amostra no treino é 0,93. A v12 acha mais cestas (34 →
+41) com a mesma AUC. Com 153 arremessos, ±0,05 está perto do ruído.
+
+**Teste final (dez/2026, medido uma vez).** O modelo foi treinado em
+treino + validação (847 arremessos) e medido em 84 dos 93 arremessos de
+`test` (46% acertos; sem os 9 do LPB3_Jogo7):
+
+| Método | Acurácia [IC 95%] | F1 make | Precisão | Recall | Confusão [[VN FP] [FN VP]] |
+|---|---|---|---|---|---|
+| Sempre erro | 0,54 | 0 | – | 0 | [[45, 0], [39, 0]] |
+| Regra ball-in-basket | 0,54 | 0,26 | 0,50 | 0,18 | [[38, 7], [32, 7]] |
+| Regra da trajetória | 0,63 | 0,47 | 0,70 | 0,36 | [[39, 6], [25, 14]] |
+| Regra da rede (limiar 7,65) | 0,88 [0,79–0,93] | 0,88 | 0,82 | 0,95 | [[37, 8], [2, 37]] |
+| GBM bola | 0,82 | 0,82 | 0,76 | 0,90 | [[34, 11], [4, 35]] |
+| **GBM bola + rede + fluxo** | **0,94 [0,87–0,97]** | **0,94** | 0,95 | 0,92 | [[43, 2], [3, 36]] |
+
+AUC 0,98. Os intervalos são de Wilson por arremesso.
+
+| FG% por jogo | Arremessos | Real | GBM |
+|---|---|---|---|
+| LPB3_Jogo6b | 12 | 58% | 50% |
+| LPB3_Jogo7 | 21 | 62% | 62% |
+| PAU3x3_Etapa2 | 43 | 42% | 42% |
+| PAU3x3_Final | 8 | 12% | 12% |
+
+- **Comparação com a v11:** nos testes anteriores, deu 0,91 [0,76–0,97]
+  no LPB3 (33 arremessos) e 0,96 [0,82–0,99] no Paulista (28). Agora a
+  medida cobre 84 arremessos de uma vez, com o intervalo mais estreito.
+  O nível é o mesmo, sem sinal de piora.
+- **O teste não é intocado:** os mesmos jogos já passaram por um
+  `--final-test` em out–nov/2026. Nenhum deles entra no treino, mas
+  outra rodada depois desta não vale como teste.
+- O detector de arremesso não entra nesta medida: é acerto/erro dado o
+  arremesso rotulado. O `rim_attempt_gbm.joblib` atual foi treinado com
+  3 jogos de teste e não serve para medir nada no teste.
+- Relatórios em `outputs/shooting/eval_outcome.json` (validação) e
+  `outputs/shooting/eval_outcome_test_v12.json` (teste).
+
+#### Acerto/erro na v14 (dez/2026)
+
+```bash
+uv run python scripts/eval_shot_outcome.py --save-model models/shooting/outcome_gbm.joblib   # com a v14 em data/shooting/
+uv run python scripts/predict_shot_outcomes.py --games LPB1_Jogo16 --save-params models/shooting/outcome_params.json
+```
+
+O modelo foi retreinado nos 21 jogos de `train` da v14, com 640 arremessos
+(39% de cestas). A receita é a da v12. LPB2_Jogo1 e LPB3_Jogo3 ficam de
+fora porque não têm aro nem cache de bola.
+
+| Validação (152 arremessos, 33% cestas) | Acurácia | F1 make | AUC | Confusão [[VN FP] [FN VP]] |
+|---|---|---|---|---|
+| Regra da rede (limiar 8,06) | 0,82 | 0,72 | – | [[88, 14], [14, 36]] |
+| **GBM bola + rede + fluxo** | **0,85** | **0,78** | 0,91 | [[88, 14], [9, 41]] |
+
+- **O nível é o mesmo da v12 (0,86).** As trocas de jogos no treino não
+  mexeram no modelo.
+- **A v14 corrige o LPB1_Jogo12.** Ele fica com a versão do Carlos, que
+  tem movimento da rede em 55 dos 58 arremessos. Na cópia do Pedro, 13
+  arremessos vinham do cache antigo. Ficam fora 5 arremessos sem vídeo
+  local: LPB1_Jogo16 (2) e LPB1_Jogo4 (3).
+- **Não houve teste na v14.** O teste foi consumido na v12.
+- **Arquivos no Drive** (`datasets/shooting/v14/modelos/shooting/`):
+  - `outcome_gbm_pedro_v14.joblib`;
+  - `outcome_params_pedro_v14.json`, com `offset_frames` 2 (na v11 era 3)
+    e `ball_check_max_dist` 20,0.
+- **O offset depende do detector de arremesso.** Ele foi medido com o
+  `shot_gbm` treinado na v12 (25/11). Com o `shot_gbm_sarah_v6v9`, que é o
+  padrão do pipeline, rode de novo o `--save-params` com
+  `--shot-model models/shooting/shot_gbm_sarah_v6v9.joblib`.
+
 ## Versionamento do dataset (fora do git)
 
 `data/`, `models/` e `videos/` estão no `.gitignore` (regra do README).
