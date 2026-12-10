@@ -49,6 +49,8 @@ def torso_crop(im, box, keypoints):
             points = k[SHOULDERS_HIPS, :2] - [x1, y1]
             centre = points.mean(axis=0)
             points = centre + (points - centre) * [.85, .9]  # afasta braços e bordas da camisa
+    if points is not None and not np.isfinite(points).all():
+        points = None  # pose com NaN: usa o retângulo padrão
     if points is None:
         h, w = patch.shape[:2]
         points = np.array([[.3 * w, .2 * h], [.7 * w, .2 * h], [.7 * w, .5 * h], [.3 * w, .5 * h]])

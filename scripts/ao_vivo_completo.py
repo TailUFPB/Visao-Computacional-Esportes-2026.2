@@ -1119,7 +1119,7 @@ def main():
             print(f'  {nome:<22} {fases[nome]:8.2f} s  {fases[nome] / max(exibidos, 1):.4f}')
     saida = Path(a.saida)
     saida.mkdir(parents=True, exist_ok=True)
-    (saida / 'ao_vivo.jsonl').write_text(''.join(json.dumps(l) + '\n' for l in linhas), encoding='utf-8')
+    (saida / 'ao_vivo.jsonl').write_text(''.join(json.dumps({k: v for k, v in l.items() if k != 'ident'}) + '\n' for l in linhas), encoding='utf-8')
     (saida / 'tempos.json').write_text(json.dumps(
         {'resumo': s, 'fases_s': fases, 'resolucao': a.resolucao, 'janela': not a.sem_janela,
          'params': analisar.params, 'ids': ids, 'frames_analisados': len(linhas), 'frames_registrados': len(validas),

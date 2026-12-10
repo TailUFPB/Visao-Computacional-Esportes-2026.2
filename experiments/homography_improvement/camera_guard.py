@@ -31,6 +31,7 @@ class CameraGuard:
         h,ok=cv2.findHomography(src,dst,cv2.RANSAC,3,maxIters=2000)
         if h is None:return self.failed(info)
         n=int(ok.sum());info['inliers']=n
+        if n<14:info['reason']='camera_view_not_compatible';return self.failed(info)
         selected=ok.ravel().astype(bool)
         q=cv2.perspectiveTransform(src[selected,None,:],h)[:,0,:]
         error=float(np.median(np.linalg.norm(q-dst[selected],axis=1)))
