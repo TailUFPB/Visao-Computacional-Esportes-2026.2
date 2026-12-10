@@ -21,11 +21,13 @@ class PoseEstimator:
         keypoint_conf_threshold: float = 0.3,
         image_size: int = 256,
         device: Optional[str] = None,
+        half: bool = False,
     ):
         self.confidence = confidence
         self.keypoint_conf_threshold = keypoint_conf_threshold
         self.image_size = image_size
         self.device = device
+        self.half = bool(half) and device not in (None, 'cpu')
 
         resolved_path = Path(weights_path)
         if not resolved_path.exists():
@@ -61,6 +63,7 @@ class PoseEstimator:
             conf=self.confidence,
             imgsz=self.image_size,
             device=self.device,
+            half=self.half,
             verbose=False,
         )
 

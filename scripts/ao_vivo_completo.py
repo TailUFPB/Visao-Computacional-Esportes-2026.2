@@ -105,7 +105,8 @@ class Completo:
         self.ids = {int(k) for k, v in pares if str(v).lower() == 'player'}
         with cron.parte('carregar pose'):
             self.pose = PoseEstimator(weights_path=str(weights.pose_path()), image_size=256,
-                                      keypoint_conf_threshold=.4, device=torch_device('pose'))
+                                      keypoint_conf_threshold=.4, device=torch_device('pose'),
+                                      half=args.pose_meia and meia)
         if args.reid == 'nenhum':
             self.params['neural'] = False
         elif args.reid != 'receita':
@@ -397,7 +398,11 @@ class Completo:
             if reid_indices:
                 reid_adiantado = pool_reid.submit(self._reid_adiantado, im, [ds[j][:4] for j in reid_indices])
         with c.parte('pose'):
-            ps = self._poses(im, ds)
+            # --pose-a-cada N: nos outros frames, sem pose (pé pela base da caixa, tronco pelo retângulo padrão)
+            if (self.n_analise - 1) % self.args.pose_a_cada == 0:
+                ps = self._poses(im, ds)
+            else:
+                ps = [None] * len(ds)
         if futuro is not None:
             with c.parte('esperar registro'):
                 self.registro = futuro.result()
@@ -877,6 +882,10 @@ def main():
                         '(experimental: sem ganho de identidade medido; desligado por padrão)')
     p.add_argument('--registro-paralelo', action=argparse.BooleanOptionalAction, default=True,
                    help='registra a câmera numa thread, junto com a pose')
+    p.add_argument('--pose-a-cada', type=int, default=1, metavar='N',
+                   help='roda a pose em 1 de cada N frames analisados (a pose é a etapa mais cara)')
+    p.add_argument('--pose-meia', action=argparse.BooleanOptionalAction, default=True,
+                   help='pose em meia precisão quando o detector também estiver')
     p.add_argument('--reid-paralelo', action=argparse.BooleanOptionalAction, default=True,
                    help='calcula o Re-ID numa thread, junto com a pose e o registro da câmera')
     p.add_argument('--reid', choices=['receita', 'x1_0', 'x0_25', 'nenhum'], default='receita',
