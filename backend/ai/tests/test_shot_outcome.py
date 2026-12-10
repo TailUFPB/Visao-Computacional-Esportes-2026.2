@@ -18,6 +18,7 @@ from src.actions.shot_dataset import (
     Clip,
     GameTracks,
     RimPosition,
+    RimTimeline,
     guess_rim,
     load_clips,
     load_rims,
@@ -136,7 +137,7 @@ def test_guess_rim_falls_back_to_default_without_detections():
 def test_rims_round_trip(tmp_path):
     path = tmp_path / "rims.json"
     assert load_rims(path) == {}
-    rims = {"G": RimPosition(480.0, 92.0, 20.0, "manual")}
+    rims = {"G": RimTimeline.single(RimPosition(480.0, 92.0, 20.0, "manual"))}
     save_rims(path, rims)
     assert load_rims(path) == rims
 
@@ -157,7 +158,7 @@ def test_loads_first_version_formats(tmp_path):
 
     rims_path = tmp_path / "rims.json"
     rims_path.write_text('{"G": {"x": 480.0, "y": 92.0, "half_size": 80.0}}')
-    assert load_rims(rims_path)["G"] == RimPosition(480.0, 92.0, 20.0, "manual")
+    assert load_rims(rims_path)["G"].at(0) == RimPosition(480.0, 92.0, 20.0, "manual")
     save_rims(rims_path, load_rims(rims_path))      # regrava no formato atual
     assert "width" in rims_path.read_text()
 

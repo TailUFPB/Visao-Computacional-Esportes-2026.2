@@ -52,7 +52,7 @@ for g in split.train:
     meta = GameTracks.load(L.tracks_path(g)); cache = BallDetections.load(L.ball_path(g))
     for c in clips:
         if c.game_id == g and c.label == LABEL_SHOT:
-            train_d.append(outcome_features(ball_track(c, cache, rims[g], meta.frame_size[0], meta.fps))[MIN_DIST])
+            train_d.append(outcome_features(ball_track(c, cache, rims[g].at(c.center_frame), meta.frame_size[0], meta.fps))[MIN_DIST])
 train_d = np.array(train_d)
 print(f"treino: {len(train_d)} arremessos, min_dist p50 {np.median(train_d):.1f} p90 {np.percentile(train_d, 90):.1f} "
       f"p95 {np.percentile(train_d, 95):.1f} p97 {np.percentile(train_d, 97):.1f}")

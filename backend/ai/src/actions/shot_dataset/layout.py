@@ -3,8 +3,12 @@
 data/shooting/                 (fora do git — ver docs/modelos/arremesso.md)
 ├── tracks/<game_id>.npz       cache de detecção + track + pose por jogo
 ├── clips.csv                  candidatos e rótulos manuais
-├── splits.json                jogos de treino e de validação
-├── rims.json                  posição do aro por jogo (câmera parada)
+├── splits.json                jogos de treino, validação e teste
+├── rims.json                  posição do aro por jogo (por trecho, se a câmera troca)
+├── camera_cuts.json           trocas de câmera por jogo (camera_cuts.py; refeito sozinho)
+├── sweeps.json                varredura do jogo inteiro: até onde cada jogo foi assistido
+├── duplicates_reviewed.json   pares de arremessos próximos já conferidos (não são duplicata)
+├── window_cache/              janelas do replay por jogo (window_cache.py; refeito sozinho, pode apagar)
 ├── ball/<game_id>.npz         bola e aro com limiar baixo nas janelas pós-release
 ├── outcome_features.csv       movimento da rede por arremesso (acerto/erro sem precisar do vídeo)
 └── MANIFEST.json              versão congelada: hashes e contagens
@@ -16,8 +20,6 @@ import subprocess
 import numpy as np
 
 from collections import Counter
-import itertools
-
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -49,6 +51,23 @@ class ShotDatasetLayout:
         return self.root / "rims.json"
 
     @property
+    def camera_cuts_json(self) -> Path:
+        return self.root / "camera_cuts.json"
+
+    @property
+    def sweeps_json(self) -> Path:
+        return self.root / "sweeps.json"
+
+    @property
+    def duplicates_json(self) -> Path:
+        return self.root / "duplicates_reviewed.json"
+
+    @property
+    def ball_dir(self) -> Path:
+        """Cache de bola por jogo (acerto/erro): data/shooting/ball/<jogo>.npz."""
+        return self.root / "ball"
+
+    @property
     def outcome_features_csv(self) -> Path:
         return self.root / "outcome_features.csv"
 
@@ -59,10 +78,6 @@ class ShotDatasetLayout:
     def tracks_path(self, game_id: str) -> Path:
         return self.tracks_dir / f"{game_id}.npz"
 
-    @property
-    def ball_dir(self) -> Path:
-        return self.root / "ball"
-
     def ball_path(self, game_id: str) -> Path:
         return self.ball_dir / f"{game_id}.npz"
 
@@ -72,20 +87,27 @@ class ShotDatasetLayout:
 
 @dataclass(frozen=True)
 class GameSplit:
-    """Treino, validação e teste separados por jogo — nenhum jogo aparece em dois.
+    """Treino, validação e teste separados por jogo — nenhum jogo aparece em dois lados.
 
-    O teste é o conjunto final: nenhum script de treino, ajuste ou avaliação o
-    usa (nem a validação cruzada); só se mede nele no fim, uma vez.
+    O teste fica fora do treino e da escolha de limiar: só é medido no fim.
     """
     train: List[str]
     val: List[str]
     test: List[str] = field(default_factory=list)
 
     def __post_init__(self):
-        parts = {"treino": set(self.train), "validação": set(self.val), "teste": set(self.test)}
-        for (a, sa), (b, sb) in itertools.combinations(parts.items(), 2):
-            if sa & sb:
-                raise ValueError(f"Jogos em {a} e {b} ao mesmo tempo: {sorted(sa & sb)}")
+        sides = (("treino", self.train), ("validação", self.val), ("teste", self.test))
+        for i, (name_a, a) in enumerate(sides):
+            for name_b, b in sides[i + 1:]:
+                overlap = set(a) & set(b)
+                if overlap:
+                    raise ValueError(f"Jogos em {name_a} e {name_b} ao mesmo tempo: {sorted(overlap)}")
+
+    def games(self, side: str) -> List[str]:
+        """Jogos de um lado ('train', 'val' ou 'test')."""
+        if side not in ("train", "val", "test"):
+            raise ValueError(f"Lado do split desconhecido: {side}")
+        return getattr(self, side)
 
     def save(self, path: Union[str, Path]) -> None:
         data = {"train": self.train, "val": self.val}
@@ -133,7 +155,7 @@ def extend_game_split(split: GameSplit, game_ids: Sequence[str], val_games: Sequ
     return GameSplit(
         train=sorted(split.train + [g for g in new if g not in val_games]),
         val=sorted(split.val + list(val_games)),
-        test=list(split.test),
+        test=split.test,
     )
 
 
@@ -145,10 +167,10 @@ def write_manifest(layout: ShotDatasetLayout, version: str) -> Dict:
         sorted(layout.tracks_dir.glob("*.npz"))
         + sorted(layout.ball_dir.glob("*.npz"))
         + sorted(layout.root.glob("emendas_*.json"))
-    ) + [
-        p for p in (layout.clips_csv, layout.splits_json, layout.rims_json, layout.outcome_features_csv)
-        if p.exists()
-    ]
+        + [p for p in (layout.clips_csv, layout.splits_json, layout.rims_json, layout.camera_cuts_json,
+                       layout.sweeps_json, layout.duplicates_json, layout.outcome_features_csv)
+           if p.exists()]
+    )
     clips = load_clips(layout.clips_csv)
     by_game: Dict[str, Counter] = {}
     for clip in clips:

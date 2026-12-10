@@ -58,6 +58,17 @@ altura mínima do crop, descarte de tracks e histerese são literalmente o
 código de produção. Um teste garante que o replay reproduz, score a score,
 o pipeline ao vivo.
 
+O replay em si também é caro (pose, janela e features em Python, jogador a
+jogador), e nada disso depende do modelo. Por isso ele roda **uma vez por
+jogo e por janela** e fica em `data/shooting/window_cache/`
+(`src/actions/shot_dataset/window_cache.py`). Depois disso, pontuar um
+modelo é uma previsão em lote: a escolha do limiar no treino, a avaliação e
+o contexto do rebote passam de minutos para segundos por jogo. O resultado
+é idêntico ao do replay (há testes comparando score a score). O cache se
+refaz sozinho quando o `.npz` do jogo, a janela ou as features mudam, e
+`--workers N` monta o de vários jogos em paralelo (padrão 2; use 1 se a
+memória estiver curta).
+
 ## Passo a passo
 
 Pré-requisitos: `uv sync`, pesos do detector em
@@ -138,7 +149,7 @@ painel lateral. A linha do tempo embaixo mostra onde o alvo é detectado:
 uma faixa vermelha no instante do lance indica troca de ID, ou seja, `u`.
 Clique ou arraste nela para ir a um frame.
 
-Teclas: `a` arremesso, `n` não arremesso, `e` rebote, `u` incerto, `p` pula
+Teclas: `a` arremesso, `n` não arremesso, `e` rebote (2x, marca a posse), `u` incerto, `p` pula
 (mantém o rótulo), `z` desfaz o último rótulo, `t` troca o jogador, espaço reproduz/pausa, `←` `→`
 (ou `,` `.`) andam frame a frame, `-` `+` mudam a velocidade, `b` volta, `h`
 abre a ajuda, `q` sai. `f`, `o` e `k` ligam e desligam o escurecimento, os
@@ -160,13 +171,17 @@ de um arremesso de outro jogador e os que receberam um falso positivo do
 modelo (lidos de `outputs/shooting/error_analysis.json`).
 
 - **Critério:** *este* jogador (caixa amarela) tenta um arremesso no
-  clipe? Passe, toco e finta são `n`. Rebote (disputar ou pegar a bola
-  depois de um arremesso) é `e`: para o modelo de arremesso ele é um
-  negativo igual ao `n`, mas fica separado para medir quanto confunde o
-  modelo e, no futuro, contar rebotes. Troca de ID no meio do
-  clipe, ou jogador escondido no instante do arremesso, é `u`.
+  clipe? Passe, toco e finta são `n`. Rebote (pegar a bola depois de um
+  arremesso de outro jogador) é `e`, e o `e` também pede o frame da posse
+  (2x, como o `a`). Para o modelo de arremesso, o rebote é um negativo igual
+  ao `n`; o [detector de rebote](rebote.md) usa esse rótulo como positivo.
+  Troca de ID no meio do clipe, ou jogador escondido no instante do
+  arremesso, é `u`.
 - **Arremesso pede o release:** o primeiro `a` pausa o vídeo. Ajuste com
-  `,` e `.` até o frame em que a bola sai da mão e aperte `a` de novo.
+  `,` e `.` até o frame em que a bola sai da mão e confirme com o tipo:
+  `1` arremesso, `2` bandeja, `3` enterrada ou `l` lance livre (vai para
+  `shot_type`, e o `--outcome` já abre com ele marcado). Um segundo `a`
+  grava o arremesso sem tipo.
   Esse frame vira o centro do clipe: o treino ancora as janelas positivas
   nele e a avaliação mede o acerto no tempo a partir dele. Os candidatos
   `prior` e `random` não têm o centro no release, por isso a marcação
@@ -178,10 +193,35 @@ modelo (lidos de `outputs/shooting/error_analysis.json`).
   outros jogadores aparecem com box laranja e número). Ele ganha um clipe
   próprio, com a mesma janela e `source=manual`, que entra logo depois do
   atual. O clipe atual continua valendo para o jogador dele (em geral `n`).
-- **Arremessos perdidos:** ao ver no `--debug-video` um arremesso sem
-  candidato, acrescente uma linha em `clips.csv` com `source=manual`,
-  `label=shot`, o `track_id` do vídeo de debug e o frame do release.
+- **Arremessos perdidos:** use a varredura do jogo inteiro (abaixo).
 - Acompanhe o progresso com `uv run python scripts/shot_dataset.py status`.
+
+### 3a. Varredura do jogo inteiro (arremessos que nenhum candidato pegou)
+
+```bash
+uv run python scripts/annotate_game_shots.py --annotator seu_nome --game LPB1_Jogo2 --video-dir videos/lpb_corte/limpas/LPB1
+```
+
+Os candidatos só cobrem o que a regra, o detector e as amostras aleatórias
+acharam. No v9, o LPB1_Jogo2 (7 min) tinha 14 arremessos rotulados e
+nenhum nos primeiros 2 min, com o placar em 5 a 0. A varredura passa o vídeo
+inteiro com os boxes de todos os jogadores:
+
+- `a` pausa e pede o release: ajuste com `,` `.`, **clique no arremessador**
+  e confirme com `1` arremesso, `2` bandeja, `3` enterrada ou `l` lance livre
+  (`a` de novo grava sem tipo).
+- `e` faz o mesmo para o rebote: frame da posse, clique em quem pegou a bola,
+  `e` de novo.
+- Se um candidato do mesmo jogador já cobre o frame, ele é rotulado (ou
+  corrigido, se era `no_shot`); se não, nasce um clipe `source=manual` de 2 s.
+  A regra fica em `src/actions/shot_dataset/sweep.py`.
+- Lances já rotulados aparecem na linha do tempo (verde = arremesso, azul =
+  rebote) e com box colorido no jogador. Marcar um lance que já está em outro
+  track a ±0,5 s mostra o aviso `duplicata?` (troca de ID).
+- `j` `k` pulam 5 s, `z` desfaz, `q` sai. O ponto em que você parou fica em
+  `data/shooting/sweeps.json` (vai junto no `freeze`), e a próxima sessão do
+  jogo recomeça dali (`--start-s 0` volta ao início).
+- Depois da varredura, o acerto/erro vai no `--outcome` como antes.
 
 ### 3b. Anotar o resultado (acerto/erro)
 
@@ -236,11 +276,25 @@ visível.
   posição do aro é um ponto por jogo em `data/shooting/rims.json`. Na
   primeira vez em cada jogo, a ferramenta pede um clique no centro do aro
   (`+`/`-` ajustam a largura, Enter confirma). O palpite inicial é a
-  mediana das poucas detecções `rim` do cache. Se a câmera mudar no meio
-  do jogo, use `k`.
+  mediana das poucas detecções `rim` do cache.
+- **Troca de câmera:** algumas transmissões trocam de câmera ou de zoom no
+  meio do jogo (no LPB3_Jogo5b, os primeiros 18 s são mais fechados). Na
+  primeira vez em cada jogo, a ferramenta acha os cortes no vídeo
+  (`camera_cuts.py`, uns 40 s, guardados em `data/shooting/camera_cuts.json`)
+  e pede o aro de cada trecho de câmera. No `rims.json`, o jogo vira uma
+  lista de posições com `from_frame`. `k` corrige só o trecho do frame na tela.
 - **Duplicatas:** se outro clipe `shot` do mesmo jogo tem o release a ±15
   frames (troca de ID no mesmo arremesso), o cabeçalho mostra
   `DUPLICATA?`. Anote os dois igual; a avaliação conta um só.
+- **Auditoria de duplicatas** (`shot_dataset.py audit-duplicates`, etapa 7
+  do `rotular_jogo.ps1`): lista arremessos e rebotes do mesmo jogo a até
+  2 s um do outro. Caixa sobreposta na mesma pessoa sai do CSV com
+  `remove-clips`; vizinho (outro jogador) pede o vídeo, e `--accept A B`
+  grava o par como conferido. No rebote, a sobreposição é medida no
+  instante marcado: na disputa de bola o tracker troca as caixas por alguns
+  frames, e o candidato da etapa 3 pode mostrar o mesmo rebote de novo. A
+  etapa 3 não filtra essas caixas: o filtro testado tirava 10 de 32
+  rebotes de verdade.
 - Colunas novas em `clips.csv`: `outcome` (`make`/`miss`/`unsure`/vazio),
   `rim_frame` (-1 se não marcado), `shot_type`, `outcome_annotator` e
   `outcome_at`. CSVs antigos carregam sem elas, e os rótulos de arremesso
@@ -843,6 +897,103 @@ uv run python scripts/eval_rim_attempts.py --save-model models/shooting/rim_atte
   aro do jogo em produção. Para separar enterrada, faltam exemplos (6) e
   resolução (720p).
 
+### Dataset v12: 21 jogos com tipo, lance livre no detector do aro
+
+A v12 soma os jogos da #34 (Carlos) e o LPB1_Jogo14. São 21 jogos com tipo
+em todo arremesso: 485 arremessos de média/longa distância, 203 bandejas,
+106 lances livres e 14 enterradas. Validação deixando um jogo de fora.
+
+```bash
+uv run python scripts/eval_shot_types.py --pools todos
+uv run python scripts/eval_rim_attempts.py --rim-k 3
+uv run python scripts/eval_rim_attempts.py --rim-k 3 --rim-threshold 0.7 --pose-enter 0.97 \
+    --save-model models/shooting/rim_attempt_gbm.joblib
+```
+
+| Detector (21 jogos) | Precisão | Recall | F1 | Lances livres | Enterradas | Bandejas |
+|---|---|---|---|---|---|---|
+| Pose (enter 0,95) | 0,50 | 0,35 | 0,41 | 54/106 | 1/14 | 30/203 |
+| Pose + aro da #33 (k 1,5, punho) | 0,48 | 0,44 | 0,46 | 54/106 | 9/14 | 83/203 |
+| **Pose (0,97) + aro (k 3, punho + posse, 0,7)** | **0,61** | **0,45** | **0,52** | **70/106** | **10/14** | **81/203** |
+| Pose (0,95) + aro (k 3, punho + posse, 0,5) | 0,46 | 0,57 | 0,51 | 81/106 | 11/14 | 101/203 |
+
+- **A régua ficou mais dura.** Os jogos da #34 foram assistidos inteiros
+  e têm à mão os arremessos que nenhum candidato achava (`source=manual`,
+  ex.: 40 de 55 no LPB1_Jogo2). Nos jogos antigos só entrava o que algum
+  candidato achou, e o recall saía otimista. Nos mesmos 10 jogos da #33,
+  o resultado quase não mudou: F1 0,58 contra 0,61.
+- **Lance livre perdia no detector do aro por dois motivos.** (1) O
+  arremessador quase nunca estava entre os 2 punhos mais perto do aro (1
+  de 53): quem fica perto do aro são os que esperam o rebote. Agora os
+  candidatos são a união dos 2 punhos mais perto do aro com os 2
+  jogadores mais perto da bola no 1,5 s antes do episódio, com a bola
+  longe do aro (`ball_holders`, features `holder_rank`/`holder_dist`). (2)
+  Metade dos lances livres não gerava episódio: a bola detectada passava a
+  1,5–3 larguras do aro (mediana 2,1). Com `--rim-k 3` eles entram.
+- **Tipo dado o arremesso.** Cinco features de "jogo parado" (movimento
+  dos outros jogadores e do arremessador no 1 s antes do release, quantos
+  estão perto dele) levam o lance livre de F1 0,91 para **0,94** (P 0,95,
+  R 0,93). Arremesso 0,86, bandeja 0,71. Enterrada continua inseparável
+  de bandeja (1 de 14): no cache, o punho de quem enterra aparece em
+  mediana 2,3 larguras de aro *abaixo* do aro, ou seja, a pose se perde ali.
+  Separar enterrada pede pose e bola num recorte do aro na resolução
+  original, não mais features sobre o cache.
+- Os limiares saem da varredura nos mesmos jogos: o número é levemente
+  otimista, igual nas três linhas.
+
+### Dataset v13: 30 jogos com tipo, candidato pelo braço erguido
+
+A v13 junta as anotações do Pedro às da v12. São 5 jogos novos: LPB1_Jogo9,
+LPB2_Jogo3, LPB2_Jogo6, LPB2_Jogo8 e LPB3_Jogo4. Há também tipos
+preenchidos em jogos antigos. Ao todo são 30 jogos com tipo em todo
+arremesso: 594 de média e longa distância, 252 bandejas, 129 lances livres
+e 15 enterradas.
+
+O LPB1_Jogo12 ficou com a versão do Carlos. A cópia do Pedro trazia de
+volta 70 clipes do cache antigo desse jogo, e 59 deles apontam para tracks
+que não existem no cache atual. O LPB1_Jogo14 ficou com a reanotação de
+24/11.
+
+```bash
+uv run python scripts/eval_rim_attempts.py --rim-k 3
+uv run python scripts/eval_rim_attempts.py --rim-k 3 --rim-threshold 0.7 --pose-enter 0.97 \
+    --save-model models/shooting/rim_attempt_gbm.joblib
+```
+
+| Detector (30 jogos, pose 0,97 + aro 0,7) | Precisão | Recall | F1 | Lances livres | Enterradas | Bandejas | Média/longa |
+|---|---|---|---|---|---|---|---|
+| Candidatos punho + posse (como na v12) | 0,57 | 0,47 | 0,52 | 86/129 | 9/15 | 106/252 | 264/594 |
+| **Punho + posse + braço erguido** | **0,55** | **0,52** | **0,53** | **103/129** | **9/15** | **109/252** | **289/594** |
+
+- **Por que o lance livre ainda escapava.** 33 dos 129 lances livres
+  tinham episódio no aro, mas o arremessador não estava entre os
+  candidatos. O candidato por posse depende da bola detectada na mão, e no
+  1,5 s antes do episódio o cache tem de 0 a 4 detecções de bola,
+  geralmente longe do arremessador.
+- **Candidato pelo braço erguido** (`arm_raisers`, features
+  `raise_rank`/`raise_val`). Os jogadores são ordenados pelo quanto erguem
+  os dois punhos acima da cabeça nos 2 s antes do episódio, e os 2
+  primeiros entram como candidatos. Isso não depende da bola, e quem espera
+  o rebote fica de braço baixo. Com ele, o arremessador fica fora dos
+  candidatos em 5 lances livres, contra 33 antes, e em 52 arremessos de
+  média e longa distância, contra 135.
+- **Lances livres que faltam.** São 26: 22 não geram episódio, porque o
+  cache de tracks quase não tem a bola perto do aro. O cache de bola com
+  confiança baixa tem a bola, mas cobre só os frames em volta dos clipes
+  rotulados. Usar esse cache na avaliação vazaria o rótulo, e em produção
+  seria preciso rodar o detector de bola no jogo todo.
+- **Tipo dado o arremesso.** Lance livre tem F1 0,94, arremesso 0,86,
+  bandeja 0,73. Enterrada fica em 0 de 15.
+- **Enterrada continua sem solução com o cache.** Um classificador
+  balanceado só para enterrada × bandeja tem AUC 0,72 na validação deixando
+  um jogo de fora. As features que mais ajudam são: episódio curto, poucos
+  frames de bola no aro, jogador mais perto do aro na horizontal, chegada
+  rápida e defensor longe. Mesmo escolhendo as features nos mesmos dados,
+  o melhor ponto acha 5 de 12 enterradas ao custo de 17 bandejas trocadas.
+  Com 15 exemplos, o caminho continua sendo um recorte do aro na resolução
+  original, que hoje tem vídeo local para 12 das 15, e mais enterradas
+  anotadas.
+
 ## Versionamento do dataset (fora do git)
 
 `data/`, `models/` e `videos/` estão no `.gitignore` (regra do README).
@@ -889,6 +1040,23 @@ dataset em que foi treinado (`dataset_fingerprint` no `.json` ao lado do
   `opencv-python-headless`, que brigam com o `opencv-contrib-python` pelo
   mesmo `import cv2` e quebravam o import. O `pyproject.toml` agora exclui
   os dois. O pacote `trackers`, usado pelo `RFDETRDetector`, foi adicionado.
+- **Filtro de quadra (medido em 2026-11-22, ainda não integrado).** O cache
+  do arremesso guarda todo mundo que o detector vê; o `main_3x3.py` descarta
+  quem tem o pé fora da área de jogo (`CourtFilterStep`).
+  `scripts/measure_court_filter.py` mede o efeito nos 3 jogos com calibração
+  (modelo `shot_atual`, margem 0,5 m):
+
+  | Jogo | Detecções fora | Rotulados fora | FP do modelo fora | Acertos fora |
+  |---|---|---|---|---|
+  | LPB3_Jogo8 (treino) | 46% | 0/33 | 5/22 | 0/29 |
+  | PAU3x3_Etapa2 (teste) | 3,5% | 0/35 | 0/45 | 0/12 |
+  | PAU3x3_Final (teste) | 0,2% | 0/15 | 0/27 | 0/6 |
+
+  Nenhum lance rotulado cai fora, então o filtro não corta arremesso. Nas
+  câmeras da LPB (aberta, com torcida e a outra meia quadra) quase metade das
+  detecções está fora e um quarto dos falsos positivos também; nas do
+  Paulista (fechada) não muda nada. Falta medir nos jogos de validação da
+  LPB, que ainda não têm calibração.
 
 ## Próximos passos e alternativas
 

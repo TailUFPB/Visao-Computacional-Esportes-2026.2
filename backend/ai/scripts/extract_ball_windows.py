@@ -17,7 +17,7 @@ import argparse
 import sys
 import time
 from pathlib import Path
-from typing import List, Optional
+from typing import List
 
 # scripts/ esta fora do PYTHONPATH default — adiciona a raiz do projeto.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -37,6 +37,7 @@ from src.actions.shot_dataset import (
     frames_to_cover,
     load_clips,
 )
+from src.actions.shot_dataset.videos import find_video
 from src.core.console import console, info, step
 from src.core.progress import progress_bar
 from src.detectors.players.rfdetr_detector import RFDETRDetector
@@ -55,15 +56,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--weights", type=Path, default=Path("models/detector/rfdetr-m-basketball.pth"))
     parser.add_argument("--conf", type=float, default=0.05)
     return parser.parse_args()
-
-
-def resolve_video(tracks: GameTracks, video_dir: Optional[Path]) -> Optional[Path]:
-    path = Path(tracks.video_path)
-    if path.exists():
-        return path
-    if video_dir is not None and (video_dir / path.name).exists():
-        return video_dir / path.name
-    return None
 
 
 def runs(frames: List[int]) -> List[List[int]]:
@@ -90,7 +82,7 @@ def main() -> int:
     plan = []
     for game_id in games:
         tracks = GameTracks.load(layout.tracks_path(game_id))
-        video = resolve_video(tracks, args.video_dir)
+        video = find_video(tracks, args.video_dir)
         path = layout.ball_path(game_id)
         cache = BallDetections.load(path) if path.exists() else BallDetections.empty(
             game_id, args.conf, str(args.weights))

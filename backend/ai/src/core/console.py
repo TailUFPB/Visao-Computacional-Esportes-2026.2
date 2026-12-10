@@ -19,6 +19,8 @@ from contextlib import contextmanager
 
 from rich.console import Console
 
+from . import progress_file
+
 # No Windows, com saída redirecionada (arquivo, pipe), o Python usa cp1252 e
 # quebra em símbolos como ✔ e →. UTF-8 com "replace" nunca derruba o programa.
 for _stream in (sys.stdout, sys.stderr):
@@ -51,6 +53,7 @@ def step(message: str, spinner: bool = True):
     duas animações ao mesmo tempo se atropelam no terminal.
     """
     start = time.perf_counter()
+    progress_file.step_started(message)
     try:
         if spinner:
             with console.status(f"[cyan]{message}…[/]", spinner="dots"):
@@ -58,8 +61,10 @@ def step(message: str, spinner: bool = True):
         else:
             yield
     except Exception:
+        progress_file.step_finished(message, time.perf_counter() - start, ok=False)
         console.print(f"[bold red]✘[/] {message}")
         raise
+    progress_file.step_finished(message, time.perf_counter() - start)
     console.print(f"[bold green]✔[/] {message} [dim]({time.perf_counter() - start:.1f} s)[/]")
 
 

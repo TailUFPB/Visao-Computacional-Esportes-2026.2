@@ -6,11 +6,36 @@ from rich.progress import (
     BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn,
 )
 
+from . import progress_file
 from .console import console
 
 
+class _MirroredProgress(Progress):
+    """Progress que também grava as barras no arquivo de progresso (SPOTAI_PROGRESS_FILE)."""
+
+    def __init__(self, label: str, *columns, **kwargs):
+        super().__init__(*columns, **kwargs)
+        self._label = label
+
+    def add_task(self, *args, **kwargs):
+        task_id = super().add_task(*args, **kwargs)
+        self._mirror(task_id)
+        return task_id
+
+    def update(self, task_id, *args, **kwargs):
+        super().update(task_id, *args, **kwargs)
+        self._mirror(task_id)
+
+    def _mirror(self, task_id) -> None:
+        if not progress_file.enabled():
+            return
+        task = self._tasks[task_id]
+        progress_file.bar(self._label, task.description, task.completed, task.total, task.elapsed)
+
+
 def progress_bar(label: str) -> Progress:
-    return Progress(
+    return _MirroredProgress(
+        label,
         SpinnerColumn(),
         TextColumn(f"[bold cyan]{label}[/] {{task.description}}"),
         BarColumn(bar_width=None),

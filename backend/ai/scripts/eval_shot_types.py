@@ -48,10 +48,8 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 
 from src.actions.learned_shooting_classifier import (
     DEFAULT_SHOOTING_MODEL_PATH,
-    LearnedShootingClassifier,
     ShootingModelBundle,
 )
-from src.actions.shooting_state_manager import ShootingStateManager
 from src.actions.shot_dataset import (
     LABEL_SHOT,
     LABEL_UNSURE,
@@ -59,11 +57,18 @@ from src.actions.shot_dataset import (
     GameTracks,
     ShotDatasetLayout,
     detect_events,
+    RimTimeline,
     load_clips,
+    load_rims,
     match_events,
-    replay_game,
 )
 from src.actions.shot_dataset.events import ShotEvent
+from src.actions.shot_dataset.window_cache import (
+    WindowScores,
+    load_or_build_game_windows,
+    prebuild_game_windows,
+    score_shots,
+)
 from src.actions.shot_dataset.training import (
     EVENT_SWEEP,
     EXIT_TO_ENTER_RATIO,
@@ -72,6 +77,8 @@ from src.actions.shot_dataset.training import (
 )
 
 # Os 10 jogos da issue #33, reanotados com o critério novo (bandeja é arremesso)
+# Os 10 jogos reanotados na issue #33 (João). O padrão do --games agora são
+# todos os jogos com tipo em todo arremesso (typed_games): estes e os da #34.
 REANNOTATED = [
     "LPB1_Jogo1", "LPB1_Jogo4", "LPB1_Jogo8", "LPB1_Jogo16", "LPB2_Jogo1",
     "LPB2_Jogo2", "LPB3_Jogo3", "LPB3_Jogo6a", "LPB3_Jogo7", "PAU3x3_Etapa2",
@@ -86,11 +93,16 @@ WRISTS, ANKLES = (9, 10), (15, 16)
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset-dir", type=Path, default=ShotDatasetLayout().root)
-    parser.add_argument("--games", nargs="+", default=REANNOTATED, help="Jogos avaliados (um de fora por vez).")
+    parser.add_argument("--games", nargs="+", default=None,
+                        help="Jogos avaliados (um de fora por vez). Padrão: os com tipo em todo arremesso.")
+    parser.add_argument("--group", action="append", default=[], metavar="NOME=G1,G2",
+                        help="Soma TP/FP/FN de um grupo de jogos no relatório (pode repetir).")
     parser.add_argument("--pools", nargs="+", default=["todos", "reanotados"], choices=("todos", "reanotados"),
                         help="Com que jogos treinar o detector: todos os do dataset ou só os reanotados.")
     parser.add_argument("--window", type=int, default=30)
     parser.add_argument("--min-crop-height", type=int, default=64)
+    parser.add_argument("--workers", type=int, default=4,
+                        help="Processos para montar o cache de janelas dos jogos que ainda não têm.")
     parser.add_argument("--tolerance", type=float, default=1.0)
     parser.add_argument("--refractory", type=int, default=45)
     parser.add_argument("--prod-model", type=Path, default=Path(DEFAULT_SHOOTING_MODEL_PATH))
@@ -103,7 +115,42 @@ def parse_args() -> argparse.Namespace:
 TYPE_FEATURES = [
     "dx_rim", "dy_feet_rim", "dist_rim", "box_h", "wrist_above_rim", "wrist_rim_dist_min",
     "jump", "move_x", "frac_jump_shot", "frac_layup_dunk",
+    # lance livre: jogo parado, arremessador parado e sozinho
+    "others_motion", "others_motion_max", "shooter_motion_before", "n_others_near", "others_dist_min",
 ]
+CLASS_BALL = 0
+
+
+def typed_games(clips: Sequence[Clip]) -> List[str]:
+    """Jogos anotados com o critério novo: têm arremesso e todos com tipo."""
+    shots = [c for c in clips if c.label == LABEL_SHOT]
+    games = {c.game_id for c in shots}
+    return sorted(g for g in games if all(c.shot_type in TYPES for c in shots if c.game_id == g))
+
+
+def rim_at(timeline: RimTimeline, frame: int) -> dict:
+    """O aro do trecho de câmera do frame, no formato que as features usam."""
+    rim = timeline.at(frame)
+    return {"x": rim.x, "y": rim.y, "width": rim.width}
+
+
+def parse_groups(specs: Sequence[str]) -> Dict[str, List[str]]:
+    groups = {}
+    for spec in specs:
+        name, _, games = spec.partition("=")
+        groups[name] = [g for g in games.split(",") if g]
+    return groups
+
+
+def group_totals(per_game: Dict[str, Dict], groups: Dict[str, List[str]]) -> Dict[str, Dict]:
+    out = {}
+    for name, games in groups.items():
+        total = Counter()
+        for g in games:
+            if g in per_game:
+                total.update(tp=per_game[g]["tp"], fp=per_game[g]["fp"], fn=per_game[g]["fn"])
+        out[name] = prf(total["tp"], total["fp"], total["fn"])
+    return out
 
 
 def type_features(tracks: GameTracks, by_track: Dict[int, np.ndarray], track_id: int, frame: int,
@@ -149,6 +196,43 @@ def type_features(tracks: GameTracks, by_track: Dict[int, np.ndarray], track_id:
     cls = tracks.class_ids[win]
     out[8] = float(np.mean(cls == CLASS_JUMP_SHOT))
     out[9] = float(np.mean(cls == CLASS_LAYUP_DUNK))
+    out[10:15] = _stillness_features(tracks, by_track, track_id, frame, (cx, feet), rw, idx)
+    return out
+
+
+def _path_per_frame(tracks: GameTracks, idx: np.ndarray, rw: float) -> float:
+    """Deslocamento médio por frame (centro x, pé y), em larguras de aro."""
+    b = tracks.boxes[idx]
+    c = np.stack([(b[:, 0] + b[:, 2]) / 2, b[:, 3]], 1)
+    return float(np.abs(np.diff(c, axis=0)).sum() / rw / len(idx))
+
+
+def _stillness_features(tracks: GameTracks, by_track: Dict[int, np.ndarray], track_id: int, frame: int,
+                        shooter_xy, rw: float, own: np.ndarray) -> np.ndarray:
+    """No lance livre o jogo está parado: os outros quase não andam e ninguém fica perto do arremessador.
+
+    [movimento mediano dos outros, o maior, movimento do arremessador antes do release,
+     outros a até 4 larguras de aro, distância ao mais próximo], tudo no 1 s antes do release.
+    """
+    out = np.full(5, np.nan, dtype=np.float32)
+    own_fr = tracks.frame_ids[own]
+    pre = own[(own_fr >= frame - 30) & (own_fr <= frame - 5)]
+    if len(pre) >= 3:
+        out[2] = _path_per_frame(tracks, pre, rw)
+    motions, dists = [], []
+    for other, idx in by_track.items():
+        if other == track_id:
+            continue
+        fr = tracks.frame_ids[idx]
+        w = idx[(fr >= frame - 30) & (fr <= frame)]
+        if len(w) < 5 or np.mean(tracks.class_ids[w] == CLASS_BALL) > 0.5:
+            continue
+        motions.append(_path_per_frame(tracks, w, rw))
+        b = tracks.boxes[w[-1]]
+        dists.append(np.hypot((b[0] + b[2]) / 2 - shooter_xy[0], b[3] - shooter_xy[1]) / rw)
+    out[3] = sum(d < 4 for d in dists)
+    if motions:
+        out[0], out[1], out[4] = np.median(motions), np.max(motions), min(dists)
     return out
 
 
@@ -202,13 +286,25 @@ def wilson(k: int, n: int, z: float = 1.96) -> Tuple[float, float]:
     return (round(max(0.0, c - h), 3), round(min(1.0, c + h), 3))
 
 
+def pose_scores(layout: ShotDatasetLayout, game_id: str, model, window: int, min_crop_height: int) -> WindowScores:
+    """Scores do detector de pose por detecção, lidos do cache de janelas.
+
+    Dá o mesmo que o replay_game com LearnedShootingClassifier(model, min_window_frames=window),
+    mas o replay roda uma vez por jogo (window_cache.py) e cada modelo é só uma previsão em lote.
+    """
+    return score_shots(load_or_build_game_windows(layout, game_id, window, min_crop_height), model)
+
+
 def main() -> int:
     args = parse_args()
     layout = ShotDatasetLayout(args.dataset_dir)
     clips = load_clips(layout.clips_csv)
-    rims = json.loads(layout.rims_json.read_text())
+    rims = load_rims(layout.rims_json)
     all_games = layout.game_ids()
-    eval_games = [g for g in args.games if g in all_games]
+    typed = typed_games(clips)
+    eval_games = [g for g in (args.games or typed) if g in all_games]
+    groups = parse_groups(args.group)
+    print(f"[*] {len(eval_games)} jogos avaliados: {eval_games}")
     missing_rim = [g for g in all_games if g not in rims]
     if missing_rim:
         print(f"[!] sem aro marcado (fora do classificador de tipo): {missing_rim}")
@@ -247,7 +343,7 @@ def main() -> int:
     tX, ty, tg = [], [], []
     for c in typed:
         t, bt = load(c.game_id)
-        tX.append(type_features(t, bt, c.track_id, c.center_frame, rims[c.game_id]))
+        tX.append(type_features(t, bt, c.track_id, c.center_frame, rim_at(rims[c.game_id], c.center_frame)))
         ty.append(TYPES.index(c.shot_type))
         tg.append(c.game_id)
     tX, ty, tg = np.asarray(tX), np.asarray(ty), np.asarray(tg)
@@ -291,19 +387,18 @@ def main() -> int:
         "type_given_shot": {"per_type": type_only, "confusion": confusion.tolist(), "labels": TYPES},
         "pools": {},
     }
+    prebuild_game_windows(layout, eval_games, args.window, args.min_crop_height, workers=args.workers)
     for pool_name in args.pools:
-        pool = set(all_games) if pool_name == "todos" else set(REANNOTATED)
+        pool = set(all_games) if pool_name == "todos" else set(typed)
         print(f"\n[*] detector treinado com: {pool_name} ({len(pool)} jogos)", flush=True)
         runs: List[GameRun] = []
         for g in eval_games:
             train = np.isin(windows.groups, sorted(pool - {g}))
             model = make_gbm(0).fit(windows.X[train], windows.y[train])
             tracks, _ = load(g)
-            manager = ShootingStateManager(
-                LearnedShootingClassifier(model, min_window_frames=args.window), window_size=args.window)
-            replay = replay_game(tracks, manager, min_crop_height_px=args.min_crop_height)
-            runs.append(GameRun(g, tracks, replay))
-            print(f"    {g}: reprocessado", flush=True)
+            scores = pose_scores(layout, g, model, args.window, args.min_crop_height)
+            runs.append(GameRun(g, tracks, scores))
+            print(f"    {g}: pontuado", flush=True)
 
         def score(enter: float):
             total = Counter()
@@ -354,7 +449,7 @@ def main() -> int:
                     if tmodel is None:
                         continue
                     pred = TYPES[int(tmodel.classes_[tmodel.predict_proba(
-                        type_features(tracks, bt, e.track_id, e.frame_id, rims[g])[None])[0].argmax()])]
+                        type_features(tracks, bt, e.track_id, e.frame_id, rim_at(rims[g], e.frame_id))[None])[0].argmax()])]
                     if ei in assign:
                         true = shots[assign[ei]].shot_type
                     elif any(u.track_id == e.track_id and abs(u.center_frame - e.frame_id) <= tol for u in unsure):
@@ -396,12 +491,16 @@ def main() -> int:
                                        "ic95": wilson(per_type[t]["hit"], per_type[t]["n"])}
                                    for t in TYPES},
                 "end_to_end_by_type": e2e_out,
+                "groups": group_totals(per_game, groups),
                 "dunk_events": dunks,
             }
             r = pool_report["operating"][op_name]
             print(f"\n  [{pool_name} | limiar {op_name} = {enter}] total {r['total']}")
             for g, v in per_game.items():
                 print(f"    {g:<14} P={v['precision']:.2f} R={v['recall']:.2f} F1={v['f1']:.2f} "
+                      f"TP={v['tp']} FP={v['fp']} FN={v['fn']}")
+            for name, v in r["groups"].items():
+                print(f"    grupo {name:<8} P={v['precision']:.2f} R={v['recall']:.2f} F1={v['f1']:.2f} "
                       f"TP={v['tp']} FP={v['fp']} FN={v['fn']}")
             for t in TYPES:
                 rt = r["recall_by_type"][t]

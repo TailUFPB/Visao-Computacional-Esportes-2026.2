@@ -7,16 +7,19 @@ detectado. A interface está em scripts/annotation_ui.py.
 
 A pergunta é: ESTE jogador tenta um arremesso neste clipe? Passe, toco e
 bandeja abortada são "não". Rebote (o jogador disputa ou pega a bola depois
-de um arremesso) é "rebote": também é um "não" para o modelo de arremesso,
-mas fica separado para medir e contar. Troca de ID no meio do clipe, ou
+de um arremesso que ERROU) é "rebote": também é um "não" para o modelo de
+arremesso, mas fica separado para medir e contar. Depois de uma CESTA não há
+rebote: no 3x3 o outro time recebe a bola embaixo da cesta, e isso é "não". Troca de ID no meio do clipe, ou
 jogador cortado/escondido no instante do arremesso, é "incerto". A origem
 do candidato e o score da regra ficam escondidos para não influenciar o
 rótulo (use --show-score só para depurar).
 
 Arremesso pede o frame do release: o primeiro "a" pausa o vídeo; ajuste
 com ← → (ou , .) até a bola sair da mão e aperte "a" de novo (Esc cancela).
-Esse frame vira o centro do clipe: é nele que o treino ancora as janelas
-positivas e a avaliação mede o acerto no tempo.
+Rebote pede o frame da posse do mesmo jeito: o primeiro "e" pausa; ajuste
+até o jogador pegar a bola e aperte "e" de novo. Esse frame vira o centro
+do clipe: é nele que o treino ancora as janelas positivas e a avaliação
+mede o acerto no tempo.
 
 Jogador errado em destaque (ex.: quem pegou o rebote é outro)? Aperte "t" e
 clique no jogador certo: ele ganha um clipe próprio (mesma janela,
@@ -24,7 +27,7 @@ source=manual), que entra logo depois do atual. O clipe atual continua
 valendo para o jogador dele (em geral "não").
 
 Teclas (também na tela e na ajuda, tecla h):
-    a  arremesso (2x)     n  não arremesso      e  rebote      u  incerto
+    a  arremesso (2x)     n  não arremesso      e  rebote (2x)      u  incerto
     espaço  reproduz/pausa       ← → , .  frame anterior/seguinte
     - +  velocidade              clique na linha do tempo: vai ao frame
     z  desfaz o último rótulo (repetível) e volta àquele clipe
@@ -42,6 +45,7 @@ Uso:
     uv run python scripts/annotate_shot_clips.py --annotator maria --game LPB1_Jogo1 --label shot   # revisa os arremessos
     uv run python scripts/annotate_shot_clips.py --annotator maria --clip LPB1_Jogo1:107:648        # revisa um clipe
     uv run python scripts/annotate_shot_clips.py --annotator maria --rebound-review                 # separa os rebotes
+    uv run python scripts/annotate_shot_clips.py --annotator maria --rebound-audit                  # rebotes fora da regra
     uv run python scripts/annotate_shot_clips.py --annotator maria --width 1280                     # tela menor
 
 --rebound-review revisa os clipes "não" com chance de serem rebote: os que
@@ -83,7 +87,13 @@ from src.actions.shot_dataset import (
     LABEL_REBOUND,
     LABEL_SHOT,
     LABEL_UNSURE,
+    MOMENT_LABELS,
     NO_RIM_FRAME,
+    SHOT_TYPE_DUNK,
+    SHOT_TYPE_FREE_THROW,
+    SHOT_TYPE_JUMP_SHOT,
+    SHOT_TYPE_LAYUP,
+    SHOT_TYPE_NAMES,
     SOURCE_MANUAL,
     VALID_LABELS,
     Clip,
@@ -93,10 +103,36 @@ from src.actions.shot_dataset import (
     rebound_review_queue,
     update_clips,
 )
+from src.actions.shot_dataset.rebound import suspicious_rebounds
+from src.actions.shot_dataset.videos import find_video
 
 KEY_LABELS = {"a": LABEL_SHOT, "n": LABEL_NO_SHOT, "e": LABEL_REBOUND, "u": LABEL_UNSURE}
+# Marcando o release, o tipo confirma o arremesso já classificado (o 2º "a" grava sem tipo).
+KEY_SHOT_TYPES = {"1": SHOT_TYPE_JUMP_SHOT, "2": SHOT_TYPE_LAYUP, "3": SHOT_TYPE_DUNK, "l": SHOT_TYPE_FREE_THROW}
 WINDOW = "Anotacao de arremessos"
 IDLE_MS = 30     # pausado: ainda acorda para o mouse e para o aviso sumir
+
+
+def label_key(key: str, marking: str) -> Tuple[str, Optional[str], str]:
+    """Tecla de rótulo -> (novo modo de marcação, rótulo a gravar ou None, tipo do arremesso).
+
+    Arremesso e rebote pedem o instante (MOMENT_LABELS): o primeiro "a"/"e"
+    só arma a marcação, e a mesma tecla (ou Enter) grava. Outra tecla de
+    instante troca o que está sendo marcado; "n"/"u" gravam direto. Marcando
+    o release, 1/2/3/l gravam o arremesso com o tipo; fora disso são ignoradas.
+    """
+    if key in KEY_SHOT_TYPES:
+        if marking == LABEL_SHOT:
+            return "", LABEL_SHOT, KEY_SHOT_TYPES[key]
+        return marking, None, ""
+    if key == "enter":
+        return ("", marking, "") if marking else (marking, None, "")
+    label = KEY_LABELS.get(key)
+    if label is None:
+        return marking, None, ""
+    if label in MOMENT_LABELS and marking != label:
+        return label, None, ""
+    return "", label, ""
 
 
 def parse_args() -> argparse.Namespace:
@@ -113,6 +149,9 @@ def parse_args() -> argparse.Namespace:
                         help="Revisa só estes clipes (clip_id, ex.: LPB1_Jogo1:107:648).")
     parser.add_argument("--rebound-review", action="store_true",
                         help="Revisa os clipes 'não' que podem ser rebote (ver acima).")
+    parser.add_argument("--rebound-audit", action="store_true",
+                        help="Revisa os rebotes depois de cesta ou sem arremesso antes (shot_dataset.py "
+                             "audit-rebounds). Pula os jogos sem vídeo na máquina; aceita --game.")
     parser.add_argument("--false-events", type=Path, default=Path("outputs/shooting/error_analysis.json"),
                         help="Relatório com os falsos positivos do modelo (usado por --rebound-review).")
     parser.add_argument("--speed", type=float, default=1.0, help="0.5 = câmera lenta (muda com - e +).")
@@ -123,7 +162,9 @@ def parse_args() -> argparse.Namespace:
 
 def _snapshot(clip: Clip) -> Dict[str, object]:
     """Campos que a anotação altera — o suficiente para desfazer."""
-    return {f: getattr(clip, f) for f in ("label", "center_frame", "annotator", "labeled_at")}
+    fields = ("label", "center_frame", "annotator", "labeled_at", "moment_marked",
+              "shot_type", "outcome", "rim_frame", "outcome_annotator", "outcome_at")
+    return {f: getattr(clip, f) for f in fields}
 
 
 def read_frames(video_path: Path, start: int, end: int) -> List[Tuple[int, np.ndarray]]:
@@ -140,12 +181,30 @@ def read_frames(video_path: Path, start: int, end: int) -> List[Tuple[int, np.nd
 
 
 def resolve_video(tracks: GameTracks, video_dir: Optional[Path]) -> Path:
-    path = Path(tracks.video_path)
-    if path.exists():
-        return path
-    if video_dir is not None and (video_dir / path.name).exists():
-        return video_dir / path.name
-    raise FileNotFoundError(f"Vídeo de {tracks.game_id} não encontrado: {path} (use --video-dir)")
+    """Vídeo do jogo (ver find_video: aceita o arquivo renomeado ou movido dentro de videos/)."""
+    path = find_video(tracks, video_dir)
+    if path is None:
+        raise FileNotFoundError(f"Vídeo de {tracks.game_id} não encontrado: {tracks.video_path} (use --video-dir)")
+    return path
+
+
+def rebound_audit_queue(layout: ShotDatasetLayout, clips: List[Clip], game: Optional[str],
+                        video_dir: Optional[Path]) -> List[Clip]:
+    """Rebotes fora da regra (depois de cesta ou sem arremesso antes), só dos jogos com vídeo."""
+    queue: List[Clip] = []
+    games = [game] if game else sorted({c.game_id for c in clips if c.label == LABEL_REBOUND})
+    for game_id in games:
+        tracks = GameTracks.load(layout.tracks_path(game_id))
+        issues = suspicious_rebounds(clips, game_id, tracks.fps)
+        if not issues:
+            continue
+        if find_video(tracks, video_dir) is None:
+            print(f"[!] {game_id}: {len(issues)} rebotes para revisar, mas o vídeo não está na máquina; pulei.")
+            continue
+        for issue in issues:
+            print(f"    {issue.clip.clip_id:<28} {issue.reason}")
+        queue.extend(issue.clip for issue in issues)
+    return queue
 
 
 def _load_false_events(path: Path) -> List[Tuple[str, int, int]]:
@@ -226,6 +285,8 @@ def main() -> int:
                     print(f"       {clip_id}: quis dizer {' ou '.join(similar)}?", file=sys.stderr)
             return 1
         queue = [c for c in clips if c.clip_id in args.clip]
+    elif args.rebound_audit:
+        queue = rebound_audit_queue(layout, clips, args.game, args.video_dir)
     elif args.rebound_review:
         queue = rebound_review_queue(clips, _load_false_events(args.false_events))
         if args.game:
@@ -288,7 +349,7 @@ def main() -> int:
     state: Optional[ViewState] = None
     while pos >= 0:
         if pos >= len(queue):
-            end_state = state or ViewState(0, len(queue), queue[-1], 0, False, speed, False, "", session)
+            end_state = state or ViewState(0, len(queue), queue[-1], 0, False, speed, "", "", session)
             end_state.last = last_text()
             window.show(ui.end_screen(len(queue), end_state))
             key = read_key(IDLE_MS)
@@ -313,7 +374,7 @@ def main() -> int:
         target = ClipTarget(game, clip, [f for f, _ in frames], frames[0][1].shape[:2])
 
         state = ViewState(pos=pos, total=len(queue), clip=clip, index=0, playing=True, speed=speed,
-                          marking=False, last=last_text(), session=session, show_score=args.show_score)
+                          marking="", last=last_text(), session=session, show_score=args.show_score)
         window.picking, window.click = False, None
         action = None
         dirty = True
@@ -368,12 +429,18 @@ def main() -> int:
             if key == "t" and not state.marking:
                 state.playing, state.picking = False, True
                 window.picking = True
-            elif key == "a" and not state.marking:
-                state.playing, state.marking = False, True
-            elif key in KEY_LABELS or (key == "enter" and state.marking):
-                label = KEY_LABELS.get(key, LABEL_SHOT)
+            elif key in KEY_LABELS or key in KEY_SHOT_TYPES or (key == "enter" and state.marking):
+                state.marking, label, shot_type = label_key(key, state.marking)
+                if label is None:
+                    state.playing = False
+                    continue
                 history.append((pos, clip, _snapshot(clip)))
-                if label == LABEL_SHOT:
+                if label != LABEL_SHOT:
+                    clip.clear_outcome()   # deixou de ser arremesso: resultado e tipo não valem mais
+                elif shot_type:
+                    clip.shot_type = shot_type
+                clip.moment_marked = label in MOMENT_LABELS
+                if clip.moment_marked:
                     clip.center_frame = target.frame_ids[state.index]
                 else:
                     # resultado e tipo só existem em arremesso: deixou de ser, apaga
@@ -385,11 +452,12 @@ def main() -> int:
                 update_clips(layout.clips_csv, [clip])
                 session.counts[label] += 1
                 style = LABEL_STYLES[label]
-                ui.toast(f"Salvo: {style.name}", style.color)
-                print(f"[{pos + 1}/{len(queue)}] {clip.clip_id} -> {clip.label}")
+                kind = f" ({SHOT_TYPE_NAMES[shot_type]})" if shot_type else ""
+                ui.toast(f"Salvo: {style.name}{kind}", style.color)
+                print(f"[{pos + 1}/{len(queue)}] {clip.clip_id} -> {clip.label}{kind}")
                 action = "next"
             elif key == "esc" and state.marking:
-                state.marking = False
+                state.marking = ""
             elif key == "z" and history:
                 pos = undo()
                 action = "goto"

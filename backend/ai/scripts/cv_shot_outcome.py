@@ -45,6 +45,7 @@ from src.actions.shot_dataset.outcome import (
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eval_shot_outcome import TRAJECTORY_SWEEP, load_tracks, net_features  # noqa: E402
+from eval_shot_types import parse_groups  # noqa: E402
 
 METHODS = ["sempre erro", "regra trajetória", "regra da rede", "GBM bola", "GBM bola + rede + fluxo"]
 
@@ -57,6 +58,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--repeats", type=int, default=20, help="Sorteios de jogos por ponto da curva.")
     parser.add_argument("--bootstrap", type=int, default=2000)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--group", action="append", default=[], metavar="NOME=G1,G2",
+                        help="Também mostra a acurácia somada nesses jogos (repetível).")
     return parser.parse_args()
 
 
@@ -92,6 +95,19 @@ def bootstrap_ci(games: np.ndarray, y: np.ndarray, pred: np.ndarray, n: int, rng
         accs.append(r["accuracy"]); f1s.append(r["f1_make"])
     q = lambda v: [round(float(np.percentile(v, 2.5)), 3), round(float(np.percentile(v, 97.5)), 3)]
     return {"accuracy_ci95": q(accs), "f1_make_ci95": q(f1s)}
+
+
+def subset_accuracy(keys: np.ndarray, y: np.ndarray, pred: np.ndarray, title: str) -> dict:
+    """Acurácia do GBM bola + rede + fluxo em cada valor de `keys` (tipo de arremesso, grupo de jogos)."""
+    out = {}
+    print(f"\n{title +' (GBM bola + rede + fluxo)':<36}{'n':>5}{'acurácia':>10}{'FG% real':>10}{'FG% prev':>10}")
+    for key in sorted(set(keys)):
+        m = keys == key
+        out[str(key)] = {"n": int(m.sum()), "accuracy": round(float((pred[m] == y[m]).mean()), 3),
+                         "fg_real": round(float(y[m].mean()), 3), "fg_pred": round(float(pred[m].mean()), 3)}
+        r = out[str(key)]
+        print(f"{key:<36}{r['n']:>5}{r['accuracy']:>10.2f}{r['fg_real']:>10.0%}{r['fg_pred']:>10.0%}")
+    return out
 
 
 def main() -> int:
@@ -137,6 +153,13 @@ def main() -> int:
         n_g = int((games == g).sum())
         print(f"{g:<16}" + "".join(f"{report['methods'][m]['by_game_accuracy'][g]:>16.2f}" for m in METHODS[1:])
               + f"{n_g:>5}   {y[games == g].mean():.0%}")
+
+    best = preds["GBM bola + rede + fluxo"]
+    report["by_type"] = subset_accuracy(np.array([c.shot_type or "sem tipo" for c in chosen]), y, best, "tipo")
+    groups = parse_groups(args.group)
+    if groups:
+        names = np.array([next((n for n, gs in groups.items() if g in gs), "outros") for g in games])
+        report["by_group"] = subset_accuracy(names, y, best, "grupo")
 
     # ----- curva de aprendizado -----
     sizes = list(range(2, len(unique), 2)) + ([len(unique) - 1] if (len(unique) - 1) % 2 else [])

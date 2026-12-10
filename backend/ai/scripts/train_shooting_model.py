@@ -36,6 +36,7 @@ from src.actions.shot_dataset.training import (
     train_shooting_gbm,
     tune_event_threshold,
 )
+from src.actions.shot_dataset.window_cache import prebuild_game_windows
 from src.core.console import console, info, step
 from src.core.progress import game_progress, progress_bar
 
@@ -47,6 +48,16 @@ def _metrics_table(title: str, metrics: dict) -> Table:
     for key, value in metrics.items():
         table.add_row(key, f"{value:.4f}" if isinstance(value, float) else str(value))
     return table
+
+
+def prebuild_windows(layout: ShotDatasetLayout, games, window: int, min_crop_height: int, workers: int) -> None:
+    """Monta em paralelo o cache de janelas dos jogos que ainda não têm (window_cache)."""
+    if workers <= 1:
+        return          # o cache é montado jogo a jogo, com barra por frame, onde for usado
+    with step(f"Cache de janelas ({workers} processos)", spinner=False), progress_bar("jogos") as progress:
+        task = progress.add_task("", total=len(games))
+        prebuild_game_windows(layout, games, window, min_crop_height, workers=workers,
+                              on_game=lambda done, total: progress.update(task, completed=done, total=total))
 
 
 def parse_args() -> argparse.Namespace:
@@ -64,6 +75,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--refractory", type=int, default=45,
                         help="Frames sem novo disparo do mesmo track após um arremesso (~1,5 s).")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--defender-negatives", action="store_true",
+                        help="Soma ao treino, como 'não', os jogadores colados em quem arremessou "
+                             "(src/actions/shot_dataset/defenders.py). Nada vai para o clips.csv.")
+    parser.add_argument("--workers", type=int, default=2,
+                        help="Processos montando o cache de janelas dos jogos em paralelo (1 = sem paralelo).")
     return parser.parse_args()
 
 
@@ -82,6 +98,7 @@ def main() -> int:
     info("treino", f"{len(split.train)} jogos: {', '.join(split.train)}")
     info("validação", f"{len(split.val)} jogos: {', '.join(split.val)}")
     info("janela", f"{args.window} frames")
+    prebuild_windows(layout, split.train, args.window, args.min_crop_height, args.workers)
 
     with step("Montando janelas dos clipes", spinner=False), game_progress("janelas") as on_progress:
         dataset = build_window_dataset(
@@ -91,8 +108,12 @@ def main() -> int:
             negative_stride=args.negative_stride,
             min_crop_height_px=args.min_crop_height,
             on_progress=on_progress,
+            defender_negatives=args.defender_negatives,
         )
     info("janelas", f"{len(dataset.y)} ({int(dataset.y.sum())} de arremesso)")
+    if args.defender_negatives:
+        info("defensores", f"{dataset.n_defender_clips} negativos colados no arremessador, "
+                           f"{dataset.n_defender_windows} janelas")
     info("clipes", f"{len(set(dataset.clip_ids))}, {len(dataset.dropped_clips)} sem janela completa")
 
     wrist_max = dataset.X[:, dataset.feature_names.index("wrist_rel_max")]

@@ -34,6 +34,7 @@ import argparse
 import itertools
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Dict
 
@@ -88,6 +89,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--out", type=Path, default=Path("outputs/shooting/eval_outcome.json"))
     parser.add_argument("--save-model", type=Path, default=None)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--threshold", default=str(OUTCOME_THRESHOLD),
+                        help="Limiar dos GBMs (número), ou 'fg': o que faz o FG%% previsto igual ao real nas "
+                             "previsões fora da amostra do treino (a avaliação não entra na escolha).")
     parser.add_argument("--final-test", action="store_true",
                         help="Treina em treino + validação e mede no teste final (relatório em eval_outcome_test.json).")
     return parser.parse_args()
@@ -100,6 +104,11 @@ def net_features(clips, features) -> np.ndarray:
         raise SystemExit(f"ERROR: {len(missing)} arremessos sem movimento da rede atualizado "
                          f"(ex.: {missing[:3]}). Rode `shot_dataset.py outcome-features`.")
     return np.array([[getattr(features[c.clip_id], n) for n in NET_FEATURE_NAMES] for c in clips], float)
+
+
+def fg_threshold(oof: np.ndarray, y: np.ndarray) -> float:
+    """Limiar em que a fração prevista como acerto é a fração real de acertos (FG% sem viés)."""
+    return round(float(np.quantile(oof, 1.0 - y.mean())), 3)
 
 
 def fit_gbm(x_train, y_train, groups, x_val, seed):
@@ -117,6 +126,13 @@ def load_tracks(layout: ShotDatasetLayout, clips, games):
     usable = [g for g in games if g in rims and layout.ball_path(g).exists()]
     skipped = sorted(set(games) - set(usable))
     chosen = outcome_clips(clips, usable)
+    # Sem o vídeo na máquina não há como medir a rede: o arremesso sai de todos os métodos (mesmo conjunto)
+    features = load_outcome_features(layout.outcome_features_csv)
+    no_net = Counter(c.game_id for c in chosen if needs_update(c, features.get(c.clip_id)))
+    if no_net:
+        print(f"[!] {sum(no_net.values())} arremessos sem movimento da rede, fora da avaliação: {dict(no_net)} "
+              "(rode `shot_dataset.py outcome-features` com o vídeo)")
+        chosen = [c for c in chosen if not needs_update(c, features.get(c.clip_id))]
     tracks = []
     cache = {}
     for clip in chosen:
@@ -124,7 +140,7 @@ def load_tracks(layout: ShotDatasetLayout, clips, games):
             meta = GameTracks.load(layout.tracks_path(clip.game_id))
             cache[clip.game_id] = (BallDetections.load(layout.ball_path(clip.game_id)), meta.frame_size[0], meta.fps)
         balls, height, fps = cache[clip.game_id]
-        tracks.append(ball_track(clip, balls, rims[clip.game_id], height, fps))
+        tracks.append(ball_track(clip, balls, rims[clip.game_id].at(clip.center_frame), height, fps))
     return chosen, tracks, skipped
 
 
@@ -191,8 +207,7 @@ def main() -> int:
         "val": classification_report(y_val, preds["regra da rede"]),
     }
 
-    # GBMs: treinados só no treino, limiar fixo 0,5
-    threshold = OUTCOME_THRESHOLD
+    # GBMs: treinados só no treino; limiar fixo ou escolhido no treino fora da amostra (--threshold fg)
     ball_train = np.stack([outcome_features(t) for t in train_tracks])
     ball_val = np.stack([outcome_features(t) for t in val_tracks])
     groups = np.array([c.game_id for c in train_clips])
@@ -202,6 +217,7 @@ def main() -> int:
          np.hstack([ball_train, net_train]), np.hstack([ball_val, net_val])),
     ):
         model, oof, val_scores = fit_gbm(x_train, y_train, groups, x_val, args.seed)
+        threshold = fg_threshold(oof, y_train) if args.threshold == "fg" else float(args.threshold)
         preds[name] = val_scores >= threshold
         report["methods"][name] = {
             "params": {"threshold": threshold, "features": names},

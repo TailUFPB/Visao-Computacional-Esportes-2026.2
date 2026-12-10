@@ -289,6 +289,26 @@ def test_extend_game_split_keeps_assigned_games():
         extend_game_split(old, ["A", "B", "C", "D"], val_games=["X"])  # sem cache
 
 
+def test_test_games_are_held_out_and_survive_round_trip(tmp_path):
+    split = GameSplit(train=["A"], val=["B"], test=["T"])
+    split.check_covers(["A", "B", "T"])
+    assert split.games("test") == ["T"]
+    path = tmp_path / "splits.json"
+    split.save(path)
+    assert GameSplit.load(path) == split
+    extended = extend_game_split(split, ["A", "B", "T", "N"])
+    assert extended.test == ["T"] and extended.train == ["A", "N"]   # teste não vai para o treino
+    with pytest.raises(ValueError):
+        GameSplit(train=["A"], val=["B"], test=["A"])
+
+
+def test_split_without_test_key_loads_and_saves_as_before(tmp_path):
+    path = tmp_path / "splits.json"
+    path.write_text('{"train": ["A"], "val": ["B"]}')
+    split = GameSplit.load(path)
+    assert split.test == []
+    split.save(path)
+    assert "test" not in path.read_text()
 def test_extend_game_split_never_moves_test_games():
     old = GameSplit(train=["A"], val=["B"], test=["T"])
     split = extend_game_split(old, ["A", "B", "T", "D"])
@@ -320,24 +340,34 @@ def test_cache_from_windows_has_posix_video_path(tmp_path):
     assert GameTracks.load(tmp_path / "g.npz").video_path == "videos/Jogo14_A_vs_B.mp4"
 
 
-def test_game_split_keeps_test_games_apart(tmp_path):
-    split = GameSplit(train=["A", "B"], val=["C"], test=["D"])
-    split.save(tmp_path / "splits.json")
-    assert GameSplit.load(tmp_path / "splits.json") == split
-    with pytest.raises(ValueError, match="teste"):
-        GameSplit(train=["A"], val=["C"], test=["A"])
-    split.check_covers(["A", "B", "C", "D"])
-    (tmp_path / "old.json").write_text('{"train": ["A"], "val": ["B"]}')
-    assert GameSplit.load(tmp_path / "old.json").test == []
+def test_take_games_replaces_only_the_listed_games():
+    from src.actions.shot_dataset import take_games
+
+    ours = [
+        Clip("A", 1, 100, 70, 130, "rule", label=LABEL_NO_SHOT),   # critério antigo: bandeja como "não"
+        Clip("A", 2, 300, 270, 330, "rule", label=LABEL_NO_SHOT),
+        Clip("B", 1, 100, 70, 130, "manual", label=LABEL_SHOT),
+    ]
+    theirs = [
+        Clip("A", 1, 105, 70, 130, "manual", label=LABEL_SHOT),    # reanotado lá
+        Clip("B", 1, 100, 70, 130, "manual", label=LABEL_NO_SHOT),  # B fica o daqui
+        Clip("C", 4, 50, 20, 80, "manual", label=LABEL_SHOT),       # jogo só de lá
+    ]
+    clips, counts = take_games(ours, theirs, ["A", "C"])
+    by_game = {g: [(c.track_id, c.label) for c in clips if c.game_id == g] for g in "ABC"}
+    assert by_game == {"A": [(1, LABEL_SHOT)], "B": [(1, LABEL_SHOT)], "C": [(4, LABEL_SHOT)]}
+    assert counts == {"A": (2, 1), "C": (0, 1)}
+    assert clips[-1] is not theirs[-1]   # cópia, não o mesmo objeto
 
 
-def test_game_split_keeps_test_side(tmp_path):
-    path = tmp_path / "splits.json"
-    split = GameSplit(train=["A"], val=["B"], test=["C"])
-    split.save(path)
-    loaded = GameSplit.load(path)
-    assert loaded.test == ["C"]
-    loaded.check_covers(["A", "B", "C"])
-    assert extend_game_split(loaded, ["A", "B", "C", "D"]).test == ["C"]
-    with pytest.raises(ValueError):
-        GameSplit(train=["A"], val=["B"], test=["A"])
+def test_find_video_matches_names_with_accents_in_either_form(tmp_path, monkeypatch):
+    from src.actions.shot_dataset import videos
+
+    tracks = make_game_tracks("G", [(1, 0, idle_sequence(5))])
+    tracks.video_path = "videos/Jogo8_MANÍACOS_vs_BSL.mp4"      # NFD: I + acento, como no cache
+    on_disk = tmp_path / "LPB1" / "Jogo8_MANÍACOS_vs_BSL.mp4"     # NFC: Í, como no disco
+    on_disk.parent.mkdir()
+    on_disk.write_bytes(b"")
+    monkeypatch.setattr(videos, "frame_count", lambda path: 100)
+    monkeypatch.chdir(tmp_path)      # senão um videos/ de verdade em backend/ai responde no lugar do tmp
+    assert videos.find_video(tracks, tmp_path) == on_disk

@@ -33,8 +33,10 @@ FP_ID_SWITCH = "id_switch_twin"     # disparo num track vizinho de um arremesso 
 FP_NO_SHOT = "no_shot"              # caiu num clipe rotulado como não arremesso
 FP_REBOUND = "rebound"              # caiu num clipe rotulado como rebote
 FP_UNLABELED = "unlabeled"          # fora de qualquer clipe rotulado
+FP_NEIGHBOR = "neighbor_shot"       # alvo errado: jogador colado em quem arremessou (em geral o defensor)
 
 ID_SWITCH_IOU = 0.5   # troca de ID ocupa o mesmo box; um defensor colado fica abaixo disso
+NEIGHBOR_DIST_H = 1.5  # "colado": centros dos boxes a menos de 1,5 altura de box
 
 
 @dataclass
@@ -88,12 +90,12 @@ def diagnose_missed_shot(
     )
     max_score = float(replay.scores[near_eval].max()) if near_eval.any() else 0.0
 
-    box = _box_near(tracks, clip.track_id, release, tolerance_frames)
+    box = box_near(tracks, clip.track_id, release, tolerance_frames)
     box_height = float(box[3] - box[1]) if box is not None else float("nan")
     other_fired = box is not None and any(
         e.game_id == clip.game_id and e.track_id != clip.track_id
         and abs(e.frame_id - release) <= tolerance_frames
-        and _iou(box, _box_near(tracks, e.track_id, e.frame_id, tolerance_frames)) >= ID_SWITCH_IOU
+        and box_iou(box, box_near(tracks, e.track_id, e.frame_id, tolerance_frames)) >= ID_SWITCH_IOU
         for e in events
     )
 
@@ -131,15 +133,17 @@ def classify_false_event(
     """Tipo de um disparo que não casou com arremesso (confirmed = caiu num clipe rotulado)."""
     shots = [c for c in clips if c.game_id == event.game_id and c.label == LABEL_SHOT
              and abs(c.center_frame - event.frame_id) <= tolerance_frames]
-    box = _box_near(tracks, event.track_id, event.frame_id, 0)
+    box = box_near(tracks, event.track_id, event.frame_id, 0)
 
     if any(c.track_id == event.track_id for c in shots):
         kind = FP_DUPLICATE
     elif box is not None and any(
-        _iou(box, _box_near(tracks, c.track_id, c.center_frame, tolerance_frames)) >= ID_SWITCH_IOU
+        box_iou(box, box_near(tracks, c.track_id, c.center_frame, tolerance_frames)) >= ID_SWITCH_IOU
         for c in shots
     ):
         kind = FP_ID_SWITCH
+    elif nearest_other_shot(tracks, event, clips, tolerance_frames) is not None:
+        kind = FP_NEIGHBOR
     elif not confirmed:
         kind = FP_UNLABELED
     else:
@@ -150,6 +154,41 @@ def classify_false_event(
     at = np.flatnonzero((tracks.track_ids == event.track_id) & (tracks.frame_ids == event.frame_id))
     class_name = CLASS_NAMES.get(int(tracks.class_ids[at[0]]), "?") if at.size else "?"
     return FalseEvent(event.game_id, event.track_id, event.frame_id, round(event.score, 4), kind, class_name)
+
+
+def box_distance_h(a: Optional[np.ndarray], b: Optional[np.ndarray]) -> float:
+    """Distância entre os centros de dois boxes, em alturas do box maior; inf sem box."""
+    if a is None or b is None:
+        return float("inf")
+    height = max(a[3] - a[1], b[3] - b[1])
+    if height <= 0:
+        return float("inf")
+    dx = (a[0] + a[2] - b[0] - b[2]) / 2
+    dy = (a[1] + a[3] - b[1] - b[3]) / 2
+    return float(np.hypot(dx, dy) / height)
+
+
+def nearest_other_shot(
+    tracks: GameTracks, event: ShotEvent, clips: Sequence[Clip], tolerance_frames: int,
+    max_dist_h: float = NEIGHBOR_DIST_H,
+) -> Optional[Clip]:
+    """Arremesso rotulado de OUTRO jogador colado no disparo (o disparo caiu no alvo errado).
+
+    Mesmo jogo, até tolerance_frames no tempo e centros dos boxes a menos de
+    max_dist_h alturas de box. Entre vários, o mais próximo no espaço.
+    """
+    box = box_near(tracks, event.track_id, event.frame_id, 0)
+    if box is None:
+        return None
+    best, best_dist = None, max_dist_h
+    for clip in clips:
+        if (clip.game_id != event.game_id or clip.label != LABEL_SHOT or clip.track_id == event.track_id
+                or abs(clip.center_frame - event.frame_id) > tolerance_frames):
+            continue
+        dist = box_distance_h(box, box_near(tracks, clip.track_id, clip.center_frame, tolerance_frames))
+        if dist < best_dist:
+            best, best_dist = clip, dist
+    return best
 
 
 def summarize(missed: Sequence[MissedShot], false_events: Sequence[FalseEvent]) -> Dict:
@@ -191,7 +230,7 @@ def _keypoints_or_none(kpts: np.ndarray) -> Optional[np.ndarray]:
     return None if np.isnan(kpts[:, 0]).all() else kpts
 
 
-def _box_near(tracks: GameTracks, track_id: int, frame: int, tolerance_frames: int) -> Optional[np.ndarray]:
+def box_near(tracks: GameTracks, track_id: int, frame: int, tolerance_frames: int) -> Optional[np.ndarray]:
     """Box do track na observação mais próxima de `frame` (dentro da tolerância)."""
     idxs = np.flatnonzero(tracks.track_ids == track_id)
     if idxs.size == 0:
@@ -201,7 +240,7 @@ def _box_near(tracks: GameTracks, track_id: int, frame: int, tolerance_frames: i
     return tracks.boxes[idxs[best]] if dist[best] <= tolerance_frames else None
 
 
-def _iou(a: Optional[np.ndarray], b: Optional[np.ndarray]) -> float:
+def box_iou(a: Optional[np.ndarray], b: Optional[np.ndarray]) -> float:
     if a is None or b is None:
         return 0.0
     ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
