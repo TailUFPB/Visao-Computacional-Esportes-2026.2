@@ -141,7 +141,9 @@ class Completo:
             flow_weight=p.get('flow_weight', 0.), cascade=p.get('cascade', False),
             descriptor_gate=p.get('descriptor_gate'), long_gap_motion_weight=p.get('long_gap_motion_weight', 1.),
             active_quota_frames=p.get('active_quota_frames'), team_mismatch_cost=p.get('team_mismatch_cost'),
-            team_vote_decay=p.get('team_vote_decay'), swap_check=p.get('swap_check'))
+            team_vote_decay=p.get('team_vote_decay'), swap_check=p.get('swap_check'),
+            # reencontro exigente (reid_auto TRK3): mesmo limite de tempo do laboratório (5 frames a 30 fps)
+            lost_descriptor_gate=args.gate_reencontro or None, lost_after=max(1, round(5 * FPS_RASTREADOR / 30)))
 
         # O paulista_pipeline limita o OpenCV a 2 threads (pensado para o Mac); o registro da câmera
         # (ORB + casamento) é a segunda fase mais cara do laço e aproveita mais núcleos.
@@ -882,6 +884,8 @@ def main():
                         '(experimental: sem ganho de identidade medido; desligado por padrão)')
     p.add_argument('--registro-paralelo', action=argparse.BooleanOptionalAction, default=True,
                    help='registra a câmera numa thread, junto com a pose')
+    p.add_argument('--gate-reencontro', type=float, default=.40, metavar='D',
+                   help='limite de distância de aparência para religar uma atleta perdida (0 desliga)')
     p.add_argument('--pose-a-cada', type=int, default=1, metavar='N',
                    help='roda a pose em 1 de cada N frames analisados (a pose é a etapa mais cara)')
     p.add_argument('--pose-meia', action=argparse.BooleanOptionalAction, default=True,

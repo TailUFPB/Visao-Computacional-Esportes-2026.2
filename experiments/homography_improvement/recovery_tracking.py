@@ -27,7 +27,7 @@ class Athlete:
     raw_world:object=None  # last measured foot position (world), for flow-only observations
 
 class RecoveryTracker:
-    def __init__(self,fps=15,smooth=True,max_per_team=3,descriptor_weight=0.,flow_weight=0.,cascade=False,descriptor_gate=None,long_gap_motion_weight=1.,active_quota_frames=None,team_mismatch_cost=None,team_vote_decay=None,swap_check=None):
+    def __init__(self,fps=15,smooth=True,max_per_team=3,descriptor_weight=0.,flow_weight=0.,cascade=False,descriptor_gate=None,long_gap_motion_weight=1.,active_quota_frames=None,team_mismatch_cost=None,team_vote_decay=None,swap_check=None,lost_descriptor_gate=None,lost_after=5):
         self.fps=fps;self.dt=1/fps;self.smooth=smooth;self.states=[];self.next_id=1
         self.max_per_team=max_per_team;self.descriptor_weight=descriptor_weight;self.flow_weight=flow_weight
         self.cascade=cascade
@@ -40,6 +40,9 @@ class RecoveryTracker:
         # None: desligado. Dict (overlap_iou, window, margin): depois que dois tracks do mesmo
         # time se sobrepõem e se separam, destroca os IDs se a aparência pedir.
         self.swap_check=swap_check;self.frame=0;self.overlaps={};self.swaps=0
+        # None: desligado. Número: gate do descritor mais apertado só no reencontro (vaga sem ver a
+        # atleta há mais de lost_after frames). reid_auto TRK3: .40 levou 115/103 -> 117/105, trocas 18/13 -> 10/12.
+        self.lost_descriptor_gate=lost_descriptor_gate;self.lost_after=lost_after
     def check_swaps(self,result):
         from tracking_v2 import appearance_distance,box_iou
         cfg=self.swap_check;window=cfg.get('window',30);margin=cfg.get('margin',.05)
@@ -126,7 +129,9 @@ class RecoveryTracker:
                     if self.descriptor_weight and s.descriptor_gallery and 'descriptor' in d:
                         from tracking_v2 import appearance_distance
                         descriptor_cost=min(appearance_distance(g,d['descriptor']) for g in s.descriptor_gallery)
-                        if self.descriptor_gate is not None and descriptor_cost>self.descriptor_gate:
+                        gate_d=self.descriptor_gate
+                        if self.lost_descriptor_gate is not None and s.missed>self.lost_after:gate_d=self.lost_descriptor_gate
+                        if gate_d is not None and descriptor_cost>gate_d:
                             cost[i,j]=1e5;continue
                         cost[i,j]+=self.descriptor_weight*descriptor_cost
                     if s.missed>15:cost[i,j]-=(1-self.long_gap_motion_weight)*distance/gate
