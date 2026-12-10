@@ -888,7 +888,7 @@ def main():
                    help='limite de distância de aparência para religar uma atleta perdida (0 desliga)')
     p.add_argument('--pose-a-cada', type=int, default=1, metavar='N',
                    help='roda a pose em 1 de cada N frames analisados (a pose é a etapa mais cara)')
-    p.add_argument('--pose-meia', action=argparse.BooleanOptionalAction, default=True,
+    p.add_argument('--pose-meia', action=argparse.BooleanOptionalAction, default=False,
                    help='pose em meia precisão quando o detector também estiver')
     p.add_argument('--reid-paralelo', action=argparse.BooleanOptionalAction, default=True,
                    help='calcula o Re-ID numa thread, junto com a pose e o registro da câmera')
