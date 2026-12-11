@@ -1,0 +1,92 @@
+<!--
+  Fonte do banner do README (docs/assets/readme/banner.png).
+  Para regerar: suba o site (cd frontend && npm run dev -- --port 3100), troque o
+  caminho do CSS abaixo pelo que o servidor servir (é ele que traz a fonte Archivo) e
+  fotografe em 2x com fundo transparente, por exemplo:
+  google-chrome --headless=new --window-size=1280,400 --force-device-scale-factor=2 \
+    --default-background-color=00000000 --screenshot=banner.png file://$PWD/banner.html
+-->
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="http://localhost:3100/_next/static/chunks/%5Broot-of-the-server%5D__0_ebvh0tv0mw1._.css">
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; }
+  .banner {
+    width: 1280px; height: 400px; box-sizing: border-box;
+    background: #100c0e; color: #eef3ff;
+    font-family: Archivo, system-ui, sans-serif;
+    display: grid; grid-template-columns: 1fr 470px; align-items: center;
+    padding: 0 64px 0 76px; gap: 40px; overflow: hidden; border-radius: 22px;
+  }
+  .kicker { color: #1ec8ff; font-size: 15px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
+  .title {
+    font-stretch: 68%; font-weight: 800; font-size: 168px; line-height: 0.86;
+    letter-spacing: -0.01em; margin: 18px 0 10px; position: relative; display: inline-block;
+  }
+  .title svg { position: absolute; left: 66%; bottom: -14px; width: 33%; height: 22px; overflow: visible; }
+  .tag { font-stretch: 68%; font-weight: 800; font-size: 40px; line-height: 1; margin-top: 18px; }
+  .sub { color: #aab3c5; font-size: 20px; margin-top: 12px; }
+  .board { width: 470px; height: 344px; }
+</style>
+</head>
+<body>
+<div class="banner">
+  <div>
+    <div class="kicker">TAIL UFPB · Visão Computacional e Esportes · 2026.2</div>
+    <div class="title">SpotAI
+      <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M2 6 C 30 2, 70 2, 98 5" fill="none" stroke="#ff5d73" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:6px"/></svg>
+    </div>
+    <div class="tag">O scout que assiste ao jogo</div>
+    <div class="sub">Estatísticas de basquete 3x3 tiradas direto do vídeo da partida.</div>
+  </div>
+
+  <!-- Prancheta: meia quadra FIBA 3x3 (15 × 11 m) em giz, com uma jogada desenhada -->
+  <svg class="board" viewBox="-0.8 -0.8 16.6 12.2" aria-label="Prancheta com meia quadra 3x3 e uma jogada">
+    <defs>
+      <marker id="seta" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#1ec8ff"/>
+      </marker>
+    </defs>
+    <rect x="-0.8" y="-0.8" width="16.6" height="12.2" rx="0.5" fill="#1a1518"/>
+    <g fill="none" stroke="#eef3ff" stroke-opacity="0.82" stroke-width="0.075" stroke-linecap="round">
+      <rect width="15" height="11"/>
+      <rect x="5.05" width="4.9" height="5.8"/>
+      <path d="M5.7 5.8 A1.8 1.8 0 0 0 9.3 5.8"/>
+      <path d="M5.7 5.8 A1.8 1.8 0 0 1 9.3 5.8" stroke-dasharray="0.32 0.28"/>
+      <path d="M0.9 0 V2.99 A6.75 6.75 0 0 0 14.1 2.99 V0"/>
+      <path d="M6.25 1.2 V1.575 A1.25 1.25 0 0 0 8.75 1.575 V1.2"/>
+      <path d="M6.6 1.2 H8.4" stroke-width="0.13"/>
+    </g>
+    <circle cx="7.5" cy="1.575" r="0.23" fill="none" stroke="#f08a3c" stroke-width="0.09"/>
+
+    <!-- jogada: passe tracejado, corte com seta e arremesso -->
+    <g fill="none" stroke="#1ec8ff" stroke-width="0.1" stroke-linecap="round">
+      <path d="M7.5 8.6 L11.9 6.2" stroke-dasharray="0.25 0.25" marker-end="url(#seta)"/>
+      <path d="M2.6 6.4 C 3.6 4.6, 4.8 3.4, 6.2 3.0" marker-end="url(#seta)"/>
+      <path d="M12.4 5.6 C 11.2 3.4, 9.4 2.0, 7.9 1.7" stroke-dasharray="0.08 0.22" marker-end="url(#seta)"/>
+    </g>
+
+    <!-- ataque (O) em giz -->
+    <g fill="#100c0e" stroke="#eef3ff" stroke-width="0.11" font-family="Archivo, system-ui" font-weight="800" font-size="0.62">
+      <circle cx="7.5" cy="9.1" r="0.46"/>
+      <circle cx="12.4" cy="6.0" r="0.46"/>
+      <circle cx="2.3" cy="6.9" r="0.46"/>
+    </g>
+    <g fill="#eef3ff" font-family="Archivo, system-ui" font-weight="800" font-size="0.6" text-anchor="middle" dominant-baseline="central">
+      <text x="7.5" y="9.13">1</text>
+      <text x="12.4" y="6.03">2</text>
+      <text x="2.3" y="6.93">3</text>
+    </g>
+
+    <!-- defesa (X) em marcador vermelho -->
+    <g stroke="#ff5d73" stroke-width="0.13" stroke-linecap="round">
+      <path d="M7.1 7.3 l0.6 0.6 M7.7 7.3 l-0.6 0.6"/>
+      <path d="M10.9 5.1 l0.6 0.6 M11.5 5.1 l-0.6 0.6"/>
+      <path d="M3.2 5.0 l0.6 0.6 M3.8 5.0 l-0.6 0.6"/>
+    </g>
+  </svg>
+</div>
+</body>
+</html>
