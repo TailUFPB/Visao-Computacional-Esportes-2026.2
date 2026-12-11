@@ -1,4 +1,21 @@
+<div align="center">
+
+<img src="docs/assets/readme/banner.png" alt="SpotAI, o scout que assiste ao jogo: meia quadra 3x3 com uma jogada desenhada" width="100%">
+
 # SpotAI — scouting automático de basquete 3x3
+
+[![Site](https://img.shields.io/badge/site-spotai--theta.vercel.app-1ec8ff?style=flat-square&labelColor=1a1518)](https://spotai-theta.vercel.app)
+![Quadra](https://img.shields.io/badge/quadra-FIBA%203x3%20%C2%B7%2015%C3%9711%20m-ff5d73?style=flat-square&labelColor=1a1518)
+![Python](https://img.shields.io/badge/Python-3.12-eef3ff?style=flat-square&logo=python&logoColor=eef3ff&labelColor=1a1518)
+![Next.js](https://img.shields.io/badge/Next.js-16-eef3ff?style=flat-square&logo=nextdotjs&logoColor=eef3ff&labelColor=1a1518)
+![FastAPI](https://img.shields.io/badge/FastAPI-API-eef3ff?style=flat-square&logo=fastapi&logoColor=eef3ff&labelColor=1a1518)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres-eef3ff?style=flat-square&logo=supabase&logoColor=eef3ff&labelColor=1a1518)
+
+**[Ver o site](https://spotai-theta.vercel.app)** · [Como funciona](#como-funciona-em-8-etapas) · [Começando](#começando) · [A história do projeto](docs/blog/2026-12-do-5x5-ao-3x3.md)
+
+</div>
+
+---
 
 Projeto da **Diretoria de Visão Computacional da TAIL (UFPB)**, rotação 2026.2, para a
 **Liga Paraibana de Basquete 3x3 (LPB)**.
@@ -10,6 +27,29 @@ mapas de calor e o mapa de arremessos. Tudo aparece num site público, de graça
 ```
 vídeo da partida ──► IA (PC com GPU) ──► results.json ──► API ──► Supabase ──► site
 ```
+
+<p align="center">
+  <img src="docs/assets/readme/site-home.jpg" alt="Home do site do SpotAI com um trecho de jogo da LPB e os seis jogadores detectados" width="100%">
+  <br>
+  <sub>Seis segundos de um jogo da LPB no site: os seis jogadores rastreados, numerados e com a cor do time. A meia quadra em azul é a que a homografia encontra no piso.</sub>
+</p>
+
+## O que o SpotAI mede
+
+O que um técnico de 3x3 quer saber, tirado só do vídeo:
+
+| Pergunta do técnico | Medida no SpotAI | Unidade |
+|---|---|---|
+| Quem carregou o time? | distância percorrida | m |
+| Quem tem explosão? | velocidade máxima e média | km/h |
+| Quem cobre mais quadra? | área de movimentação | m² |
+| Quanto tempo cada um jogou? | tempo em quadra | min, s |
+| Onde cada um gosta de jogar? | mapa de calor por jogador e por time | garrafão, meia distância, fora do arco |
+| De onde arremessa e se cai? | mapa e linha do tempo de arremessos, com cesta ou erro | posição na quadra |
+
+Na página de cada jogador, essas medidas viram uma ficha com atributos de 0 a 99 (velocidade,
+intensidade, resistência, cobertura, ataque e precisão) e um estilo de jogo, para comparar atletas de
+partidas diferentes.
 
 ## Como funciona, em 8 etapas
 
@@ -27,6 +67,25 @@ vídeo da partida ──► IA (PC com GPU) ──► results.json ──► API
 A **homografia** é o coração do projeto: como o piso da quadra é um plano, uma matriz 3×3 liga a
 imagem da câmera à vista de cima, em metros reais. Ela virou uma biblioteca própria, reutilizável em
 qualquer esporte de quadra: [`libs/homography`](libs/homography/README.md).
+
+<p align="center">
+  <img src="docs/assets/readme/site-homografia.png" alt="Demonstração da homografia no site: o jogador arrastado na imagem da câmera aparece na quadra vista de cima, em metros" width="100%">
+  <br>
+  <sub>No site dá para arrastar o jogador na imagem da câmera e ver onde ele cai na quadra, em metros: distância da lateral, da linha de fundo e da cesta.</sub>
+</p>
+
+## No site
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/assets/readme/site-jogo.png" alt="Página de um jogo: metros corridos por time, arremessos no tempo, mapa de calor e tabela de jogadores"></td>
+    <td width="50%" valign="top"><img src="docs/assets/readme/site-jogador.png" alt="Página de um jogador: ficha com atributos, radar, números da partida, mapa de calor e mapa de arremessos"></td>
+  </tr>
+  <tr>
+    <td valign="top"><sub><b>Jogo.</b> Metros corridos por time, cada arremesso no tempo (cesta ou erro), mapa de calor e a tabela dos jogadores.</sub></td>
+    <td valign="top"><sub><b>Jogador.</b> Ficha com atributos e estilo de jogo, os números da partida, onde passou mais tempo e de onde arremessou.</sub></td>
+  </tr>
+</table>
 
 ## Arquitetura
 
@@ -182,6 +241,23 @@ Diretoria de Visão Computacional da TAIL (UFPB), rotação 2026.2:
 
 Carlos Vitor · João Vitor Chaves · João Vitor Sampaio · Marco Filho · Pedro Veloso · Sarah Calixto ·
 Thiago Lorhan
+
+Escalada como no site:
+
+<table align="center">
+  <tr>
+    <td align="center" width="120"><img src="frontend/public/equipe/thiago.png" width="80" alt=""><br><b>#1 Thiago Lorhan</b><br><sub>Armador</sub></td>
+    <td align="center" width="120"><img src="frontend/public/equipe/joao-chaves.png" width="80" alt=""><br><b>#2 João Vitor Chaves</b><br><sub>Ala</sub></td>
+    <td align="center" width="120"><img src="frontend/public/equipe/joao-sampaio.png" width="80" alt=""><br><b>#3 João Vitor Sampaio</b><br><sub>Ala</sub></td>
+    <td align="center" width="120"><img src="frontend/public/equipe/marco.png" width="80" alt=""><br><b>#4 Marco Filho</b><br><sub>Pivô</sub></td>
+    <td align="center" width="120"><img src="frontend/public/equipe/pedro.png" width="80" alt=""><br><b>#5 Pedro Veloso</b><br><sub>Pivô</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="frontend/public/equipe/carlos.png" width="80" alt=""><br><b>Carlos Vitor</b><br><sub>Banco</sub></td>
+    <td align="center"><img src="frontend/public/equipe/sarah.png" width="80" alt=""><br><b>Sarah Calixto</b><br><sub>Banco</sub></td>
+    <td colspan="3"></td>
+  </tr>
+</table>
 
 O trabalho de cada dupla está em [`docs/relatorios/`](docs/relatorios/README.md). O pipeline parte do
 projeto da rotação anterior (CV_2026.1, basquete 5x5), adaptado para o 3x3.
